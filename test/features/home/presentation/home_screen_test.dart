@@ -43,13 +43,19 @@ void main() {
     expect(find.text('La tua collezione'), findsOneWidget);
 
     final plan = await _plan(tester, PricingStrategy.market);
+    // Card gialla: solo le copie singole (il lotto bulk è a parte).
     expect(
       _text(tester, const ValueKey('home-ready-total')),
-      plan.total.format(),
+      plan.singlesTotal.format(),
     );
     expect(
-      find.text('${plan.readyCount} carte con prezzo suggerito'),
+      find.text('${plan.singlesCount} carte con prezzo suggerito'),
       findsOneWidget,
+    );
+    expect(plan.bulkCount, greaterThan(0));
+    expect(
+      _text(tester, const ValueKey('home-bulk-count')),
+      'Lotto bulk: ${plan.bulkCount} carte',
     );
 
     String stat(ItemStatus s) => tester
@@ -62,9 +68,11 @@ void main() {
               .first,
         )
         .data!;
-    // Demo: 6 da vendere (Rhystic, Tithe, Bolt ×3, Beast), 1 da tenere,
-    // 9 in mazzo (Goblin Guide ×4 incluso).
-    expect(stat(ItemStatus.toSell), '6');
+    // Decisione del product owner: "Da vendere" conta la stessa cosa della
+    // card gialla (copie singole pronte, senza bulk e al netto delle copie
+    // trattenute per i mazzi). Demo: 1 da tenere, 9 in mazzo (Goblin Guide
+    // ×4 incluso).
+    expect(stat(ItemStatus.toSell), '${plan.singlesCount}');
     expect(stat(ItemStatus.toKeep), '1');
     expect(stat(ItemStatus.inDeck), '9');
   });
@@ -82,10 +90,10 @@ void main() {
     );
     final market = await _plan(tester, PricingStrategy.market);
     final max = await _plan(tester, PricingStrategy.max);
-    expect(max.total > market.total, isTrue);
+    expect(max.singlesTotal > market.singlesTotal, isTrue);
     expect(
       _text(tester, const ValueKey('home-ready-total')),
-      max.total.format(),
+      max.singlesTotal.format(),
     );
 
     await tester.runAsync(
@@ -97,7 +105,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       _text(tester, const ValueKey('home-ready-total')),
-      market.total.format(),
+      market.singlesTotal.format(),
     );
     expect(parseStrategy('boh'), PricingStrategy.market);
   });

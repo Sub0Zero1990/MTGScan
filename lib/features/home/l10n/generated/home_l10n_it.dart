@@ -58,4 +58,15 @@ class HomeL10nIt extends HomeL10n {
   @override
   String get homeEmptyCollection =>
       'La collezione è vuota. Tocca Scansiona per aggiungere le prime carte.';
+
+  @override
+  String homeBulkLot(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Lotto bulk: $count carte',
+      one: 'Lotto bulk: 1 carta',
+    );
+    return '$_temp0';
+  }
 }

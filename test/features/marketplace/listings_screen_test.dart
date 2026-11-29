@@ -31,8 +31,9 @@ void main() {
   ) async {
     await open(tester);
     expect(find.text('Annunci'), findsWidgets);
-    // 1 + 1 + 3 + 18 (lotto bulk).
-    expect(find.text('23 carte pronte'), findsOneWidget);
+    // 1 + 1 + 3 copie singole; il lotto bulk (18) è a parte (decisione del
+    // product owner: stesso numero della card "Pronte da vendere" in Home).
+    expect(find.text('5 carte pronte'), findsOneWidget);
     expect(find.text('Mercato'), findsOneWidget);
     expect(
       find.text(
@@ -151,7 +152,7 @@ void main() {
     );
     await tester.tap(find.text('Fine'));
     await tester.pumpAndSettle();
-    expect(find.text('23 carte pronte'), findsOneWidget);
+    expect(find.text('5 carte pronte'), findsOneWidget);
   });
 
   testWidgets('esporta per Cardmarket: file condiviso', (tester) async {
@@ -209,7 +210,7 @@ void main() {
     expect(find.text('Rhystic Study venduta su CardTrader'), findsOneWidget);
     // La riga venduta esce dal piano.
     expect(find.text('38,50 €'), findsNothing);
-    expect(find.text('22 carte pronte'), findsOneWidget);
+    expect(find.text('4 carte pronte'), findsOneWidget);
   });
 
   testWidgets('piano vuoto: messaggio e pulsanti disattivati', (tester) async {

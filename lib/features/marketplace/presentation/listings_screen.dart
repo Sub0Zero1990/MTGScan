@@ -186,7 +186,7 @@ class _ListingsScreenState extends ConsumerState<ListingsScreen> {
                       title: l10n.listingsTitle,
                       trailing: plan == null
                           ? null
-                          : l10n.listingsReadyCount(plan.readyCount),
+                          : l10n.listingsReadyCount(plan.singlesCount),
                     ),
                     const SizedBox(height: AppSpacing.xl),
                     AppSegmentedControl<PricingStrategy>(
@@ -244,10 +244,10 @@ class _ListingsScreenState extends ConsumerState<ListingsScreen> {
             _ListingsFooter(
               plan: plan,
               exporting: _exporting,
-              onPublish: plan == null || plan.readyCount == 0
+              onPublish: plan == null || plan.singlesCount == 0
                   ? null
                   : () => unawaited(_publish(strategy)),
-              onExport: plan == null || plan.readyCount == 0 || _exporting
+              onExport: plan == null || plan.singlesCount == 0 || _exporting
                   ? null
                   : () => unawaited(_export(plan)),
             ),

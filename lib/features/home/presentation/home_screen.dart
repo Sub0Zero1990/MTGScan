@@ -68,13 +68,20 @@ class HomeScreen extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.xl),
+            // Card gialla e contatore "Da vendere" contano la stessa cosa:
+            // copie singole pronte da vendere (piano annunci, al netto della
+            // protezione mazzi), senza il lotto bulk, mostrato a parte.
             _ReadyToSellCard(
-              total: plan?.total ?? Money.zero,
-              count: plan?.readyCount ?? 0,
+              total: plan?.singlesTotal ?? Money.zero,
+              count: plan?.singlesCount ?? 0,
+              bulkCount: plan?.bulkCount ?? 0,
               onReview: () => context.go(AppRoutes.listings),
             ),
             const SizedBox(height: AppSpacing.xxl),
-            _StatusSummary(stats: stats ?? const InventoryStats()),
+            _StatusSummary(
+              stats: stats ?? const InventoryStats(),
+              toSell: plan?.singlesCount,
+            ),
             if (stats != null && stats.totalCards == 0) ...[
               const SizedBox(height: AppSpacing.l),
               Text(l10n.homeEmptyCollection, style: AppTextStyles.caption),
@@ -138,11 +145,13 @@ class _ReadyToSellCard extends StatelessWidget {
   const _ReadyToSellCard({
     required this.total,
     required this.count,
+    required this.bulkCount,
     required this.onReview,
   });
 
   final Money total;
   final int count;
+  final int bulkCount;
   final VoidCallback onReview;
 
   @override
@@ -181,11 +190,22 @@ class _ReadyToSellCard extends StatelessWidget {
                 const SizedBox(height: AppSpacing.xs),
                 Text(
                   l10n.homeReadyToSellSubtitle(count),
+                  key: const ValueKey('home-ready-count'),
                   style: AppTextStyles.label.copyWith(
                     color: ink.withValues(alpha: 0.8),
                     fontWeight: FontWeight.w400,
                   ),
                 ),
+                if (bulkCount > 0) ...[
+                  const SizedBox(height: AppSpacing.xxs),
+                  Text(
+                    l10n.homeBulkLot(bulkCount),
+                    key: const ValueKey('home-bulk-count'),
+                    style: AppTextStyles.caption.copyWith(
+                      color: ink.withValues(alpha: 0.8),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.xl),
                 InkButton(
                   key: const ValueKey('home-review-publish'),
@@ -269,10 +289,15 @@ class _CardsArt extends StatelessWidget {
 }
 
 /// Barra segmentata (giallo / bianco / blu) e contatori per stato.
+///
+/// "Da vendere" è [toSell] (copie singole pronte del piano annunci, come la
+/// card gialla); finché il piano non è pronto si usa il conteggio delle
+/// righe `toSell` dell'inventario.
 class _StatusSummary extends StatelessWidget {
-  const _StatusSummary({required this.stats});
+  const _StatusSummary({required this.stats, this.toSell});
 
   final InventoryStats stats;
+  final int? toSell;
 
   @override
   Widget build(BuildContext context) {
@@ -282,6 +307,8 @@ class _StatusSummary extends StatelessWidget {
       (ItemStatus.toKeep, l10n.homeStatToKeep),
       (ItemStatus.inDeck, l10n.homeStatInDeck),
     ];
+    int count(ItemStatus s) =>
+        s == ItemStatus.toSell ? toSell ?? stats.count(s) : stats.count(s);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -289,7 +316,7 @@ class _StatusSummary extends StatelessWidget {
           segments: [
             for (final (s, _) in entries)
               ProgressSegment(
-                value: stats.count(s),
+                value: count(s),
                 color: AppColors.status(s).foreground,
               ),
           ],
@@ -304,7 +331,7 @@ class _StatusSummary extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${stats.count(s)}',
+                      '${count(s)}',
                       style: AppTextStyles.amount.copyWith(fontSize: 24),
                     ),
                     const SizedBox(height: AppSpacing.xxs),

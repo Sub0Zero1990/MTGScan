@@ -170,6 +170,12 @@ abstract class HomeL10n {
   /// In it, this message translates to:
   /// **'La collezione è vuota. Tocca Scansiona per aggiungere le prime carte.'**
   String get homeEmptyCollection;
+
+  /// No description provided for @homeBulkLot.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{Lotto bulk: 1 carta} other{Lotto bulk: {count} carte}}'**
+  String homeBulkLot(int count);
 }
 
 class _HomeL10nDelegate extends LocalizationsDelegate<HomeL10n> {

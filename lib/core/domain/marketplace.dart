@@ -161,7 +161,21 @@ abstract class SellPlan with _$SellPlan {
     ...bulkLines,
   ].where((l) => !l.excluded).fold(0, (s, l) => s + l.sellableQuantity);
 
+  /// Copie **singole** pronte da vendere: righe non escluse, **senza** il
+  /// lotto bulk (che non si pubblica carta per carta). È il numero della
+  /// card "Pronte da vendere", del contatore "Da vendere" in Home e di
+  /// "N carte pronte" in Annunci.
+  int get singlesCount =>
+      lines.where((l) => !l.excluded).fold(0, (s, l) => s + l.sellableQuantity);
+
+  /// Valore delle copie di [singlesCount].
+  Money get singlesTotal => Money.sum(lines.map((l) => l.total));
+
+  /// Copie nel lotto bulk (mostrate a parte: "Lotto bulk: N carte").
   int get bulkCount => bulkLines.fold(0, (s, l) => s + l.sellableQuantity);
+
+  /// Valore del lotto bulk.
+  Money get bulkTotal => Money.sum(bulkLines.map((l) => l.total));
 }
 
 /// Vendita registrata (tabella `sale_events`), fonte dei to-do
