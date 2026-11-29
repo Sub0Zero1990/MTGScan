@@ -114,6 +114,8 @@
   "deckImportNotFound": "Mazzo Moxfield non trovato o privato: incolla la lista.",
   "deckImportBlocked": "Moxfield non risponde all'app (protezione anti-bot o formato cambiato): incolla la lista.",
   "deckImportNetworkError": "Connessione non riuscita: riprova o incolla la lista.",
+  "deckImportFailed": "Lettura della lista non riuscita: riprova.",
+  "deckSaveFailed": "Salvataggio del mazzo non riuscito: riprova.",
   "deckSectionCommander": "Comandante",
   "deckSectionMainboard": "Mazzo",
   "deckSectionSideboard": "Sideboard",

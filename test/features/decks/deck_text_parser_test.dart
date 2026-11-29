@@ -275,4 +275,54 @@ Creato con: Moxfield
       expect(parser.parse('  \n\n ').unparsedLines, isEmpty);
     });
   });
+
+  group('DeckTextParser – nomi difficili (revisione)', () {
+    test('21. nomi con cifre, "x", "+", barre e parentesi', () {
+      expect(only('1996 World Champion').cardName, '1996 World Champion');
+      expect(only('Borborygmos Enraged').cardName, 'Borborygmos Enraged');
+      expect(only('2 Xenagos, the Reveler').quantity, 2);
+      expect(only('Phyrexian Dreadnought').quantity, 1);
+      expect(only('Ach! Hans, Run!').cardName, 'Ach! Hans, Run!');
+      expect(only('+2 Mace').cardName, '+2 Mace');
+      expect(only('3 +2 Mace').quantity, 3);
+      expect(
+        only('Who/What/When/Where/Why').cardName,
+        'Who // What // When // Where // Why',
+      );
+      expect(
+        only('1 B.F.M. (Big Furry Monster)').cardName,
+        'B.F.M. (Big Furry Monster)',
+      );
+      // "(Used)" non è un codice set (né tutto maiuscolo né minuscolo).
+      final hazmat = only('1 Hazmat Suit (Used)');
+      expect(hazmat.cardName, 'Hazmat Suit (Used)');
+      expect(hazmat.setCode, isNull);
+      expect(only('1 Sol Ring (CMM)').setCode, 'cmm');
+      expect(only('1 Sol Ring (cmm)').setCode, 'cmm');
+    });
+
+    test('22. quantità a più cifre e stampa con foil', () {
+      expect(only('12 Island').quantity, 12);
+      expect(only('100 Relentless Rats').quantity, 100);
+      final bolt = only('4 Lightning Bolt (2X2) 117 *F*');
+      expect(bolt.quantity, 4);
+      expect(bolt.cardName, 'Lightning Bolt');
+      expect(bolt.setCode, '2x2');
+      expect(bolt.collectorNumber, '117');
+      expect(bolt.foil, isTrue);
+    });
+
+    test('23. Archidekt con etichetta colore ^Have,#37d67a^', () {
+      final e = only('1x Sol Ring (cmm) 410 [Ramp] ^Have,#37d67a^');
+      expect(e.cardName, 'Sol Ring');
+      expect(e.setCode, 'cmm');
+      expect(e.collectorNumber, '410');
+      final c = only(
+        "1x Atraxa, Praetors' Voice (2x2) 190 *F* [Commander{top}] "
+        '^Commander,#f47373^',
+      );
+      expect(c.section, DeckSection.commander);
+      expect(c.cardName, "Atraxa, Praetors' Voice");
+    });
+  });
 }

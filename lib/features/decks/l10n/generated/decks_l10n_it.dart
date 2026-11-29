@@ -389,6 +389,12 @@ class DecksL10nIt extends DecksL10n {
       'Connessione non riuscita: riprova o incolla la lista.';
 
   @override
+  String get deckImportFailed => 'Lettura della lista non riuscita: riprova.';
+
+  @override
+  String get deckSaveFailed => 'Salvataggio del mazzo non riuscito: riprova.';
+
+  @override
   String get deckSectionCommander => 'Comandante';
 
   @override

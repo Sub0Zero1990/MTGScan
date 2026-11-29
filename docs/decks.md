@@ -35,11 +35,12 @@ e `deckInventorySyncProvider` (API non condivisa, ARCHITECTURE §4.2).
   nessuna quantità (= 1);
 - stampa `Nome (SET) 123` (MTGA/Moxfield), anche `123a`, `2XM-127`, `23★`,
   oppure solo `(SET)`; il set è salvato in minuscolo (solo un suggerimento:
-  il matching è per nome);
+  il matching è per nome); un codice tra parentesi è un set solo se è tutto
+  maiuscolo o tutto minuscolo (`Hazmat Suit (Used)` resta un nome);
 - marcatori `*F*` (foil), `*E*` (etched, salvato come foil: `DeckEntry` ha
   solo `foil`), `*CMDR*` (comandante), altri `*…*` ignorati;
 - categorie Archidekt `[Commander{top}]`, `[Sideboard]`, `[Maybeboard{…}]`
-  (altre categorie ignorate);
+  (altre categorie ignorate) ed etichette colore `^Have,#37d67a^` (ignorate);
 - prefisso MTGO `SB: 2 Nome`;
 - intestazioni `Commander`, `Deck`, `Main`, `Mainboard`, `Sideboard`,
   `Companion`, `Maybeboard`/`Considering`, `Tokens` (ignorata), `About`
@@ -135,11 +136,24 @@ mostrati nell'anteprima ("N carte non trovate nel catalogo (escluse)").
   "Esclusa – Serve ad X"), da confermare, vendute, copie in un altro mazzo;
 - **libera** (→ Da tenere, dalle più recenti) le copie `inDeck` oltre il
   richiesto e, prima dell'eliminazione, tutte quelle del mazzo (la FK
-  `deck_id` → SET NULL lascerebbe righe `inDeck` senza mazzo).
+  `deck_id` → SET NULL lascerebbe righe `inDeck` senza mazzo);
+- le righe `inDeck` **senza mazzo** (`deckId == null`, mazzo eliminato
+  altrove) sono disponibili come le Da tenere;
+- è **serializzata** per inventario (anche tra istanze diverse) e rilegge
+  ogni riga prima di spostarla: due sincronizzazioni contemporanee (due
+  dettagli aperti in fretta, import + apertura) altrimenti sposterebbero due
+  volte le stesse copie e, con `updateItem` su una quantità vecchia,
+  creerebbero o perderebbero copie (test di proprietà in
+  `test/features/decks/deck_inventory_sync_property_test.dart`);
+- è idempotente: senza cambi a lista o inventario non tocca alcuna riga.
 
 Quando: dopo l'import (`DeckActions.saveImport`), all'apertura del
-dettaglio (copie acquisite dopo l'import), prima di eliminare un mazzo
-(`DeckActions.deleteDeck`). `DeckRepository` resta "puro" come il fake.
+dettaglio (copie acquisite dopo l'import; errori ignorati, si riprova alla
+prossima apertura), prima di eliminare un mazzo. `DriftDeckRepository.
+deleteDeck` libera **da sé** le copie del mazzo quando ha l'inventario
+(così è nel provider `deckRepositoryProvider`): nessun chiamante può
+dimenticarlo. Il fake (`FakeDeckRepository`) non lo fa: per questo anche
+`DeckActions.deleteDeck` chiama `release` (idempotente).
 
 "N carte dei tuoi mazzi restano fuori dagli annunci" = Σ sulle carte di
 `watchProtectedRequirements` di min(copie richieste, copie possedute).

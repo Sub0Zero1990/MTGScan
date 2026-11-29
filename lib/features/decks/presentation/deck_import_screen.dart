@@ -82,6 +82,10 @@ class _DeckImportScreenState extends ConsumerState<DeckImportScreen> {
         if (e.suggestPaste) _input.clear();
       });
       if (e.suggestPaste) _inputFocus.requestFocus();
+    } on Exception {
+      // Catalogo o prezzi non raggiungibili: messaggio invece di un errore
+      // non gestito.
+      if (mounted) setState(() => _error = l10n.deckImportFailed);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -101,6 +105,8 @@ class _DeckImportScreenState extends ConsumerState<DeckImportScreen> {
           .saveImport(preview, name: name, format: _format);
       if (!mounted) return;
       context.pushReplacement(AppRoutes.deck(deck.id));
+    } on Exception {
+      if (mounted) setState(() => _error = l10n.deckSaveFailed);
     } finally {
       if (mounted) setState(() => _saving = false);
     }

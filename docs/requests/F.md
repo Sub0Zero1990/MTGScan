@@ -29,12 +29,17 @@ Proposta: un metodo/provider di WP-G (es. `AiDeckAdvisor.cachedIdeas()` o
 
 ## 3. Eliminazione di un mazzo e righe `inDeck` (WP-C / WP-H)
 
-`inventory_items.deck_id` ha FK `ON DELETE SET NULL`: eliminare un mazzo
-con `DeckRepository.deleteDeck` lascia righe `inDeck` senza mazzo. Le
-schermate di WP-F passano da `DeckActions.deleteDeck`, che prima libera le
-copie (→ Da tenere). Chi elimina mazzi da altrove deve fare lo stesso
-(`deckInventorySyncProvider.release(id)`), oppure l'inventario reale (WP-C)
-può trattare `inDeck` con `deckId == null` come "Da tenere".
+`inventory_items.deck_id` ha FK `ON DELETE SET NULL`. **Risolto in WP-F
+(revisione)**: `DriftDeckRepository.deleteDeck` (provider
+`deckRepositoryProvider`, che ora riceve `inventoryRepositoryProvider`)
+libera da sé le copie del mazzo (→ Da tenere) prima di eliminarlo, quindi
+qualunque chiamante è sicuro. Restano possibili righe `inDeck` senza mazzo
+solo da dati esterni (backup, eliminazioni SQL dirette): la
+sincronizzazione le tratta come "Da tenere" e le riassegna.
+
+Nota WP-H: `deckRepositoryProvider` dipende ora da
+`inventoryRepositoryProvider`; l'inventario reale di WP-C **non** deve
+dipendere da `deckRepositoryProvider` (ciclo di provider).
 
 ## 4. Integrazione (WP-H)
 

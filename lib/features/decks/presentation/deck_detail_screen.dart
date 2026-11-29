@@ -37,10 +37,12 @@ class _DeckDetailScreenState extends ConsumerState<DeckDetailScreen> {
     super.initState();
     // Allinea lo stato `inDeck` dell'inventario alla lista (le copie "Da
     // tenere" acquisite dopo l'import entrano nel mazzo).
+    // Best-effort: un errore dell'inventario non deve diventare un'eccezione
+    // non gestita (si riprova alla prossima apertura).
     unawaited(
       Future.microtask(
         () => ref.read(deckActionsProvider).syncDeck(widget.deckId),
-      ),
+      ).then<void>((_) {}, onError: (Object _) {}),
     );
   }
 

@@ -30,6 +30,9 @@ class DeckTextParser {
   static final RegExp _trailingQty = RegExp(r'^(.+?)\s+[xX×](\d{1,3})$');
   static final RegExp _marker = RegExp(r'\*([A-Za-z\-]+)\*');
   static final RegExp _category = RegExp(r'\[([^\]]*)\]');
+
+  /// Etichette colore di Archidekt: `^Have,#37d67a^`.
+  static final RegExp _archidektLabel = RegExp(r'\^[^^]*\^');
   static final RegExp _setNumber = RegExp(
     r'\s*\(([A-Za-z0-9]{2,6})\)(?:\s+([A-Za-z0-9\-★†]+))?\s*$',
   );
@@ -245,6 +248,7 @@ class DeckTextParser {
       }
       return ' ';
     });
+    line = line.replaceAll(_archidektLabel, ' ');
     line = line.replaceAll(RegExp(r'\s+'), ' ').trim();
 
     int quantity;
@@ -271,7 +275,7 @@ class DeckTextParser {
     String? setCode;
     String? number;
     final sn = _setNumber.firstMatch(rest);
-    if (sn != null) {
+    if (sn != null && _looksLikeSetCode(sn.group(1)!)) {
       setCode = sn.group(1)!.toLowerCase();
       number = sn.group(2);
       rest = rest.substring(0, sn.start);
@@ -291,6 +295,11 @@ class DeckTextParser {
       foil: foil,
     );
   }
+
+  /// I codici set nelle esportazioni sono tutti maiuscoli (MTGA, Moxfield)
+  /// o tutti minuscoli (Archidekt): `Hazmat Suit (Used)` è un nome.
+  static bool _looksLikeSetCode(String code) =>
+      code == code.toUpperCase() || code == code.toLowerCase();
 
   static String _normalizeName(String raw) {
     var n = raw.replaceAll(RegExp(r'\s+'), ' ').trim();

@@ -3,6 +3,7 @@ import 'package:mtg_scanner/core/contracts/contracts.dart';
 import 'package:mtg_scanner/core/db/app_database.dart';
 import 'package:mtg_scanner/core/domain/domain.dart';
 import 'package:mtg_scanner/core/utils/text.dart';
+import 'package:mtg_scanner/features/decks/data/deck_inventory_sync.dart';
 import 'package:mtg_scanner/features/decks/data/drift_deck_repository.dart';
 
 import '../../fakes/fakes.dart';
@@ -188,6 +189,60 @@ void main() {
     expect(
       await repo.protectedRequirements(),
       await fake.protectedRequirements(),
+    );
+  });
+
+  test('deleteDeck libera le copie "In mazzo" (→ Da tenere) prima di '
+      'eliminare il mazzo', () async {
+    final inventory = FakeInventoryRepository(
+      items: [
+        InventoryItem(
+          id: 1,
+          cardPrint: DemoData.solRing,
+          language: DemoData.solRing.lang,
+          quantity: 2,
+          status: ItemStatus.toKeep,
+          addedAt: DemoData.now,
+        ),
+        InventoryItem(
+          id: 2,
+          cardPrint: DemoData.arcaneSignet,
+          language: DemoData.arcaneSignet.lang,
+          status: ItemStatus.toSell,
+          addedAt: DemoData.now,
+        ),
+      ],
+    );
+    final safe = DriftDeckRepository(
+      db: db,
+      clock: () => now,
+      inventory: inventory,
+    );
+    final deck = await safe.createDeck(const DeckDraft(name: 'A'), const [
+      DeckEntryDraft(cardName: 'Sol Ring', quantity: 2),
+      DeckEntryDraft(cardName: 'Arcane Signet'),
+    ]);
+    await DeckInventorySync(
+      inventory: inventory,
+      decks: safe,
+    ).syncDeck(deck.id);
+    expect(inventory.items.first.status, ItemStatus.inDeck);
+
+    await safe.deleteDeck(deck.id);
+    expect(await safe.getDeck(deck.id), isNull);
+    expect(
+      inventory.items.where((i) => i.status == ItemStatus.inDeck),
+      isEmpty,
+    );
+    expect(
+      inventory.items.firstWhere((i) => i.id == 1).status,
+      ItemStatus.toKeep,
+    );
+    expect(inventory.items.firstWhere((i) => i.id == 1).quantity, 2);
+    // Da vendere non si tocca.
+    expect(
+      inventory.items.firstWhere((i) => i.id == 2).status,
+      ItemStatus.toSell,
     );
   });
 }

@@ -12,10 +12,13 @@ import 'core_providers.dart';
 import 'inventory_providers.dart';
 import 'pricing_providers.dart';
 
+/// Repository Drift; `deleteDeck` libera da sé le copie `inDeck` del mazzo
+/// tramite l'inventario (nessun chiamante può dimenticarlo).
 final deckRepositoryProvider = Provider<DeckRepository>(
   (ref) => DriftDeckRepository(
     db: ref.watch(appDatabaseProvider),
     clock: ref.watch(clockProvider),
+    inventory: ref.watch(inventoryRepositoryProvider),
   ),
 );
 

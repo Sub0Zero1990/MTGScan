@@ -585,6 +585,18 @@ abstract class DecksL10n {
   /// **'Connessione non riuscita: riprova o incolla la lista.'**
   String get deckImportNetworkError;
 
+  /// No description provided for @deckImportFailed.
+  ///
+  /// In it, this message translates to:
+  /// **'Lettura della lista non riuscita: riprova.'**
+  String get deckImportFailed;
+
+  /// No description provided for @deckSaveFailed.
+  ///
+  /// In it, this message translates to:
+  /// **'Salvataggio del mazzo non riuscito: riprova.'**
+  String get deckSaveFailed;
+
   /// No description provided for @deckSectionCommander.
   ///
   /// In it, this message translates to:

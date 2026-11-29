@@ -7,22 +7,32 @@ import '../../../core/db/app_database.dart';
 import '../../../core/domain/domain.dart';
 import '../../../core/utils/streams.dart';
 import '../../../core/utils/text.dart';
+import 'deck_inventory_sync.dart';
 import 'decks_dao.dart';
 
 /// [DeckRepository] su Drift (tabelle `decks`, `deck_entries`).
 ///
 /// Stessa semantica di `FakeDeckRepository` (vedi
-/// `test/core/fakes/fakes_behaviour_test.dart`). Non tocca l'inventario: la
-/// sincronizzazione dello stato `inDeck` è in `DeckInventorySync`.
+/// `test/core/fakes/fakes_behaviour_test.dart`). La sincronizzazione dello
+/// stato `inDeck` è in `DeckInventorySync`; l'unica eccezione è
+/// [deleteDeck]: se è passato [inventory], prima di eliminare il mazzo ne
+/// libera le copie (→ Da tenere), così nessun chiamante può lasciare righe
+/// `inDeck` senza mazzo (la FK `deck_id` è `ON DELETE SET NULL`).
 class DriftDeckRepository implements DeckRepository {
-  DriftDeckRepository({required AppDatabase db, DateTime Function()? clock})
-    : _db = db,
-      _dao = DecksDao(db),
-      _clock = clock ?? DateTime.now;
+  DriftDeckRepository({
+    required AppDatabase db,
+    DateTime Function()? clock,
+    this.inventory,
+  }) : _db = db,
+       _dao = DecksDao(db),
+       _clock = clock ?? DateTime.now;
 
   final AppDatabase _db;
   final DecksDao _dao;
   final DateTime Function() _clock;
+
+  /// Inventario da cui liberare le copie in [deleteDeck] (facoltativo).
+  final InventoryRepository? inventory;
 
   @override
   Stream<List<Deck>> watchDecks() =>
@@ -89,6 +99,10 @@ class DriftDeckRepository implements DeckRepository {
 
   @override
   Future<void> deleteDeck(int id) async {
+    final inv = inventory;
+    if (inv != null) {
+      await DeckInventorySync(inventory: inv, decks: this).release(id);
+    }
     // `deck_entries` in CASCADE (PRAGMA foreign_keys = ON).
     await _dao.removeDeck(id);
   }

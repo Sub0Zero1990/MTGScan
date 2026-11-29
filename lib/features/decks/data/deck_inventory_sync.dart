@@ -27,18 +27,37 @@ class DeckSyncResult {
 ///   copie già in un altro mazzo non vengono toccate;
 /// - le copie `inDeck` in eccesso (carta tolta dalla lista, mazzo
 ///   eliminato) tornano **Da tenere**, dalle più recenti;
+/// - le righe `inDeck` senza mazzo (`deckId == null`: mazzo eliminato
+///   altrove, FK `ON DELETE SET NULL`) sono disponibili come le "Da tenere";
 /// - spostare parte di una riga: `adjustQuantity(-n)` + `addItem(bozza)`;
 ///   riga intera: `updateItem(copyWith(...))` (che fa merge).
+///
+/// Le sincronizzazioni sullo stesso inventario sono **serializzate** (anche
+/// tra istanze diverse): due sincronizzazioni contemporanee (dettaglio di
+/// due mazzi aperti in fretta, import + apertura) leggerebbero la stessa
+/// istantanea e sposterebbero due volte le stesse copie; `updateItem` con
+/// una quantità vecchia creerebbe o perderebbe copie. Ogni riga viene
+/// inoltre riletta prima di spostarla.
 class DeckInventorySync {
   DeckInventorySync({required this.inventory, required this.decks});
 
   final InventoryRepository inventory;
   final DeckRepository decks;
 
+  /// Coda per inventario: l'ultima operazione in corso.
+  static final Expando<Future<void>> _queues = Expando('deckInventorySync');
+
+  Future<T> _serialized<T>(Future<T> Function() body) {
+    final previous = _queues[inventory] ?? Future<void>.value();
+    final result = previous.then((_) => body());
+    _queues[inventory] = result.then<void>((_) {}, onError: (_) {});
+    return result;
+  }
+
   /// Allinea l'inventario alla lista attuale del mazzo [deckId].
-  Future<DeckSyncResult> syncDeck(int deckId) async {
+  Future<DeckSyncResult> syncDeck(int deckId) => _serialized(() async {
     final deck = await decks.getDeck(deckId);
-    if (deck == null) return release(deckId);
+    if (deck == null) return _apply(deckId, const {});
     final entries = await decks.getEntries(deckId);
     final required = <String, int>{};
     for (final e in entries.where(
@@ -50,10 +69,11 @@ class DeckInventorySync {
       required[k] = (required[k] ?? 0) + e.quantity;
     }
     return _apply(deckId, required);
-  }
+  });
 
   /// Libera tutte le copie assegnate a [deckId] (prima di eliminarlo).
-  Future<DeckSyncResult> release(int deckId) => _apply(deckId, const {});
+  Future<DeckSyncResult> release(int deckId) =>
+      _serialized(() => _apply(deckId, const {}));
 
   Future<DeckSyncResult> _apply(int deckId, Map<String, int> required) async {
     final items = await inventory.getItems();
@@ -63,7 +83,8 @@ class DeckInventorySync {
       final k = cardNameKey(i.cardPrint.oracleName);
       if (i.status == ItemStatus.inDeck && i.deckId == deckId) {
         (inDeck[k] ??= []).add(i);
-      } else if (i.status == ItemStatus.toKeep) {
+      } else if (i.status == ItemStatus.toKeep ||
+          (i.status == ItemStatus.inDeck && i.deckId == null)) {
         (keep[k] ??= []).add(i);
       }
     }
@@ -77,8 +98,12 @@ class DeckInventorySync {
       rows.sort((a, b) => b.addedAt.compareTo(a.addedAt));
       for (final row in rows) {
         if (excess <= 0) break;
-        final n = excess < row.quantity ? excess : row.quantity;
-        await _move(row, n, status: ItemStatus.toKeep, deckId: null);
+        final n = await _move(
+          row,
+          excess < row.quantity ? excess : row.quantity,
+          status: ItemStatus.toKeep,
+          deckId: null,
+        );
         excess -= n;
         released += n;
       }
@@ -96,8 +121,12 @@ class DeckInventorySync {
         ..sort((a, b) => a.addedAt.compareTo(b.addedAt));
       for (final row in rows) {
         if (lacking <= 0) break;
-        final n = lacking < row.quantity ? lacking : row.quantity;
-        await _move(row, n, status: ItemStatus.inDeck, deckId: deckId);
+        final n = await _move(
+          row,
+          lacking < row.quantity ? lacking : row.quantity,
+          status: ItemStatus.inDeck,
+          deckId: deckId,
+        );
         lacking -= n;
         assigned += n;
       }
@@ -105,15 +134,26 @@ class DeckInventorySync {
     return DeckSyncResult(assigned: assigned, released: released);
   }
 
-  Future<void> _move(
-    InventoryItem row,
-    int n, {
+  /// Sposta fino a [wanted] copie di [row]; restituisce quante ne ha
+  /// spostate (0 se nel frattempo la riga è sparita o cambiata).
+  Future<int> _move(
+    InventoryItem stale,
+    int wanted, {
     required ItemStatus status,
     required int? deckId,
   }) async {
-    if (n >= row.quantity) {
+    final row = await inventory.getItem(stale.id);
+    if (row == null ||
+        row.status != stale.status ||
+        row.deckId != stale.deckId ||
+        row.mergeKey != stale.mergeKey) {
+      return 0;
+    }
+    final n = wanted < row.quantity ? wanted : row.quantity;
+    if (n <= 0) return 0;
+    if (n == row.quantity) {
       await inventory.updateItem(row.copyWith(status: status, deckId: deckId));
-      return;
+      return n;
     }
     await inventory.adjustQuantity(row.id, -n);
     await inventory.addItem(
@@ -133,5 +173,6 @@ class DeckInventorySync {
         addedAt: row.addedAt,
       ),
     );
+    return n;
   }
 }
