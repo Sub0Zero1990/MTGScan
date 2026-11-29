@@ -54,9 +54,10 @@ class CardCluster {
 /// più vecchie rientrano nelle tolleranze): il **titolo** è in alto a
 /// sinistra, la **riga collezionista** (`023/271 R` + `WOT • EN`) in basso
 /// a sinistra, ~78 mm sotto il titolo. Ogni riga ha una direzione di
-/// lettura (dagli angoli di ML Kit), quindi tutto è calcolato nel sistema
-/// di riferimento della carta: carte ruotate di 90°/180°/270° o inclinate
-/// si trattano come quelle dritte.
+/// lettura (dagli angoli di ML Kit, il verso confermato dalla coppia
+/// titolo + riga collezionista: vedi `_Geo`), quindi tutto è calcolato nel
+/// sistema di riferimento della carta: carte ruotate di 90°/180°/270° o
+/// inclinate si trattano come quelle dritte.
 ///
 /// 1. le righe collezionista vicine (stessa direzione, una sotto l'altra)
 ///    formano un gruppo;
@@ -132,17 +133,19 @@ class CardClusterer {
     final regions = <_Region>[];
 
     // 2. Coppie titolo + riga collezionista, le migliori per prime.
-    final pairs = <(_Geo, _Group, double)>[];
+    final pairs = <_Pair>[];
     for (final t in titles) {
       for (final c in groups) {
-        final score = _pairScore(t, c);
-        if (score != null) pairs.add((t, c, score));
+        final pair = _pair(t, c);
+        if (pair != null) pairs.add(pair);
       }
     }
-    pairs.sort((a, b) => a.$3.compareTo(b.$3));
+    pairs.sort((a, b) => a.score.compareTo(b.score));
     final usedTitles = <_Geo>{};
     final usedGroups = <_Group>{};
-    for (final (t, c, _) in pairs) {
+    for (final p in pairs) {
+      final t = p.title;
+      final c = p.group;
       if (usedTitles.contains(t) || usedGroups.contains(c)) continue;
       // Un titolo dentro una carta già trovata è una riga di quella carta.
       if (regions.any(
@@ -150,19 +153,22 @@ class CardClusterer {
       )) {
         continue;
       }
-      final dy = (c.origin - t.origin).dot(t.v);
-      regions.add(
-        _Region(
-          origin: t.origin,
-          u: t.u,
-          v: t.v,
-          scale: dy / _collectorDy,
-          anchor: CardAnchor.titleAndCollector,
-          titleHeight: t.h,
-          measured: true,
-          anchors: {t, ...c.lines},
-        ),
+      final region = _Region(
+        origin: t.start(p.u),
+        u: p.u,
+        v: _perp(p.u),
+        scale: p.dy / _collectorDy,
+        anchor: CardAnchor.titleAndCollector,
+        titleHeight: t.h,
+        measured: true,
+        anchors: {t, ...c.lines},
       );
+      // La riga collezionista di un'altra carta a metà di questa: la coppia
+      // salta una carta (es. tre carte in colonna con righe illeggibili).
+      if (groups.any((g) => !identical(g, c) && region.spans(g.center))) {
+        continue;
+      }
+      regions.add(region);
       usedTitles.add(t);
       usedGroups.add(c);
     }
@@ -184,7 +190,7 @@ class CardClusterer {
         if (scale > median * 1.4 || scale < median / 1.4) continue;
       }
       final region = _Region(
-        origin: t.origin,
+        origin: t.start(t.u),
         u: t.u,
         v: t.v,
         scale: scale,
@@ -210,7 +216,9 @@ class CardClusterer {
       regions.add(
         _Region(
           origin:
-              c.origin - c.u * (_collectorDx * s) - c.v * (_collectorDy * s),
+              c.start(c.u) -
+              c.u * (_collectorDx * s) -
+              c.v * (_collectorDy * s),
           u: c.u,
           v: c.v,
           scale: s,
@@ -256,7 +264,9 @@ class CardClusterer {
   }
 
   /// Gruppi di righe collezionista adiacenti (la riga del numero e quella
-  /// del set), con union-find sulle coppie vicine.
+  /// del set), con union-find sulle coppie vicine. Il confronto non dipende
+  /// dal verso delle righe: due righe una sotto l'altra con lo stesso asse e
+  /// un estremo allineato (l'inizio, o la fine se il verso è sbagliato).
   static List<_Group> _collectorGroups(List<_Geo> lines) {
     final parent = List<int>.generate(lines.length, (i) => i);
     int find(int i) {
@@ -271,10 +281,14 @@ class CardClusterer {
       for (var j = i + 1; j < lines.length; j++) {
         final a = lines[i];
         final b = lines[j];
-        if (_angleBetween(a.u, b.u) > _maxAngleDiff) continue;
+        if (_axisAngle(a.u, b.u) > _maxAngleDiff) continue;
         final h = math.max(a.h, b.h);
-        final d = b.origin - a.origin;
-        if (d.dot(a.v).abs() <= 2.6 * h && d.dot(a.u).abs() <= 6 * h) {
+        if ((b.center - a.center).dot(a.v).abs() > 2.6 * h) continue;
+        final aStart = a.start(a.u).dot(a.u);
+        final bStart = b.start(a.u).dot(a.u);
+        final aEnd = a.start(a.u * -1).dot(a.u);
+        final bEnd = b.start(a.u * -1).dot(a.u);
+        if ((bStart - aStart).abs() <= 6 * h || (bEnd - aEnd).abs() <= 6 * h) {
           parent[find(i)] = find(j);
         }
       }
@@ -286,28 +300,48 @@ class CardClusterer {
     return [for (final g in byRoot.values) _Group(g)];
   }
 
-  /// Punteggio della coppia titolo + gruppo collezionista (più basso è
-  /// meglio), `null` se non possono essere della stessa carta.
-  static double? _pairScore(_Geo t, _Group c) {
-    final angle = _angleBetween(t.u, c.u);
+  /// Coppia titolo + gruppo collezionista (punteggio più basso è meglio),
+  /// `null` se non possono essere della stessa carta.
+  ///
+  /// Si prova il verso di lettura del titolo e, con una penalità, quello
+  /// opposto: se gli angoli di ML Kit non seguissero il verso del testo
+  /// (carta capovolta letta "dritta") la coppia si trova lo stesso, e la
+  /// carta prende il verso in cui il gruppo collezionista sta sotto il
+  /// titolo.
+  static _Pair? _pair(_Geo t, _Group c) {
+    final angle = _axisAngle(t.u, c.u);
     if (angle > _maxAngleDiff) return null;
     if (c.h > t.h * 1.05 || c.h < t.h * 0.2) return null;
-    final d = c.origin - t.origin;
-    final dy = d.dot(t.v);
-    final dx = d.dot(t.u);
-    if (dy <= 0) return null;
-    final byTitle = dy / t.h;
-    final byCollector = dy / c.h;
-    if (byTitle < 14 || byTitle > 42) return null;
-    if (byCollector < 25 || byCollector > 90) return null;
-    final slope = dx / dy;
-    if (slope < -0.2 || slope > 0.5) return null;
-    const expectedRatio = _collectorDy / _titleMm;
-    const expectedSlope = _collectorDx / _collectorDy;
-    return math.log(byTitle / expectedRatio).abs() +
-        2 * (slope - expectedSlope).abs() +
-        angle;
+    _Pair? best;
+    for (final flipped in [false, true]) {
+      final u = flipped ? t.u * -1 : t.u;
+      final d = c.start(u) - t.start(u);
+      final dy = d.dot(_perp(u));
+      final dx = d.dot(u);
+      if (dy <= 0) continue;
+      final byTitle = dy / t.h;
+      final byCollector = dy / c.h;
+      if (byTitle < 14 || byTitle > 42) continue;
+      if (byCollector < 25 || byCollector > 90) continue;
+      final slope = dx / dy;
+      if (slope < -0.2 || slope > 0.5) continue;
+      const expectedRatio = _collectorDy / _titleMm;
+      const expectedSlope = _collectorDx / _collectorDy;
+      final score =
+          math.log(byTitle / expectedRatio).abs() +
+          2 * (slope - expectedSlope).abs() +
+          angle +
+          (flipped ? _flipPenalty : 0);
+      if (best == null || score < best.score) {
+        best = _Pair(t, c, u, dy, score);
+      }
+    }
+    return best;
   }
+
+  /// Penalità della coppia letta nel verso opposto a quello degli angoli:
+  /// vince sempre una coppia nel verso degli angoli, se c'è.
+  static const double _flipPenalty = 1;
 
   /// Altezza del titolo in mm misurata sulle carte con titolo e riga
   /// collezionista (la mediana), per stimare meglio le altre.
@@ -353,33 +387,71 @@ class CardClusterer {
 
   static double _angleBetween(OcrPoint a, OcrPoint b) =>
       math.acos(a.dot(b).clamp(-1.0, 1.0));
+
+  /// Angolo tra gli assi di due righe, senza il verso (0…90°).
+  static double _axisAngle(OcrPoint a, OcrPoint b) =>
+      math.acos(a.dot(b).abs().clamp(0.0, 1.0));
 }
 
-/// Geometria di una riga: punto medio del lato sinistro ([origin]),
-/// direzione di lettura [u], verticale del testo [v], altezza [h].
+/// Verticale del testo (verso il basso) per la direzione di lettura [u].
+OcrPoint _perp(OcrPoint u) => OcrPoint(-u.y, u.x);
+
+class _Pair {
+  const _Pair(this.title, this.group, this.u, this.dy, this.score);
+
+  final _Geo title;
+  final _Group group;
+
+  /// Direzione di lettura della carta.
+  final OcrPoint u;
+
+  /// Distanza titolo → gruppo collezionista lungo la verticale (pixel).
+  final double dy;
+  final double score;
+}
+
+/// Geometria di una riga: centro, direzione di lettura [u], verticale del
+/// testo [v], altezza [h], lunghezza [w] e i quattro angoli (per il
+/// rettangolo nelle coordinate della carta).
+///
+/// La direzione viene dagli angoli di ML Kit (`cornerPoints`, in senso
+/// orario dall'angolo "in alto a sinistra"). La documentazione non dice se
+/// quell'angolo è del testo o dell'immagine: l'**asse** si prende quindi dal
+/// lato lungo della riga (una riga di testo è più lunga che alta) e il
+/// **verso** dall'ordine degli angoli, o da [OcrLine.angle] quando gli
+/// angoli partono da un lato corto; un verso sbagliato (carta capovolta) lo
+/// corregge l'abbinamento titolo + riga collezionista ([CardClusterer]).
 class _Geo {
-  _Geo(this.line, this.origin, this.center, this.u, this.h, this.w)
-    : v = OcrPoint(-u.y, u.x),
+  _Geo(this.line, this.center, this.u, this.h, this.w, this.corners)
+    : v = _perp(u),
       angle = math.atan2(u.y, u.x);
 
   static _Geo? of(OcrLine l) {
     final c = l.corners;
     if (c != null && c.length == 4) {
-      final along = (c[1] - c[0]) + (c[2] - c[3]);
-      final across = (c[3] - c[0]) + (c[2] - c[1]);
+      var along = (c[1] - c[0]) + (c[2] - c[3]);
+      var across = (c[3] - c[0]) + (c[2] - c[1]);
+      final chars = l.text.replaceAll(' ', '').length;
+      if (chars >= 3 && across.length > along.length * 1.2) {
+        // Gli angoli partono da un lato corto: il primo non è l'inizio del
+        // testo. Asse dal lato lungo, verso dall'angolo della riga.
+        final swap = along;
+        along = across;
+        across = swap;
+        final deg = l.angle;
+        if (deg != null) {
+          final rad = deg * math.pi / 180;
+          if (along.dot(OcrPoint(math.cos(rad), math.sin(rad))) < 0) {
+            along = along * -1;
+          }
+        }
+      }
       final len = along.length;
       if (len == 0) return null;
       final u = along * (1 / len);
       final h = across.length / 2;
       if (h <= 0) return null;
-      return _Geo(
-        l,
-        (c[0] + c[3]) * 0.5,
-        (c[0] + c[1] + c[2] + c[3]) * 0.25,
-        u,
-        h,
-        len / 2,
-      );
+      return _Geo(l, (c[0] + c[1] + c[2] + c[3]) * 0.25, u, h, len / 2, c);
     }
     final top = l.top;
     final left = l.left;
@@ -388,18 +460,31 @@ class _Geo {
     final w = l.width ?? h * 0.55 * l.text.length;
     final rad = (l.angle ?? 0) * math.pi / 180;
     final u = OcrPoint(math.cos(rad), math.sin(rad));
+    final v = _perp(u);
     final center = OcrPoint(left + w / 2, top + h / 2);
-    return _Geo(l, center - u * (w / 2), center, u, h, w);
+    final a = u * (w / 2);
+    final b = v * (h / 2);
+    return _Geo(l, center, u, h, w, [
+      center - a - b,
+      center + a - b,
+      center + a + b,
+      center - a + b,
+    ]);
   }
 
   final OcrLine line;
-  final OcrPoint origin;
   final OcrPoint center;
   final OcrPoint u;
   final OcrPoint v;
   final double h;
   final double w;
+  final List<OcrPoint> corners;
   final double angle;
+
+  /// Punto medio del lato da cui inizia la riga letta nel verso [dir]
+  /// (stesso asse della riga, in uno dei due versi).
+  OcrPoint start(OcrPoint dir) =>
+      center - (dir.dot(u) >= 0 ? u : u * -1) * (w / 2);
 }
 
 /// Righe collezionista adiacenti di una carta.
@@ -408,9 +493,6 @@ class _Group {
     : u = lines.first.u,
       v = lines.first.v,
       h = lines.map((l) => l.h).reduce((a, b) => a + b) / lines.length,
-      origin =
-          lines.map((l) => l.origin).reduce((a, b) => a + b) *
-          (1 / lines.length),
       center =
           lines.map((l) => l.center).reduce((a, b) => a + b) *
           (1 / lines.length);
@@ -419,8 +501,12 @@ class _Group {
   final OcrPoint u;
   final OcrPoint v;
   final double h;
-  final OcrPoint origin;
   final OcrPoint center;
+
+  /// Media dei punti di inizio delle righe lette nel verso [dir].
+  OcrPoint start(OcrPoint dir) =>
+      lines.map((l) => l.start(dir)).reduce((a, b) => a + b) *
+      (1 / lines.length);
 }
 
 /// Rettangolo di una carta: origine all'inizio del titolo (vero o
@@ -466,8 +552,9 @@ class _Region {
 
   /// Il punto è dentro la carta e la riga ha la sua direzione. Sopra il
   /// titolo solo una riga di margine (costo di mana, simboli).
+  /// Il verso della riga non conta (vedi [_Geo]): solo l'asse.
   bool contains(OcrPoint p, OcrPoint dir) {
-    if (CardClusterer._angleBetween(dir, u) > CardClusterer._maxAngleDiff) {
+    if (CardClusterer._axisAngle(dir, u) > CardClusterer._maxAngleDiff) {
       return false;
     }
     final (x, y) = local(p);
@@ -490,6 +577,16 @@ class _Region {
     return !likelyNextTitle;
   }
 
+  /// Il punto è nella parte alta della carta, fino al testo delle regole
+  /// (dove non c'è nessuna riga collezionista: la sua sta più in basso).
+  bool spans(OcrPoint p) {
+    final (x, y) = local(p);
+    return x >= CardClusterer._cardLeft &&
+        x <= CardClusterer._cardRight &&
+        y >= CardClusterer._cardTop &&
+        y <= CardClusterer._cardBottom - 12;
+  }
+
   double centerDistance(OcrPoint p) {
     final (x, y) = local(p);
     final dx = (x - CardClusterer._centerX) / 31.5;
@@ -498,14 +595,26 @@ class _Region {
   }
 
   CardCluster toCluster(List<_Geo> lines) {
+    // Rettangolo della riga nelle coordinate della carta, dai suoi angoli
+    // (qualunque sia il loro ordine).
     OcrLine localLine(_Geo g) {
-      final (left, top) = local(g.center - g.u * (g.w / 2) - g.v * (g.h / 2));
+      var left = double.infinity;
+      var top = double.infinity;
+      var right = double.negativeInfinity;
+      var bottom = double.negativeInfinity;
+      for (final p in g.corners) {
+        final (x, y) = local(p);
+        left = math.min(left, x);
+        right = math.max(right, x);
+        top = math.min(top, y);
+        bottom = math.max(bottom, y);
+      }
       return OcrLine(
         g.line.text,
         top: top,
         left: left,
-        height: g.h / scale,
-        width: g.w / scale,
+        height: bottom - top,
+        width: right - left,
       );
     }
 

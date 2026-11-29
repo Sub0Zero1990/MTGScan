@@ -25,7 +25,7 @@ class MlKitTextReader implements OcrTextReader {
 }
 
 /// Righe di ML Kit → [OcrFrame]: rettangolo (per ordinarle dall'alto in
-/// basso), angoli nel verso del testo e angolo di rotazione (per separare
+/// basso), i quattro angoli e l'angolo di rotazione (per separare
 /// più carte e leggerle in qualunque orientamento).
 OcrFrame ocrFrameFromRecognizedText(RecognizedText text) => OcrFrame([
   for (final block in text.blocks)

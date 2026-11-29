@@ -222,6 +222,163 @@ void main() {
     });
   });
 
+  // La documentazione di ML Kit (Text.Line.getCornerPoints: "four corner
+  // points in clockwise direction starting with top-left") non dice se
+  // l'angolo in alto a sinistra è del testo o dell'immagine: il clustering
+  // deve funzionare in tutti e due i casi, con e senza `angle` (iOS).
+  group('angoli di ML Kit in ordine dell\'immagine', () {
+    for (final order in [CornerOrder.imageDiagonal, CornerOrder.imageTop]) {
+      for (final withAngle in [true, false]) {
+        final label = '${order.name}${withAngle ? '' : ', senza angle'}';
+        for (final angle in [
+          0.0,
+          90.0,
+          180.0,
+          270.0,
+          7.0,
+          -11.0,
+          95.0,
+          185.0,
+          263.0,
+        ]) {
+          test('carta ruotata di $angle° ($label)', () {
+            final frame = scene(
+              [
+                PlacedCard(
+                  rhysticCard(),
+                  origin: const OcrPoint(700, 700),
+                  angle: angle,
+                ),
+              ],
+              order: order,
+              withAngle: withAngle,
+            );
+            final clusters = _clusterer.cluster(frame);
+            expect(clusters, hasLength(1), reason: '$clusters');
+            expect(_key(_parser.parse(clusters.single.frame)), _rhystic);
+            expect(clusters.single.anchor, CardAnchor.titleAndCollector);
+            final diff = ((clusters.single.angle - angle) % 360 + 360) % 360;
+            expect(diff < 3 || diff > 357, isTrue, reason: 'angolo $diff');
+          });
+        }
+
+        test('carte con orientamenti diversi nello stesso frame ($label)', () {
+          final frame = scene(
+            [
+              PlacedCard(
+                rhysticCard(),
+                origin: const OcrPoint(60, 200),
+                pxPerMm: 5,
+              ),
+              PlacedCard(
+                titheCard(),
+                origin: const OcrPoint(1000, 300),
+                pxPerMm: 5,
+                angle: 90,
+              ),
+              PlacedCard(
+                beastCard(),
+                origin: const OcrPoint(400, 1700),
+                pxPerMm: 5,
+                angle: 180,
+              ),
+              PlacedCard(
+                boltCard(),
+                origin: const OcrPoint(1100, 1300),
+                pxPerMm: 5,
+                angle: 270,
+              ),
+            ],
+            order: order,
+            withAngle: withAngle,
+          );
+          expect(_readings(frame), [_beast, _bolt, _rhystic, _tithe]..sort());
+        });
+
+        for (final angle in [95.0, 180.0, 272.0]) {
+          test('griglia 3×2 ruotata di $angle° ($label)', () {
+            const s = 5.0;
+            final layouts = [
+              rhysticCard(),
+              titheCard(),
+              beastCard(),
+              boltCard(),
+              bearsCard(),
+              rhysticCard(),
+            ];
+            final probe = PlacedCard(
+              const [],
+              origin: const OcrPoint(900, 900),
+              pxPerMm: s,
+              angle: angle,
+            );
+            final cards = [
+              for (var i = 0; i < layouts.length; i++)
+                PlacedCard(
+                  layouts[i],
+                  origin: probe.point((i % 2) * 64.0, (i ~/ 2) * 89.0),
+                  pxPerMm: s,
+                  angle: angle,
+                ),
+            ];
+            expect(
+              _readings(scene(cards, order: order, withAngle: withAngle)),
+              [
+                _beast,
+                _bolt,
+                'Grizzly Bears|10e|268',
+                _rhystic,
+                _rhystic,
+                _tithe,
+              ]..sort(),
+            );
+          });
+        }
+      }
+    }
+
+    for (final (order, angle) in [
+      (CornerOrder.text, 0.0),
+      (CornerOrder.text, 180.0),
+      (CornerOrder.imageDiagonal, 0.0),
+      (CornerOrder.imageDiagonal, 180.0),
+    ]) {
+      test('colonna a $angle° con righe illeggibili (${order.name}): '
+          'nessuna coppia che salta una carta', () {
+        // Tre carte in colonna: Z senza titolo, A completa, B senza riga
+        // collezionista. Letti nel verso opposto, il titolo di B e la riga
+        // collezionista di Z sembrano una carta (a ~100 mm).
+        const s = 5.0;
+        final probe = PlacedCard(
+          const [],
+          origin: const OcrPoint(300, 200),
+          pxPerMm: s,
+          angle: angle,
+        );
+        final layouts = [
+          m15Card(numberLine: '022/259 R', setLine: 'RNA ★ EN Mark Behm'),
+          rhysticCard(),
+          m15Card(title: 'Beast Within', copyright: false),
+        ];
+        final cards = [
+          for (var i = 0; i < 3; i++)
+            PlacedCard(
+              layouts[i],
+              origin: probe.point(0, i * 89.0),
+              pxPerMm: s,
+              angle: angle,
+            ),
+        ];
+        final frame = scene(cards, order: order, withAngle: false);
+        expect(_readings(frame), [
+          'Beast Within|null|null',
+          _rhystic,
+          'null|rna|22',
+        ]);
+      });
+    }
+  });
+
   group('carte lette a metà', () {
     test('riga collezionista illeggibile: carta "solo titolo"', () {
       final frame = scene([

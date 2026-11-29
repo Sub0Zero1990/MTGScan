@@ -53,11 +53,19 @@ ML Kit legge tutto il frame; le righe vengono separate per carta con un
 modello della carta (63 × 88 mm, misure della cornice M15+):
 
 - ogni riga ha una **direzione di lettura** dagli angoli di ML Kit
-  (`cornerPoints`, in senso orario dall'angolo in alto a sinistra *del
-  testo*; `angle` solo se mancano), quindi i calcoli si fanno nel sistema di
-  riferimento della carta: carte ruotate di 90°/180°/270° o inclinate e
-  carte con orientamenti diversi nello stesso frame si trattano allo stesso
-  modo;
+  (`cornerPoints`, "in senso orario dall'angolo in alto a sinistra"; `angle`
+  solo se mancano), quindi i calcoli si fanno nel sistema di riferimento
+  della carta: carte ruotate di 90°/180°/270° o inclinate e carte con
+  orientamenti diversi nello stesso frame si trattano allo stesso modo. La
+  documentazione non dice se quell'angolo in alto a sinistra è del testo o
+  dell'immagine, quindi il clustering non ne dipende: l'**asse** della riga
+  è il suo lato lungo; il **verso** viene dall'ordine degli angoli (o da
+  `angle` se partono da un lato corto) ed è solo un'ipotesi, perché la
+  coppia titolo + riga collezionista si cerca in tutti e due i versi (quello
+  degli angoli preferito) e dà il verso della carta; i confronti tra righe
+  usano solo l'asse e i rettangoli nelle coordinate della carta si
+  ricavano dai quattro angoli in qualunque ordine. I test coprono angoli
+  nel verso del testo e nell'ordine dell'immagine, con e senza `angle`;
 - **ancore**: titoli candidati (`OcrParser.cleanTitle`) e righe
   collezionista (`OcrParser.isCollectorLine`), queste ultime unite in gruppi
   (riga del numero + riga del set);
@@ -65,7 +73,9 @@ modello della carta (63 × 88 mm, misure della cornice M15+):
   ~78 mm sotto il titolo (14–42 altezze di titolo, 25–90 altezze della riga
   collezionista), allineato a sinistra (pendenza −0,2…0,5) e con la stessa
   direzione (±22°); le coppie migliori vengono scelte per prime e danno
-  posizione, rotazione e **scala** (px/mm) della carta;
+  posizione, rotazione e **scala** (px/mm) della carta; una coppia la cui
+  carta conterrebbe, a metà, la riga collezionista di un'altra (coppia che
+  "salta" una carta in colonna) è scartata;
 - i titoli rimasti fuori diventano carte "solo titolo" (scala dall'altezza
   del titolo, tarata sulle carte misurate nello stesso frame); un titolo
   con una scala lontana da quella delle carte misurate (> ×1,4) o il cui
@@ -260,10 +270,16 @@ Verificati (fonti pubbliche, novembre 2026):
   `permanentlyDenied`: lo si scopre solo dopo `request()`).
 
 Non verificati:
-- Che per una riga ruotata ML Kit restituisca gli angoli nel verso del
-  testo (primo angolo = in alto a sinistra del testo) e non dell'immagine:
-  il clustering si basa su questo; il segno di `angle` (usato solo senza
-  angoli).
+- Se per una riga ruotata il primo dei `cornerPoints` di ML Kit è
+  l'angolo in alto a sinistra del testo o dell'immagine: la documentazione
+  (Android `Text.Line.getCornerPoints`, iOS `MLKTextLine.cornerPoints`,
+  plugin Flutter) dice solo "in senso orario a partire dall'angolo in alto a
+  sinistra"; Cloud Vision documenta esplicitamente il verso del testo e
+  `Text.Line.getAngle` ha intervallo [-180, 180] (ha senso solo nel verso
+  del testo), quindi è probabile, ma il clustering funziona in entrambi i
+  casi (vedi sopra). `angle`: gradi, positivo in senso orario (y verso il
+  basso), coerente con l'esempio della documentazione v2 (riga in salita,
+  −6,6°).
 - Fino a che inclinazione ML Kit legge il testo senza la rotazione di prova,
   e se legge il testo capovolto come spazzatura (lo si assume).
 - Codice lingua `SP` per lo spagnolo (noto, non confermato da fonte

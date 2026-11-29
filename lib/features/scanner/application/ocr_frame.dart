@@ -36,10 +36,11 @@ class OcrPoint {
 ///
 /// - [top]/[left]/[height]: rettangolo allineato agli assi (per l'ordine
 ///   dall'alto in basso). Facoltativi: senza, conta l'ordine delle righe.
-/// - [corners]: i quattro angoli della riga **nel verso del testo** (ML Kit:
-///   in senso orario a partire dall'angolo in alto a sinistra del testo),
-///   così una riga ruotata di 90°/180°/270° o inclinata ha comunque una
-///   direzione di lettura. Facoltativi.
+/// - [corners]: i quattro angoli della riga (ML Kit: in senso orario a
+///   partire dall'angolo "in alto a sinistra", probabilmente del testo ma
+///   non documentato: `CardClusterer` non ne dipende), così una riga
+///   ruotata di 90°/180°/270° o inclinata ha comunque un asse e un verso di
+///   lettura. Facoltativi.
 /// - [angle]: rotazione della riga in gradi, in senso orario nell'immagine
 ///   (y verso il basso). Usata solo se mancano gli angoli (ML Kit la dà
 ///   solo su Android).
