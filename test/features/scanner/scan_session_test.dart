@@ -297,6 +297,35 @@ void main() {
     expect(s.lastUnrecognized, isFalse);
   });
 
+  test('Rivedi N carte interrotto da un errore: le carte non salvate '
+      'restano in ordine, quelle salvate entrano nella revisione '
+      'successiva', () async {
+    final failing = _FailOnceInventory(clock: () => DemoData.now, failAt: 2);
+    final s = ScanSession(
+      inventory: failing,
+      prices: FakePriceService(clock: () => DemoData.now),
+      settings: settings,
+    );
+    addTearDown(s.dispose);
+    await s.onRecognized(rec(DemoData.rhysticStudy));
+    await s.onRecognized(rec(DemoData.smotheringTithe));
+    await s.onRecognized(rec(DemoData.beastWithin));
+    await expectLater(s.reviewPendingGroup(), throwsStateError);
+    expect(s.pendingGroup.map((p) => p.cardPrint), [
+      DemoData.smotheringTithe,
+      DemoData.beastWithin,
+    ]);
+    expect(failing.items.map((i) => i.cardPrint), [DemoData.rhysticStudy]);
+    final ids = await s.reviewPendingGroup();
+    expect(ids, hasLength(3));
+    final items = [for (final id in ids) (await failing.getItem(id))!];
+    expect(items.map((i) => i.cardPrint), [
+      DemoData.rhysticStudy,
+      DemoData.smotheringTithe,
+      DemoData.beastWithin,
+    ]);
+  });
+
   test('Conferma/Correggi falliti: il risultato resta per riprovare', () async {
     final failing = _FailOnceInventory(clock: () => DemoData.now);
     final s = ScanSession(
@@ -331,17 +360,17 @@ class _GatedPrices extends FakePriceService {
   }
 }
 
+/// Fallisce una volta, alla [failAt]-esima `addItem` (la prima per
+/// default).
 class _FailOnceInventory extends FakeInventoryRepository {
-  _FailOnceInventory({super.clock}) : super(items: const []);
+  _FailOnceInventory({super.clock, this.failAt = 1}) : super(items: const []);
 
-  bool _failed = false;
+  final int failAt;
+  int _calls = 0;
 
   @override
   Future<InventoryItem> addItem(InventoryItemDraft draft) {
-    if (!_failed) {
-      _failed = true;
-      throw StateError('db');
-    }
+    if (++_calls == failAt) throw StateError('db');
     return super.addItem(draft);
   }
 }

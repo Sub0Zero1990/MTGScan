@@ -75,6 +75,9 @@ class ScanSession extends ChangeNotifier {
 
   ScanMode _mode;
   final List<ScanResult> _pending = [];
+
+  /// Id già salvati da un "Rivedi N carte" interrotto da un errore.
+  List<int> _groupSaved = const [];
   final List<ScannedEntry> _queue = [];
   final List<ScannedEntry> _lot = [];
   CardPrint? _lastAdded;
@@ -274,7 +277,10 @@ class ScanSession extends ChangeNotifier {
     if (group.isEmpty) return const [];
     _pending.clear();
     _notify();
-    final ids = <int>[];
+    // Le carte già salvate da un tentativo fallito restano nel gruppo da
+    // rivedere (sono già `pendingConfirm` nell'inventario).
+    final ids = [..._groupSaved];
+    _groupSaved = const [];
     for (var i = 0; i < group.length; i++) {
       final p = group[i];
       try {
@@ -286,6 +292,7 @@ class ScanSession extends ChangeNotifier {
         );
         ids.add(item.id);
       } on Object {
+        _groupSaved = ids;
         _restorePending(group.sublist(i));
         rethrow;
       }
@@ -297,6 +304,7 @@ class ScanSession extends ChangeNotifier {
 
   /// Singola: scarta i risultati in attesa senza salvarli.
   void dismissPending() {
+    _groupSaved = const [];
     if (_pending.isEmpty) return;
     _pending.clear();
     _notify();
