@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../../../core/contracts/contracts.dart';
 import '../../../core/domain/domain.dart';
 import 'ai_exception.dart';
@@ -73,7 +75,9 @@ class OpenRouterDeckAdvisor implements AiDeckAdvisor {
           model: model.id,
           messages: messages,
           responseFormat: format,
-          maxTokens: maxTokens,
+          maxTokens: model.maxCompletionTokens == null
+              ? maxTokens
+              : min(maxTokens, model.maxCompletionTokens!),
           temperature: 0.7,
         );
 

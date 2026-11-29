@@ -11,6 +11,7 @@ class OpenRouterModel {
     this.supportedParameters = const {},
     this.outputModalities = const {'text'},
     this.expirationDate,
+    this.maxCompletionTokens,
   });
 
   /// Parser tollerante: campi mancanti o di tipo inatteso non fanno fallire
@@ -19,6 +20,7 @@ class OpenRouterModel {
     final pricing = json['pricing'];
     final architecture = json['architecture'];
     final params = json['supported_parameters'];
+    final top = json['top_provider'];
     final outputs = architecture is Map
         ? architecture['output_modalities']
         : null;
@@ -40,6 +42,9 @@ class OpenRouterModel {
       expirationDate: json['expiration_date'] is String
           ? DateTime.tryParse(json['expiration_date'] as String)
           : null,
+      maxCompletionTokens: top is Map
+          ? (top['max_completion_tokens'] as num?)?.toInt()
+          : null,
     );
   }
 
@@ -55,6 +60,9 @@ class OpenRouterModel {
   final Set<String> supportedParameters;
   final Set<String> outputModalities;
   final DateTime? expirationDate;
+
+  /// Limite di token in uscita del provider principale (`top_provider`).
+  final int? maxCompletionTokens;
 
   /// Supporta `response_format: {type: json_schema}` (structured outputs).
   bool get supportsJsonSchema =>

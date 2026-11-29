@@ -163,7 +163,7 @@ AiException aiExceptionForStatus(
   final kind = switch (status) {
     401 => authExchange ? AiErrorKind.authFailed : AiErrorKind.unauthorized,
     402 => AiErrorKind.noCredit,
-    403 when authExchange => AiErrorKind.authFailed,
+    400 || 403 || 405 when authExchange => AiErrorKind.authFailed,
     403 => AiErrorKind.unauthorized,
     404 => AiErrorKind.modelUnavailable,
     408 => AiErrorKind.timeout,

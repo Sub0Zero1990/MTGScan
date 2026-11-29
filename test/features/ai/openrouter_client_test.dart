@@ -66,6 +66,16 @@ void main() {
         client.exchangeCode(code: 'C', codeVerifier: 'V'),
         throwsAi(AiErrorKind.authFailed),
       );
+      adapter.onPost(
+        '/auth/keys',
+        (s) => s.reply(400, {
+          'error': {'code': 400, 'message': 'Invalid code_challenge_method'},
+        }),
+      );
+      await expectLater(
+        client.exchangeCode(code: 'C', codeVerifier: 'V'),
+        throwsAi(AiErrorKind.authFailed),
+      );
       adapter.onPost('/auth/keys', (s) => s.reply(200, {'user_id': 'x'}));
       await expectLater(
         client.exchangeCode(code: 'C', codeVerifier: 'V'),
@@ -93,6 +103,7 @@ void main() {
         (m) => m.id == 'google/gemini-2.5-flash',
       );
       expect(gemini25.expirationDate, DateTime.parse('2026-12-01'));
+      expect(llama.maxCompletionTokens, 8192);
     });
 
     test('lista vuota → invalidResponse; rete assente → network', () async {

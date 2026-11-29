@@ -72,6 +72,7 @@ void main() {
     expect(body['model'], 'anthropic/claude-haiku-5.5');
     expect((body['response_format'] as Map)['type'], 'json_schema');
     expect(body['provider'], {'require_parameters': true});
+    expect(body['max_tokens'], 12000);
     // Inviati solo nomi e quantità (inventario di prova).
     final user = ((body['messages'] as List).last as Map)['content'] as String;
     expect(user, contains('10 Island'));
@@ -98,6 +99,8 @@ void main() {
     expect(body['model'], 'meta-llama/llama-3.1-70b-instruct');
     expect(body.containsKey('response_format'), isFalse);
     expect(body.containsKey('provider'), isFalse);
+    // max_tokens limitato a quello del provider (8192 per questo modello).
+    expect(body['max_tokens'], 8192);
   });
 
   test('response_format rifiutato (400) → nuovo tentativo senza', () async {
