@@ -36,6 +36,16 @@ class OcrParser {
     );
   }
 
+  /// `true` se la riga sembra una riga collezionista (`SET • LINGUA`,
+  /// frazione `023/271`, `R 0023`): ancora del bordo inferiore di una
+  /// carta per `CardClusterer`.
+  bool isCollectorLine(String line) {
+    final tokens = normalizeLine(line).split(' ');
+    return _matchSetLanguage(tokens) != null ||
+        _fractionIn(tokens) != null ||
+        _standaloneNumber(tokens) != null;
+  }
+
   // ------------------------------------------------------------ Normalizza
 
   static final RegExp _bullets = RegExp('[•·●∙◦‧⋅]');
@@ -86,12 +96,21 @@ class OcrParser {
     if (token.length != 2) return null;
     final fixed = token
         .toUpperCase()
-        .replaceAll(RegExp('[1|L]'), 'I')
+        .replaceAll(_oneLike, 'I')
         .replaceAll('0', 'O')
         .replaceAll('5', 'S');
     return _languageCodes[fixed];
   }
 
+  // Espressioni compilate una volta sola: il parser gira su ogni carta di
+  // ogni frame.
+  static final RegExp _oneLike = RegExp('[1|L]');
+  static final RegExp _digit = RegExp('[0-9]');
+  static final RegExp _numberSuffix = RegExp(r'^([0-9]{1,4})([a-z])$');
+  static final RegExp _wizards = RegExp('wizards', caseSensitive: false);
+  static final RegExp _illus = RegExp(r'\billus\b', caseSensitive: false);
+  static final RegExp _trailingPunctuation = RegExp(r'[,:\-]+$');
+  static final RegExp _letterLikeDigit = RegExp('[015]');
   static final RegExp _setToken = RegExp(r'^[A-Za-z0-9]{3,5}$');
   static final RegExp _hasLetter = RegExp('[A-Za-z]');
   static final RegExp _upperOrDigit = RegExp(r'^[A-Z0-9]+$');
@@ -149,12 +168,12 @@ class OcrParser {
   /// Solo cifre (con correzione delle confusioni). Serve almeno una cifra
   /// vera: `SOS` non è un numero.
   static String? _digitsFromNoisy(String s) {
-    if (s.isEmpty || s.length > 4 || !RegExp('[0-9]').hasMatch(s)) {
+    if (s.isEmpty || s.length > 4 || !_digit.hasMatch(s)) {
       return null;
     }
     final buf = StringBuffer();
     for (final ch in s.split('')) {
-      if (RegExp('[0-9]').hasMatch(ch)) {
+      if (_digit.hasMatch(ch)) {
         buf.write(ch);
       } else if (_digitConfusions.containsKey(ch)) {
         buf.write(_digitConfusions[ch]);
@@ -167,7 +186,7 @@ class OcrParser {
 
   static String? _numberFromNoisy(String s) {
     // Suffisso minuscolo (`123a`, `45s`) solo se il resto sono cifre vere.
-    final suffixMatch = RegExp(r'^([0-9]{1,4})([a-z])$').firstMatch(s);
+    final suffixMatch = _numberSuffix.firstMatch(s);
     if (suffixMatch != null) {
       return '${int.parse(suffixMatch[1]!)}${suffixMatch[2]}';
     }
@@ -177,9 +196,7 @@ class OcrParser {
   }
 
   static bool _isCopyrightLine(String line) =>
-      line.contains('©') ||
-      line.contains('™') ||
-      RegExp('wizards', caseSensitive: false).hasMatch(line);
+      line.contains('©') || line.contains('™') || _wizards.hasMatch(line);
 
   _Collector _findCollector(List<String> lines) {
     // 1. Riga "SET • LINGUA", dal basso.
@@ -198,6 +215,8 @@ class OcrParser {
       ]) {
         if (number != null) break;
         if (other < 0 || other >= lines.length) continue;
+        // Il copyright (`© 2023`) accanto alla riga del set non è il numero.
+        if (_isCopyrightLine(lines[other])) continue;
         number = _numberIn(lines[other].split(' '), lenient: lenient);
         if (number != null) used.add(other);
       }
@@ -341,7 +360,7 @@ class OcrParser {
   /// Ripulisce una riga candidata titolo; `null` se non sembra un nome.
   static String? cleanTitle(String line) {
     if (_isCopyrightLine(line) || line.contains('®')) return null;
-    if (RegExp(r'\billus\b', caseSensitive: false).hasMatch(line)) return null;
+    if (_illus.hasMatch(line)) return null;
     final raw = line.split(' ').where((t) => t.isNotEmpty).toList();
     // Simboli iniziali (bordi, icone) da scartare.
     while (raw.isNotEmpty && !_letter.hasMatch(raw.first)) {
@@ -363,7 +382,7 @@ class OcrParser {
     }
     if (words.isEmpty || words.length > 7) return null;
     var title = words.join(' ');
-    title = title.replaceAll(RegExp(r'[,:\-]+$'), '');
+    title = title.replaceAll(_trailingPunctuation, '');
     if (title.endsWith('.')) return null;
     if (!_upperStart.hasMatch(title)) return null;
     if (_letter.allMatches(title).length < 3) return null;
@@ -378,7 +397,7 @@ class OcrParser {
   /// `Oblivion`: solo nei token che sono già quasi tutti lettere.
   static String _fixLetterConfusions(String token) {
     final letters = _letter.allMatches(token).length;
-    if (letters < 2 || !RegExp('[015]').hasMatch(token)) return token;
+    if (letters < 2 || !_letterLikeDigit.hasMatch(token)) return token;
     final buf = StringBuffer();
     for (var i = 0; i < token.length; i++) {
       final ch = token[i];
