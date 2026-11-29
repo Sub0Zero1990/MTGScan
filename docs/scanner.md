@@ -106,7 +106,11 @@ successivi** con la rotazione dei metadati aumentata (`0, 90, 0, 270, 0,
 180`: la rotazione dritta un frame sì e uno no, così una carta dritta che
 entra viene letta al più un frame dopo). Una rotazione che trova carte resta
 in uso; con tutte le carte già accettate un frame ogni 4 prova le altre
-(carte orientate diversamente sul tavolo). **Mai più di un OCR per frame**:
+(carte orientate diversamente sul tavolo). Mentre una carta sta per essere
+accettata non si prova niente, ma se qualcosa resta in attesa per più di 12
+frame (testo attorno letto a tratti, carta illeggibile) si riprende a
+provare un frame ogni 4: altrimenti in una scena piena di scritte le carte
+di traverso non verrebbero mai trovate. **Mai più di un OCR per frame**:
 il caso comune non rallenta. I byte del frame non vengono copiati. Su iOS
 il plugin ignora la rotazione dei metadati: lì vale solo la lettura dritta.
 

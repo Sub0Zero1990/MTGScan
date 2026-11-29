@@ -13,7 +13,11 @@
 ///   letta al massimo un frame dopo;
 /// - con carte trovate e già tutte accettate (`settled`), un frame ogni
 ///   [probeEvery] prova un'altra rotazione, per le carte orientate in modo
-///   diverso nello stesso tavolo.
+///   diverso nello stesso tavolo. Mentre una carta sta per essere accettata
+///   non si prova niente (2–3 frame), ma se c'è sempre qualcosa in attesa
+///   (testo attorno letto a tratti, carta illeggibile) da più di
+///   [stuckAfter] frame si prova lo stesso: le carte di traverso vengono
+///   trovate anche in una scena piena di scritte.
 ///
 /// Puro Dart.
 class OrientationScheduler {
@@ -21,13 +25,16 @@ class OrientationScheduler {
     this.offsets = const [0, 90, 270, 180],
     this.memory = 6,
     this.probeEvery = 4,
+    this.stuckAfter = 12,
   }) : assert(offsets.isNotEmpty);
 
   final List<int> offsets;
   final int memory;
   final int probeEvery;
+  final int stuckAfter;
 
   int _frame = 0;
+  int _unsettled = 0;
   int _cycle = 0;
   int _probe = 0;
   final Map<int, int> _lastFound = {};
@@ -35,6 +42,7 @@ class OrientationScheduler {
   /// Rotazione (gradi in più) per il prossimo frame.
   int next({bool settled = false}) {
     _frame++;
+    _unsettled = settled ? 0 : _unsettled + 1;
     final productive = [
       for (final o in offsets)
         if ((_lastFound[o] ?? -memory - 1) >= _frame - memory) o,
@@ -46,7 +54,7 @@ class OrientationScheduler {
       if (others.isEmpty || i.isEven) return base;
       return others[(i ~/ 2) % others.length];
     }
-    if (settled && _frame % probeEvery == 0) {
+    if ((settled || _unsettled > stuckAfter) && _frame % probeEvery == 0) {
       final others = [
         for (final o in offsets)
           if (!productive.contains(o)) o,
@@ -63,6 +71,7 @@ class OrientationScheduler {
 
   void reset() {
     _frame = 0;
+    _unsettled = 0;
     _cycle = 0;
     _probe = 0;
     _lastFound.clear();

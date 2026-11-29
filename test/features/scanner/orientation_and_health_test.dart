@@ -63,6 +63,21 @@ void main() {
       }
       expect(busy, everyElement(0));
     });
+
+    test('qualcosa sempre in attesa (testo attorno letto a tratti): dopo un '
+        'po\' prova lo stesso le altre rotazioni', () {
+      final s = OrientationScheduler(probeEvery: 4, stuckAfter: 12);
+      final seq = <int>[];
+      for (var i = 0; i < 40; i++) {
+        final o = s.next();
+        seq.add(o);
+        s.report(o, found: o == 0);
+      }
+      // I primi frame in attesa senza prove (una carta che sta per essere
+      // accettata non rallenta), poi una prova ogni 4.
+      expect(seq.take(12), everyElement(0));
+      expect(seq.where((o) => o != 0).toSet(), {90, 270, 180});
+    });
   });
 
   group('RecognizerHealthMonitor', () {
