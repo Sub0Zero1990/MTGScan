@@ -1,0 +1,107 @@
+import '../../../core/domain/domain.dart';
+
+/// Decide lo stato del riconoscimento ([RecognizerHealth]) dagli eventi
+/// dei frame. Gli errori isolati non contano: serve un problema
+/// persistente, e lo stato torna `ok` appena un frame va a buon fine.
+///
+/// - `noFrames`: nessun frame dalla fotocamera per [noFramesAfter];
+/// - `unsupportedFrames`: [errorThreshold] frame di fila non convertibili;
+/// - `textRecognitionFailing`: [errorThreshold] errori OCR di fila, oppure
+///   almeno due di fila e nessuna lettura riuscita da [failingAfter].
+///
+/// Puro Dart: il tempo arriva dal chiamante.
+class RecognizerHealthMonitor {
+  RecognizerHealthMonitor({
+    this.errorThreshold = 5,
+    this.failingAfter = const Duration(seconds: 3),
+    this.noFramesAfter = const Duration(seconds: 3),
+  });
+
+  final int errorThreshold;
+  final Duration failingAfter;
+  final Duration noFramesAfter;
+
+  RecognizerHealth _health = RecognizerHealth.ok;
+  bool _running = false;
+  DateTime? _startedAt;
+  DateTime? _lastFrameAt;
+  DateTime? _lastOcrSuccessAt;
+  int _conversionErrors = 0;
+  int _ocrErrors = 0;
+
+  RecognizerHealth get health => _health;
+
+  /// Errori OCR consecutivi (diagnostica).
+  int get consecutiveOcrErrors => _ocrErrors;
+
+  /// Avvio dello stream: si riparte da zero.
+  bool start(DateTime at) {
+    _running = true;
+    _startedAt = at;
+    _lastFrameAt = null;
+    _lastOcrSuccessAt = null;
+    _conversionErrors = 0;
+    _ocrErrors = 0;
+    return _set(RecognizerHealth.ok);
+  }
+
+  /// Recognizer fermo: sempre `ok`.
+  bool stop() {
+    _running = false;
+    return _set(RecognizerHealth.ok);
+  }
+
+  /// Un frame è arrivato dalla fotocamera (anche se poi scartato).
+  bool frameArrived(DateTime at) {
+    _lastFrameAt = at;
+    return _evaluate(at);
+  }
+
+  bool conversionSucceeded(DateTime at) {
+    _conversionErrors = 0;
+    return _evaluate(at);
+  }
+
+  bool conversionFailed(DateTime at) {
+    _conversionErrors++;
+    return _evaluate(at);
+  }
+
+  bool ocrSucceeded(DateTime at) {
+    _ocrErrors = 0;
+    _lastOcrSuccessAt = at;
+    return _evaluate(at);
+  }
+
+  bool ocrFailed(DateTime at) {
+    _ocrErrors++;
+    return _evaluate(at);
+  }
+
+  /// Controllo periodico (nessun frame per un po'). Restituisce `true` se
+  /// lo stato è cambiato.
+  bool check(DateTime at) => _evaluate(at);
+
+  bool _evaluate(DateTime at) {
+    if (!_running) return _set(RecognizerHealth.ok);
+    final lastFrame = _lastFrameAt ?? _startedAt;
+    if (lastFrame != null && at.difference(lastFrame) >= noFramesAfter) {
+      return _set(RecognizerHealth.noFrames);
+    }
+    if (_conversionErrors >= errorThreshold) {
+      return _set(RecognizerHealth.unsupportedFrames);
+    }
+    final lastGood = _lastOcrSuccessAt ?? _startedAt;
+    final stale = lastGood != null && at.difference(lastGood) >= failingAfter;
+    if (_ocrErrors >= errorThreshold || (_ocrErrors >= 2 && stale)) {
+      return _set(RecognizerHealth.textRecognitionFailing);
+    }
+    return _set(RecognizerHealth.ok);
+  }
+
+  bool _set(RecognizerHealth h) {
+    if (h == _health) return false;
+    _health = h;
+    return true;
+  }
+}

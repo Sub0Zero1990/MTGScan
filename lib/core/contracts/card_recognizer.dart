@@ -6,9 +6,22 @@ import '../domain/domain.dart';
 /// L'anteprima della fotocamera è responsabilità dell'implementazione
 /// (WP-B la espone dal proprio codice di presentazione).
 abstract interface class CardRecognizer {
-  /// Carte riconosciute e stabilizzate (N frame concordi). Una nuova carta
-  /// viene emessa solo dopo un cambio di frame.
+  /// Carte riconosciute e stabilizzate, **una per evento**, anche più carte
+  /// inquadrate insieme (in qualunque punto e orientamento): ogni carta
+  /// viene emessa una volta quando diventa stabile (N frame concordi) e
+  /// non di nuovo finché resta inquadrata; tolta e rimessa è una nuova
+  /// copia. Due copie della stessa carta inquadrate insieme sono due
+  /// eventi. Le carte stabilizzate nello stesso frame arrivano una dopo
+  /// l'altra.
   Stream<RecognizedCard> get recognitions;
+
+  /// Stato del riconoscimento del testo mentre il recognizer è avviato
+  /// (`ok` da fermo). Cambia solo per problemi persistenti e torna `ok` da
+  /// solo quando i frame vengono di nuovo letti, oppure a [stop].
+  RecognizerHealth get health;
+
+  /// Cambiamenti di [health] (broadcast, solo quando cambia).
+  Stream<RecognizerHealth> get healthChanges;
 
   bool get isRunning;
 

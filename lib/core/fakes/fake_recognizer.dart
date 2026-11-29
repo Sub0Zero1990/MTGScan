@@ -21,6 +21,9 @@ class FakeCardRecognizer implements CardRecognizer {
   final List<CardPrint> _script;
   final StreamController<RecognizedCard> _controller =
       StreamController<RecognizedCard>.broadcast();
+  final StreamController<RecognizerHealth> _health =
+      StreamController<RecognizerHealth>.broadcast();
+  RecognizerHealth _currentHealth = RecognizerHealth.ok;
   Timer? _timer;
   int _next = 0;
   bool _running = false;
@@ -33,6 +36,19 @@ class FakeCardRecognizer implements CardRecognizer {
 
   @override
   bool get isRunning => _running;
+
+  @override
+  RecognizerHealth get health => _currentHealth;
+
+  @override
+  Stream<RecognizerHealth> get healthChanges => _health.stream;
+
+  /// Simula un problema persistente (o la ripresa) del riconoscimento.
+  void setHealth(RecognizerHealth health) {
+    if (health == _currentHealth) return;
+    _currentHealth = health;
+    if (!_health.isClosed) _health.add(health);
+  }
 
   @override
   Future<void> start() async {
@@ -49,6 +65,7 @@ class FakeCardRecognizer implements CardRecognizer {
     _running = false;
     _timer?.cancel();
     _timer = null;
+    setHealth(RecognizerHealth.ok);
   }
 
   @override
@@ -60,6 +77,14 @@ class FakeCardRecognizer implements CardRecognizer {
   Future<void> dispose() async {
     await stop();
     await _controller.close();
+    await _health.close();
+  }
+
+  /// Emette più carte insieme (carte inquadrate nello stesso frame).
+  void emitAll(Iterable<CardPrint> cards) {
+    for (final c in cards) {
+      emit(recognitionFor(c));
+    }
   }
 
   /// Emette la prossima carta dello script.

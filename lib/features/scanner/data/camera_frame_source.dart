@@ -16,8 +16,15 @@ abstract interface class CameraFrameSource {
   /// Apre la fotocamera posteriore (idempotente).
   Future<void> open();
 
-  /// Avvia lo stream dei frame.
-  Future<void> startStream(void Function(InputImage frame) onFrame);
+  /// Avvia lo stream dei frame. Per ogni frame della fotocamera chiede
+  /// [wantsFrame] (scartare un frame non costa niente: nessuna
+  /// conversione); se `true` lo converte e chiama [onFrame], oppure
+  /// [onFrameError] se il frame non è convertibile (una delle due, sempre).
+  Future<void> startStream({
+    required bool Function() wantsFrame,
+    required void Function(InputImage frame) onFrame,
+    required void Function(Object error) onFrameError,
+  });
 
   Future<void> stopStream();
 
@@ -29,14 +36,22 @@ abstract interface class CameraFrameSource {
   Widget buildPreview(BuildContext context);
 }
 
+/// Risoluzione dello stream per l'OCR: 1080p (`veryHigh`). Con più carte
+/// inquadrate da lontano la riga collezionista (~1,5 mm) a 720p è alta
+/// ~7 px, troppo poco per ML Kit; a 1080p ~11 px. Costa circa il doppio
+/// dei pixel per frame (tempo OCR da misurare con i log `MTGScan[ocr]`,
+/// vedi docs/scanner.md); a 720p (`high`) l'OCR è più rapido ma legge
+/// bene solo carte vicine.
+const ResolutionPreset kScannerResolution = ResolutionPreset.veryHigh;
+
 /// Sorgente reale basata sul plugin `camera`.
 ///
 /// **Da verificare sul dispositivo** (non eseguibile nel container di
 /// sviluppo): formato NV21 dallo stream CameraX, rotazione dei frame in
-/// verticale, torcia, ripresa dopo il background.
+/// verticale, torcia, ripresa dopo il background, messa a fuoco continua.
 class PluginCameraFrameSource implements CameraFrameSource {
   PluginCameraFrameSource({
-    this.resolution = ResolutionPreset.high,
+    this.resolution = kScannerResolution,
     Future<List<CameraDescription>> Function()? cameras,
   }) : _cameras = cameras ?? availableCameras;
 
@@ -73,6 +88,15 @@ class PluginCameraFrameSource implements CameraFrameSource {
     try {
       await controller.initialize();
       await controller.setFlashMode(FlashMode.off);
+      // Messa a fuoco ed esposizione continue: frame nitidi prima possibile
+      // quando una carta entra o si avvicina. Facoltative: non tutte le
+      // fotocamere le supportano.
+      try {
+        await controller.setFocusMode(FocusMode.auto);
+        await controller.setExposureMode(ExposureMode.auto);
+      } on Object catch (e) {
+        debugPrint('PluginCameraFrameSource: fuoco/esposizione ($e)');
+      }
     } on Object {
       await controller.dispose();
       rethrow;
@@ -81,19 +105,40 @@ class PluginCameraFrameSource implements CameraFrameSource {
   }
 
   @override
-  Future<void> startStream(void Function(InputImage frame) onFrame) async {
+  Future<void> startStream({
+    required bool Function() wantsFrame,
+    required void Function(InputImage frame) onFrame,
+    required void Function(Object error) onFrameError,
+  }) async {
     final controller = _controller.value;
     if (controller == null || controller.value.isStreamingImages) return;
     final description = controller.description;
     await controller.startImageStream((image) {
-      final input = inputImageFromFrame(
-        RawCameraFrame.fromCameraImage(image),
-        isAndroid: _isAndroid,
-        sensorOrientation: description.sensorOrientation,
-        lensDirection: description.lensDirection,
-        deviceOrientation: controller.value.deviceOrientation,
-      );
-      if (input != null) onFrame(input);
+      // Il throttling decide prima di toccare i byte del frame.
+      if (!wantsFrame()) return;
+      final InputImage? input;
+      try {
+        input = inputImageFromFrame(
+          RawCameraFrame.fromCameraImage(image),
+          isAndroid: _isAndroid,
+          sensorOrientation: description.sensorOrientation,
+          lensDirection: description.lensDirection,
+          deviceOrientation: controller.value.deviceOrientation,
+        );
+      } on Object catch (e) {
+        onFrameError(e);
+        return;
+      }
+      if (input == null) {
+        onFrameError(
+          UnsupportedError(
+            'frame ${image.format.group.name} (${image.format.raw}) '
+            'con ${image.planes.length} piani',
+          ),
+        );
+      } else {
+        onFrame(input);
+      }
     });
   }
 

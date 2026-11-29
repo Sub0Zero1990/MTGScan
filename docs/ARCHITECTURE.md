@@ -166,7 +166,7 @@ WP-H. Ogni interfaccia ha un fake in `lib/core/fakes/` e un provider in
 | Interfaccia | Owner | Metodi principali | Fake | Provider |
 |---|---|---|---|---|
 | `CatalogRepository` | A | `printById`, `printsByIds`, `printBySetAndNumber(set, number, language:)`, `printsOfName(name, language:)`, `suggestNames(query, limit:)`, `bestPrintForName`, `resolveNames(names)`, `isKnownCardName`, `sets`, `refreshNameIndex` | `FakeCatalogRepository` | `catalogRepositoryProvider` |
-| `CardRecognizer` | B | `recognitions` (stream di `RecognizedCard`), `isRunning`, `start`, `stop`, `setTorch(enabled:)`, `dispose` | `FakeCardRecognizer` (`emit`, `emitNext`, `autoPlayInterval`) | `cardRecognizerProvider` (autoDispose) |
+| `CardRecognizer` | B | `recognitions` (stream di `RecognizedCard`, una per carta: più carte inquadrate insieme = più eventi), `health` + `healthChanges` (`RecognizerHealth`: avviso per OCR/fotocamera guasti in modo persistente), `isRunning`, `start`, `stop`, `setTorch(enabled:)`, `dispose` | `FakeCardRecognizer` (`emit`, `emitAll`, `emitNext`, `setHealth`, `autoPlayInterval`) | `cardRecognizerProvider` (autoDispose) |
 | `InventoryRepository` | C | `watchItems(filter)`, `getItems`, `watchItem`, `getItem`, `addItem(draft)` (merge), `addItems`, `updateItem` → riga risultante (**merge anche in modifica**, vedi §4.1), `setStatus` → riga risultante, `adjustQuantity`, `deleteItem`, `watchStats`, `ownedCountsByName(statuses:)`, posizioni (`watchLocations`, `getLocations`, `addLocation`, `updateLocation`, `deleteLocation`) | `FakeInventoryRepository` | `inventoryRepositoryProvider` |
 | `BackupService` | C | `exportJson`, `importJson` | `FakeBackupService` | `backupServiceProvider` |
 | `PriceService` | D | `snapshot(card, foil:, condition:)` → `PriceSnapshot` (low/trend/avgRecent + `marketplacePrices` per marketplace), `snapshotsForItems`, `quotes`, `suggestedPrice(snapshot, strategy)` (**asincrono**: legge gli arrotondamenti), `watchConditionMultipliers`, `saveConditionMultipliers`, `refreshPriceGuide` | `FakePriceService` | `priceServiceProvider` |
@@ -200,8 +200,8 @@ Modelli principali (`lib/core/domain/`, tutti freezed con JSON):
 `FeeEstimate`, `Listing`, `ListingRequest`, `ListingResult`,
 `ListingPreview`, `ExportFile`, `SellPlan`/`SellPlanLine`, `SaleEvent`,
 `MarketplaceOrder`/`OrderLine`, `CardTraderAccount`, `TodoItem`,
-`OcrReading`, `RecognizedCard`, `AiModelInfo`, `AiConnectionStatus`,
-`DeckIdeaRequest`, `DeckIdea`.
+`OcrReading`, `RecognizedCard`, `RecognizerHealth`, `AiModelInfo`,
+`AiConnectionStatus`, `DeckIdeaRequest`, `DeckIdea`.
 
 Nota: il campo "print" dei modelli si chiama `cardPrint` (`print` collide con
 la funzione `print` di `dart:core`).

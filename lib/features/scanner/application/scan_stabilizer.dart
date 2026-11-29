@@ -84,6 +84,9 @@ class ScanStabilizer {
     return t.accepted.last;
   }
 
+  /// Ci sono carte viste ma non ancora accettate.
+  bool get hasPending => _tracks.any((t) => !t.isLocked);
+
   /// Carte bloccate (una per copia accettata).
   List<OcrReading> get lockedCards => [for (final t in _tracks) ...t.accepted];
 
