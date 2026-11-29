@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:collection';
+
 import '../../../core/contracts/contracts.dart';
 import '../../../core/domain/domain.dart';
 import '../../../core/utils/text.dart';
@@ -19,18 +22,43 @@ import 'scan_stabilizer.dart';
 ///    - se il nome trovato somiglia al titolo letto vince il titolo (il
 ///      numero è la parte più fragile della lettura), con confidenza bassa;
 ///    - altrimenti (riga sbagliata presa per titolo) vince set+numero.
+///
+/// **Velocità**: le richieste al catalogo sono memorizzate (LRU in memoria,
+/// per set+numero+lingua, titolo e nome) per la vita del resolver, anche
+/// quelle in corso: [prefetch] avvia la risoluzione già dalla prima lettura
+/// buona di un frame, così quando lo stabilizzatore accetta la carta la
+/// stampa è di solito già pronta. Gli errori non vengono memorizzati.
+/// [warmUp] carica subito l'elenco dei set e l'indice dei nomi.
 class CardResolver {
   CardResolver(
     this._catalog, {
     DateTime Function()? clock,
     this.maxCandidates = 8,
-  }) : _clock = clock ?? DateTime.now;
+    int cacheSize = 256,
+  }) : _clock = clock ?? DateTime.now,
+       _bySetCache = _Lru(cacheSize),
+       _namesCache = _Lru(cacheSize),
+       _printsCache = _Lru(cacheSize);
 
   final CatalogRepository _catalog;
   final DateTime Function() _clock;
   final int maxCandidates;
 
   Future<Set<String>>? _setCodes;
+  final _Lru<String, Future<CardPrint?>> _bySetCache;
+  final _Lru<String, Future<List<String>>> _namesCache;
+  final _Lru<String, Future<List<CardPrint>>> _printsCache;
+
+  /// Carica elenco dei set e indice dei nomi prima della prima carta.
+  Future<void> warmUp() async {
+    await Future.wait([_setCodes ??= _loadSetCodes(), _suggest('a')]);
+  }
+
+  /// Risolve in anticipo (senza attendere né segnalare errori): la
+  /// [resolve] successiva della stessa lettura trova tutto in cache.
+  void prefetch(OcrReading reading) {
+    unawaited(resolve(reading).then((_) {}, onError: (Object _) {}));
+  }
 
   Future<RecognizedCard> resolve(OcrReading reading) async {
     final bySet = await _bySetAndNumber(reading);
@@ -39,10 +67,7 @@ class CardResolver {
         bySet == null || title == null || _matchesTitle(bySet, title);
 
     if (bySet != null && titleMatches) {
-      final others = await _safe(
-        () => _catalog.printsOfName(bySet.oracleName),
-        const <CardPrint>[],
-      );
+      final others = await _printsOf(bySet.oracleName);
       return _result(reading, [
         bySet,
         ...others,
@@ -119,13 +144,20 @@ class CardResolver {
     CardLanguage? language,
   ) async {
     if (language != null) {
-      final localized = await _safe(
+      final localized = await _cached(
+        _bySetCache,
+        '$set|$number|${language.name}',
         () => _catalog.printBySetAndNumber(set, number, language: language),
         null,
       );
       if (localized != null) return localized;
     }
-    return _safe(() => _catalog.printBySetAndNumber(set, number), null);
+    return _cached(
+      _bySetCache,
+      '$set|$number|',
+      () => _catalog.printBySetAndNumber(set, number),
+      null,
+    );
   }
 
   /// Codici set da provare: quello letto e le varianti con le confusioni
@@ -187,25 +219,14 @@ class CardResolver {
   // ------------------------------------------------------------------ nome
 
   Future<List<CardPrint>> _byName(OcrReading r) async {
-    final names = await _safe(
-      () => _catalog.suggestNames(r.title!, limit: 3),
-      const <String>[],
-    );
+    final names = await _suggest(r.title!);
     if (names.isEmpty) return const [];
     final name = names.first;
     var prints = const <CardPrint>[];
     if (r.language != null) {
-      prints = await _safe(
-        () => _catalog.printsOfName(name, language: r.language),
-        const <CardPrint>[],
-      );
+      prints = await _printsOf(name, language: r.language);
     }
-    if (prints.isEmpty) {
-      prints = await _safe(
-        () => _catalog.printsOfName(name),
-        const <CardPrint>[],
-      );
-    }
+    if (prints.isEmpty) prints = await _printsOf(name);
     if (prints.isEmpty) {
       final best = await _safe(
         () => _catalog.bestPrintForName(name, language: r.language),
@@ -254,6 +275,40 @@ class CardResolver {
     return false;
   }
 
+  Future<List<String>> _suggest(String title) => _cached(
+    _namesCache,
+    normalizeCardName(title),
+    () => _catalog.suggestNames(title, limit: 3),
+    const <String>[],
+  );
+
+  Future<List<CardPrint>> _printsOf(String name, {CardLanguage? language}) =>
+      _cached(
+        _printsCache,
+        '${cardNameKey(name)}|${language?.name ?? ''}',
+        () => _catalog.printsOfName(name, language: language),
+        const <CardPrint>[],
+      );
+
+  /// Richiesta memorizzata (anche mentre è in corso); un errore restituisce
+  /// [fallback] e non resta in cache.
+  static Future<T> _cached<T>(
+    _Lru<String, Future<T>> cache,
+    String key,
+    Future<T> Function() call,
+    T fallback,
+  ) {
+    final hit = cache[key];
+    if (hit != null) return hit;
+    late final Future<T> future;
+    future = Future.sync(call).catchError((Object _) {
+      cache.removeIf(key, future);
+      return fallback;
+    });
+    cache[key] = future;
+    return future;
+  }
+
   /// Gli errori del catalogo (rete, 404) non devono fermare lo scanner.
   static Future<T> _safe<T>(Future<T> Function() call, T fallback) async {
     try {
@@ -261,5 +316,32 @@ class CardResolver {
     } on Object {
       return fallback;
     }
+  }
+}
+
+/// Cache LRU minima (le voci più vecchie escono per prime).
+class _Lru<K, V extends Object> {
+  _Lru(this.capacity);
+
+  final int capacity;
+  final LinkedHashMap<K, V> _map = LinkedHashMap<K, V>();
+
+  V? operator [](K key) {
+    final v = _map.remove(key);
+    if (v != null) _map[key] = v;
+    return v;
+  }
+
+  void operator []=(K key, V value) {
+    _map
+      ..remove(key)
+      ..[key] = value;
+    while (_map.length > capacity) {
+      _map.remove(_map.keys.first);
+    }
+  }
+
+  void removeIf(K key, V value) {
+    if (identical(_map[key], value)) _map.remove(key);
   }
 }
