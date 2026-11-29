@@ -105,7 +105,7 @@ void main() {
     // carta in vendita.
     container.read(appRouterProvider).go(AppRoutes.listings);
     await tester.pumpAndSettle();
-    expect(find.text('Serve ad Control'), findsOneWidget);
+    expect(find.text('Serve a Control'), findsOneWidget);
     expect(find.text('1 copia tenuta per Control'), findsOneWidget);
     expect(find.text('2 carte pronte'), findsOneWidget);
 
@@ -130,7 +130,7 @@ void main() {
         .read(deckRepositoryProvider)
         .updateDeck(deck.copyWith(protectCards: false));
     await tester.pumpAndSettle();
-    expect(find.text('Serve ad Control'), findsNothing);
+    expect(find.text('Serve a Control'), findsNothing);
     expect(find.text('4 carte pronte'), findsOneWidget);
     container.read(appRouterProvider).go(AppRoutes.home);
     await tester.pumpAndSettle();

@@ -81,7 +81,7 @@ void main() {
 
     expect(line('Rhystic Study').unitPrice, const Money(3850));
     expect(line('Rhystic Study').excluded, isFalse);
-    // Riga inDeck: "Esclusa · Serve ad Atraxa Superfriends".
+    // Riga inDeck: "Esclusa · Serve a Atraxa Superfriends".
     expect(line('Cyclonic Rift').excludedForDeck, 'Atraxa Superfriends');
     expect(line('Cyclonic Rift').reservedQuantity, 1);
     expect(line('Cyclonic Rift').total, Money.zero);

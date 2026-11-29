@@ -48,7 +48,7 @@ void main() {
     expect(find.text('CLB · IT · NM'), findsOneWidget);
     expect(find.text('Lightning Bolt ×3'), findsOneWidget);
     expect(find.text('1,20 €'), findsOneWidget);
-    expect(find.text('Serve ad Atraxa Superfriends'), findsOneWidget);
+    expect(find.text('Serve a Atraxa Superfriends'), findsOneWidget);
     expect(find.text('Esclusa'), findsOneWidget);
     expect(find.byIcon(Icons.lock_outline), findsOneWidget);
     expect(find.text('Lotto bulk'), findsOneWidget);

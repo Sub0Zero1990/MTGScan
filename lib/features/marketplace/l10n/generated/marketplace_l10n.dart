@@ -133,7 +133,7 @@ abstract class MarketplaceL10n {
   /// No description provided for @listingsNeededBy.
   ///
   /// In it, this message translates to:
-  /// **'Serve ad {deck}'**
+  /// **'Serve a {deck}'**
   String listingsNeededBy(String deck);
 
   /// No description provided for @listingsBulkLot.

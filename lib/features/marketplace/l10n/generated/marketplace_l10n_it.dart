@@ -40,7 +40,7 @@ class MarketplaceL10nIt extends MarketplaceL10n {
 
   @override
   String listingsNeededBy(String deck) {
-    return 'Serve ad $deck';
+    return 'Serve a $deck';
   }
 
   @override

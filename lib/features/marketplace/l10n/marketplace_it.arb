@@ -13,7 +13,7 @@
   "listingsStrategyMarketHint": "Prezzi pari al trend di mercato. Tocca una carta per cambiarne uno.",
   "listingsStrategyMaxHint": "Prezzi sopra il trend: massimo guadagno, vendita più lenta. Tocca una carta per cambiarne uno.",
   "listingsExcluded": "Esclusa",
-  "listingsNeededBy": "Serve ad {deck}",
+  "listingsNeededBy": "Serve a {deck}",
   "@listingsNeededBy": {
     "placeholders": {
       "deck": {

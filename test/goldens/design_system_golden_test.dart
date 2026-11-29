@@ -55,7 +55,7 @@ class _Gallery extends StatelessWidget {
         AppListRow(
           leading: CardThumbnail(cardPrint: DemoData.lightningGreaves),
           title: 'Lightning Greaves',
-          subtitle: 'Serve ad Atraxa Superfriends',
+          subtitle: 'Serve a Atraxa Superfriends',
           subtitleColor: AppColors.inDeck,
           trailing: const StatusBadge(status: ItemStatus.toKeep),
           showChevron: true,
