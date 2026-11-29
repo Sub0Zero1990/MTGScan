@@ -237,6 +237,27 @@ void main() {
     expect(http.requests, isEmpty);
   });
 
+  test(
+    'errori degli stream di rete: ignorati, il controllo continua',
+    () async {
+      final changes = StreamController<NetworkKind>.broadcast();
+      addTearDown(changes.close);
+      final auto = PriceGuideAutoRefresh(
+        updater: updater,
+        network: _StreamNetwork(network, changes.stream),
+        settings: settings,
+      )..start();
+      addTearDown(auto.stop);
+      await pumpEventQueue();
+      changes.addError(StateError('plugin assente'));
+      await pumpEventQueue();
+      network.kind = NetworkKind.unmetered;
+      changes.add(NetworkKind.unmetered);
+      await pumpEventQueue();
+      expect(http.requests, hasLength(1));
+    },
+  );
+
   test('tipo di rete da connectivity_plus', () {
     NetworkKind kind(List<ConnectivityResult> r) =>
         ConnectivityNetworkStatus.kindOf(r);
@@ -251,4 +272,18 @@ void main() {
     expect(kind([ConnectivityResult.none]), NetworkKind.none);
     expect(kind(const []), NetworkKind.none);
   });
+}
+
+/// [NetworkStatus] con lo stato di [base] e i cambi da [changesStream].
+class _StreamNetwork implements NetworkStatus {
+  _StreamNetwork(this.base, this.changesStream);
+
+  final NetworkStatus base;
+  final Stream<NetworkKind> changesStream;
+
+  @override
+  Future<NetworkKind> current() => base.current();
+
+  @override
+  Stream<NetworkKind> changes() => changesStream;
 }

@@ -38,14 +38,19 @@ class PriceGuideAutoRefresh {
     unawaited(check());
     _subs
       ..add(
-        network.changes().listen((kind) {
-          if (kind != NetworkKind.none) unawaited(check());
-        }),
+        network.changes().listen(
+          (kind) {
+            if (kind != NetworkKind.none) unawaited(check());
+          },
+          // Plugin di rete o DB non disponibili: nessun crash, al massimo
+          // si perde un'occasione di aggiornare (resta il prossimo avvio).
+          onError: (Object _) {},
+        ),
       )
       ..add(
         settings.watchPriceGuideOnMobileData().skip(1).listen((allowed) {
           if (allowed) unawaited(check());
-        }),
+        }, onError: (Object _) {}),
       );
   }
 
