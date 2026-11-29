@@ -489,5 +489,36 @@ void main() {
         expect(m.lockedCards, hasLength(2));
       });
     });
+
+    test('stesso nome, stampe diverse, una letta solo per titolo: nessuna '
+        'copia in più dell\'altra', () {
+      const forestA = OcrReading(
+        title: 'Forest',
+        setCode: 'dmu',
+        collectorNumber: '277',
+      );
+      const forestB = OcrReading(
+        title: 'Forest',
+        setCode: 'm21',
+        collectorNumber: '274',
+      );
+      const forestTitle = OcrReading(title: 'Forest');
+      frame([forestA, forestB]);
+      frame([forestA, forestB]);
+      expect(m.lockedCards, hasLength(2));
+      // La lettura solo titolo (di B) non deve diventare una seconda copia
+      // di A, né sbloccare B.
+      for (var i = 0; i < 8; i++) {
+        expect(frame([forestA, forestTitle]), isEmpty, reason: 'frame $i');
+      }
+      expect(m.lockedCards.map((r) => r.setCode).toList()..sort(), [
+        'dmu',
+        'm21',
+      ]);
+      // Di nuovo letta per intero: ancora nessun doppione.
+      for (var i = 0; i < 4; i++) {
+        expect(frame([forestA, forestB]), isEmpty);
+      }
+    });
   });
 }

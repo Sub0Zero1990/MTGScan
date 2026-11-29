@@ -139,6 +139,10 @@ titolo simile), non dalla posizione:
   accettata poco dopo); se la carta è letta nello stesso frame la lettura
   diversa è un'altra carta (due stampe dello stesso set con lo stesso
   nome);
+- una lettura che va bene per più carte (solo il titolo, con stampe
+  diverse dello stesso nome inquadrate, es. Forest di set diversi) tiene
+  viva una di quelle non lette nel frame senza contare come conferma: non
+  diventa una copia in più dell'altra;
 - **due copie della stessa carta** inquadrate insieme (due letture concordi
   nello stesso frame) sono due carte; una copia che si aggiunge mentre
   l'altra resta inquadrata viene accettata dopo 3 frame con una copia in

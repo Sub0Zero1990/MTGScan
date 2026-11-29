@@ -42,6 +42,9 @@ class AcceptedReading {
 ///   (numero letto male, titolo molto rumoroso: stesso set e titolo simile)
 ///   la tiene bloccata invece di diventare una carta nuova, per al più
 ///   [maxLookalikeFrames] frame di fila senza la lettura giusta;
+/// - una lettura compatibile con più tracce (solo il titolo, con stampe
+///   diverse dello stesso nome inquadrate) tiene viva una di quelle non
+///   lette nel frame, senza contare come conferma;
 /// - **due copie della stessa carta** inquadrate insieme (due letture
 ///   concordi nello stesso frame) sono due accettazioni; se una copia si
 ///   aggiunge mentre l'altra resta inquadrata viene accettata dopo
@@ -118,18 +121,41 @@ class ScanStabilizer {
     final unmatched = <OcrReading>[];
 
     // 1. Letture sicuramente di una traccia esistente.
+    final ambiguous = <(OcrReading, List<_Track>)>[];
     for (final r in readings) {
       if (isEmptyReading(r)) continue;
+      final candidates = [
+        for (final t in _tracks)
+          if (t.relation(r) == true) t,
+      ];
+      if (candidates.isEmpty) {
+        unmatched.add(r);
+      } else if (candidates.length == 1) {
+        (observed[candidates.single] ??= []).add(r);
+      } else {
+        ambiguous.add((r, candidates));
+      }
+    }
+
+    // 1a. Letture di più tracce insieme (solo il titolo, con stampe diverse
+    //     dello stesso nome inquadrate): tengono viva una di quelle non
+    //     lette in questo frame, senza contare come conferma (non si sa
+    //     quale stampa sia); se sono state lette tutte è una copia in più.
+    final kept = <_Track>{};
+    for (final (r, candidates) in ambiguous) {
       _Track? best;
-      for (final t in _tracks) {
-        if (t.relation(r) != true) continue;
+      for (final t in candidates) {
+        if (observed.containsKey(t) || kept.contains(t)) continue;
         if (best == null || t.score > best.score) best = t;
       }
-      if (best == null) {
-        unmatched.add(r);
-      } else {
-        (observed[best] ??= []).add(r);
+      if (best != null) {
+        kept.add(best);
+        continue;
       }
+      for (final t in candidates) {
+        if (best == null || t.score > best.score) best = t;
+      }
+      (observed[best!] ??= []).add(r);
     }
 
     // 1b. Lettura sbagliata di una carta bloccata ancora inquadrata (numero
@@ -138,7 +164,6 @@ class ScanStabilizer {
     //     diventare un doppione. Al più per [maxLookalikeFrames] frame di
     //     fila: una carta diversa con un nome simile messa al suo posto
     //     viene accettata poco dopo.
-    final kept = <_Track>{};
     final lookalike = <_Track>{};
     unmatched.removeWhere((r) {
       for (final t in _tracks) {
