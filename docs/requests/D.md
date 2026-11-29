@@ -1,5 +1,8 @@
 # Richieste di WP-D (Prezzi) a WP-H
 
+> **Esito (WP-H)**: ogni punto è stato gestito o motivato in
+> [`docs/INTEGRATION.md`](../INTEGRATION.md#d--prezzi-docsrequestsdmd).
+
 Cambi a file condivisi/congelati che WP-D non ha fatto. Nessuna è bloccante:
 per ognuna c'è un workaround dentro `lib/features/pricing/`.
 

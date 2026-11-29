@@ -1,5 +1,8 @@
 # Richieste di WP-E (Marketplace) per WP-H
 
+> **Esito (WP-H)**: ogni punto è stato gestito o motivato in
+> [`docs/INTEGRATION.md`](../INTEGRATION.md#e--marketplace-docsrequestsemd).
+
 Modifiche a file condivisi che WP-E non ha applicato. Ognuna ha un
 workaround già presente dentro il package.
 

@@ -1,5 +1,8 @@
 # Richieste di WP-B (scanner) a WP-H
 
+> **Esito (WP-H)**: ogni punto è stato gestito o motivato in
+> [`docs/INTEGRATION.md`](../INTEGRATION.md#b--scanner-docsrequestsbmd).
+
 1. **iOS – macro dei permessi.** `permission_handler` su iOS richiede nel
    `Podfile` (non ancora presente) `PERMISSION_CAMERA=1` in
    `GCC_PREPROCESSOR_DEFINITIONS`, altrimenti `Permission.camera` risulta

@@ -1,5 +1,8 @@
 # Richieste di WP-A (catalogo) a WP-H
 
+> **Esito (WP-H)**: ogni punto è stato gestito o motivato in
+> [`docs/INTEGRATION.md`](../INTEGRATION.md#a--catalogo-docsrequestsamd).
+
 Nessun file condiviso è stato modificato. Segnalazioni per l'integrazione:
 
 1. **Rhystic Study WOT è il n. 25, non il 23** (verificato su

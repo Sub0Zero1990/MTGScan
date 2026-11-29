@@ -1,5 +1,8 @@
 # Richieste di WP-F (Mazzi) per WP-H / altri package
 
+> **Esito (WP-H)**: ogni punto è stato gestito o motivato in
+> [`docs/INTEGRATION.md`](../INTEGRATION.md#f--mazzi-docsrequestsfmd).
+
 Nessun file condiviso è stato modificato. Queste sono le modifiche che
 servirebbero e come WP-F le ha aggirate.
 

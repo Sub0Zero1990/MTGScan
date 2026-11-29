@@ -1,5 +1,8 @@
 # Richieste di WP-C a WP-H
 
+> **Esito (WP-H)**: ogni punto è stato gestito o motivato in
+> [`docs/INTEGRATION.md`](../INTEGRATION.md#c--inventario-e-home-docsrequestscmd).
+
 Nessun file condiviso è stato modificato da WP-C. Punti da valutare in
 integrazione:
 

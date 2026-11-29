@@ -1,5 +1,8 @@
 # Richieste di WP-G a WP-H
 
+> **Esito (WP-H)**: ogni punto è stato gestito o motivato in
+> [`docs/INTEGRATION.md`](../INTEGRATION.md#g--ia-docsrequestsgmd).
+
 Nessuna modifica bloccante ai file condivisi. Punti da tenere presenti
 nell'integrazione:
 

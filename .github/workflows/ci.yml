@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      ios:
+        description: 'Compila anche iOS (macOS, senza firma)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: '3.50.1'
+
+jobs:
+  android:
+    name: Analyze, test e APK debug
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - name: JDK 21 (Gradle / AGP 9)
+        uses: actions/setup-java@v4.7.1
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Flutter ${{ env.FLUTTER_VERSION }}
+        uses: subosito/flutter-action@v2.19.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      # I test Drift in memoria usano la libsqlite3 di sistema.
+      - name: libsqlite3
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
+
+      - run: flutter --version
+      - run: flutter pub get
+
+      - name: Codice generato aggiornato
+        run: |
+          dart run build_runner build --delete-conflicting-outputs
+          tool/gen_l10n.sh
+          git diff --exit-code -- lib test
+
+      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: flutter analyze
+
+      # Golden inclusi: test/flutter_test_config.dart carica i font del
+      # progetto (Inter, Space Grotesk, Material Icons) dal bundle, quindi
+      # il rendering non dipende dai font del runner; tolleranza 0,5%.
+      - name: Test (unit, widget, golden, integrazione)
+        run: flutter test --reporter expanded
+
+      - name: Differenze dei golden (solo se falliscono)
+        if: failure()
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: golden-failures
+          path: test/**/failures/
+          if-no-files-found: ignore
+
+      - name: APK debug
+        run: flutter build apk --debug
+
+      - uses: actions/upload-artifact@v4.6.2
+        with:
+          name: mtg-scanner-debug-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  ios:
+    name: Build iOS (senza firma)
+    if: github.event_name == 'workflow_dispatch' && inputs.ios
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: subosito/flutter-action@v2.19.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get
+      # Swift Package Manager (default in Flutter 3.50): ML Kit 1.0.3 esiste
+      # solo come pacchetto Swift; permission_handler abilita la fotocamera
+      # leggendo NSCameraUsageDescription da Info.plist.
+      - run: flutter build ios --no-codesign --debug

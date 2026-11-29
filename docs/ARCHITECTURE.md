@@ -4,6 +4,11 @@ Documento di riferimento per i work package A–H. Descrive come è fatto lo
 scheletro creato in WP0 e **quali file può toccare ciascun package**, così che
 A–G lavorino in parallelo (worktree separate) senza conflitti.
 
+> **Stato (WP-H, v1 integrata):** tutti i contratti sono collegati alle
+> implementazioni reali, l'app parte con il database vuoto e i fake restano
+> la specifica eseguibile e il default dei test. Esito delle richieste dei
+> package, decisioni del product owner e schema: [`INTEGRATION.md`](INTEGRATION.md).
+
 > Regola d'oro: ogni package modifica **solo** i file elencati come suoi nella
 > sezione [Ownership](#5-ownership-per-package). Tutto il resto è in sola
 > lettura. Se serve cambiare un file condiviso, lo si segnala nella PR e lo
@@ -23,11 +28,15 @@ A–G lavorino in parallelo (worktree separate) senza conflitti.
 | Rete | `dio` (+ `http_mock_adapter` nei test) |
 | Modelli | `freezed` 4 + `json_serializable` |
 | Segreti | `flutter_secure_storage` |
+| Rete del dispositivo | `connectivity_plus` (WP-H: listino prezzi solo su Wi-Fi, vedi §6) |
 | Altri | `camera`, `google_mlkit_text_recognition`, `permission_handler` (B: permesso negato in modo permanente → `openAppSettings`), `flutter_web_auth_2`, `url_launcher` (link esterni: pagina token CardTrader, revoca OpenRouter), `share_plus`, `file_picker` (C: scelta del file di backup da importare), `path_provider`, `crypto`, `intl`, `collection` |
 | Test | `flutter_test`, `mocktail`, `http_mock_adapter`, Drift in memoria (`NativeDatabase.memory()`, richiede `libsqlite3` sulla macchina) |
 
 **Tutte** le dipendenze previste da A–H sono già in `pubspec.yaml`. Aggiungerne
 di nuove è un cambio a un file condiviso: chiederlo a WP-H.
+
+iOS usa Swift Package Manager (default di Flutter 3.50): ML Kit 1.0.3 non
+ha podspec, quindi non c'è un `Podfile`.
 
 ## 2. Struttura delle cartelle
 
@@ -285,7 +294,7 @@ liberamente file nuovi sotto le proprie cartelle.
 | **E – Marketplace e Annunci** | `lib/features/marketplace/**` (Annunci, Lotto bulk, Anteprima pubblicazione, Collega CardTrader, client CardTrader, exporter CSV, planner, polling ordini), `lib/core/di/marketplace_providers.dart`, `docs/cardmarket-csv.md` (nuovo), `test/features/marketplace/**`. Scrive `listings`, `sale_events`, `card_trader_blueprints`, chiavi `listings.*`/`marketplace.*`. |
 | **F – Mazzi** | `lib/features/decks/**` (Mazzi, Dettaglio, Import, parser, completamento, bracket, wantlist), `lib/core/di/deck_providers.dart`, `test/features/decks/**`. Scrive `decks`, `deck_entries`; aggiorna lo stato `inDeck` via `InventoryRepository`. |
 | **G – IA** | `lib/features/ai/**` (Idee di mazzo, dettaglio idea, Collega OpenRouter, PKCE, client OpenRouter), `lib/core/di/ai_providers.dart`, `test/features/ai/**`. Scrive `ai_deck_ideas`, chiavi `ai.*`. |
-| **H – Integrazione** | Tutto ciò che è "WP0 → WP-H": `lib/main.dart`, `lib/app.dart`, `lib/core/di/core_providers.dart`, `lib/core/di/todo_providers.dart`, `lib/core/router/**`, `lib/core/db/**`, `lib/core/l10n/**`, `lib/core/platform/**`, `lib/features/settings/**`, `pubspec.yaml`/`pubspec.lock`, `android/**`, `ios/**`, `.github/**`, `README.md`, `test/helpers/**`, `test/app/**`, `drift_schemas/**`, `todo_dismissals`/`app_settings`. Sostituisce i fake nel grafo dei provider quando un package non l'ha già fatto, aggiunge le fonti "Da fare" reali. |
+| **H – Integrazione** | Tutto ciò che è "WP0 → WP-H": `lib/main.dart`, `lib/app.dart`, `lib/core/di/core_providers.dart`, `lib/core/di/app_providers.dart`, `lib/core/di/todo_providers.dart`, `test/integration/**`, `test/helpers/integration.dart`, `tool/gen_launcher_icon.py`, `docs/INTEGRATION.md`, `lib/core/router/**`, `lib/core/db/**`, `lib/core/l10n/**`, `lib/core/platform/**`, `lib/features/settings/**`, `pubspec.yaml`/`pubspec.lock`, `android/**`, `ios/**`, `.github/**`, `README.md`, `test/helpers/**`, `test/app/**`, `drift_schemas/**`, `todo_dismissals`/`app_settings`. Sostituisce i fake nel grafo dei provider quando un package non l'ha già fatto, aggiunge le fonti "Da fare" reali. |
 | **WP0 (congelati)** | `lib/core/domain/**`, `lib/core/contracts/**`, `lib/core/fakes/**`, `lib/core/theme/**`, `lib/core/widgets/**`, `lib/core/utils/**`, `test/core/**`, `test/goldens/**`, `test/fakes/**`, `test/flutter_test_config.dart`, `assets/fonts/**`, `tool/**`, `analysis_options.yaml`, `build.yaml`, `dart_test.yaml`. Dopo WP0 li modifica solo WP-H. |
 
 Mappa delle schermate (tutte già instradate; il file contiene un segnaposto
@@ -358,19 +367,31 @@ dello scanner (`ScanMode`). La card "Rivedi e pubblica" della Home naviga a
 - Provider di UI specifici di una feature (StreamProvider, Notifier…) stanno
   in `lib/features/<area>/application/`, non in `core/di`.
 - Provider trasversali (`core_providers.dart`): `clockProvider`,
-  `appDatabaseProvider` (file `mtg_scanner.sqlite`), `secureStoreProvider`,
-  `settingsStoreProvider`. Router: `appRouterProvider`,
-  `initialLocationProvider`.
+  `appDatabaseProvider` (file `mtg_scanner.sqlite`), `secureStoreProvider`
+  (`FlutterSecureStore`), `settingsStoreProvider` (`DriftSettingsStore`),
+  `networkStatusProvider` (`ConnectivityNetworkStatus`: Wi-Fi / rete
+  mobile). Router: `appRouterProvider`, `initialLocationProvider`.
+- Servizi in background (`app_providers.dart`, WP-H):
+  `backgroundServicesProvider`, osservato da `MtgScannerApp`, tiene vivi
+  `orderPollingProvider` (ordini CardTrader ogni 15 minuti) e
+  `priceGuideAutoRefreshProvider` (listino Cardmarket: all'avvio, al
+  ritorno del Wi-Fi e al consenso per la rete mobile; al massimo una volta
+  al giorno; in automatico solo su Wi-Fi salvo
+  `pricing.priceGuideOnMobileData`). Nei test è un provider vuoto.
 - Nei test i servizi sono sempre i fake di WP0 (`fakeServiceOverrides()`,
   default degli helper di §10), qualunque cosa sia collegata in `core/di`.
-- L'app parte sui fake (`main.dart` → `ProviderScope`). WP-H passa a
-  `FlutterSecureStore` / `DriftSettingsStore` e verifica che ogni area usi il
-  reale.
+- L'app usa solo implementazioni reali e parte con il database **vuoto**
+  (nessun dato demo). I fake servono ai test e come specifica.
+- Nessun ciclo di provider: `deckRepositoryProvider` dipende da
+  `inventoryRepositoryProvider`, mai il contrario.
 
 ## 7. Database (Drift)
 
 `lib/core/db/app_database.dart`, `tables.dart`, `converters.dart`.
-Schema **v1 completo** (dump in `drift_schemas/app/drift_schema_v1.json`):
+Schema **v1 completo** (dump in `drift_schemas/app/drift_schema_v1.json`).
+In integrazione (WP-H) lo schema è rimasto **v1**: le proposte di v2
+(`max_fee`, `merge_key` univoco, `properties_json`, stato `pending` degli
+annunci…) sono state rinviate, motivazioni in `INTEGRATION.md`.
 
 | Tabella (classe riga) | Scrive | Note |
 |---|---|---|
@@ -380,9 +401,9 @@ Schema **v1 completo** (dump in `drift_schemas/app/drift_schema_v1.json`):
 | `storage_locations` (`StorageLocationRow`) | C | |
 | `inventory_items` (`InventoryItemRow`) | C (B/E/F via repository) | `print_json` = snapshot `CardPrint` (nessuna FK verso la cache), `card_name` denormalizzato, FK `location_id`/`deck_id` → SET NULL |
 | `decks`, `deck_entries` | F | `deck_entries` in CASCADE |
-| `price_quotes` (`PriceQuoteRow`) | D | unico (`source`, `card_key`, `foil`); `card_key` = id Scryfall o `cm:<idProduct>` |
+| `price_quotes` (`PriceQuoteRow`) | D | unico (`source`, `card_key`, `foil`); oggi solo quotazioni CardTrader con `card_key` = id Scryfall (il listino Cardmarket sta in `cardmarket_price_guide`) |
 | `cardmarket_price_guide` (`PriceGuideRow`) | D | una riga per `idProduct` |
-| `marketplace_fees` | D | seed con `FeeTable.defaults` alla creazione |
+| `marketplace_fees` | D | seed con `FeeTable.defaults` (valori del mockup) alla creazione; `DriftFeeCalculator` lo sostituisce una volta con le tariffe pubbliche (`kPublicFeeTable`) |
 | `listings` | E | FK → inventario in CASCADE |
 | `sale_events` | E | `resolved` chiude il to-do |
 | `card_trader_blueprints` | E | scryfallId → blueprintId |
@@ -451,8 +472,9 @@ o `coreL10nIt`. Convenzione chiavi: prefisso dell'area (`decks…`, `price…`).
   `deckMissing` layers blu).
 - Aggiungere una fonte: classe che implementa `TodoSource` nel package che
   possiede i dati + provider in `todo_providers.dart` e voce in
-  `todoSourcesProvider` (quest'ultimo passo lo fa WP-H). Le implementazioni
-  attuali sono quelle definitive salvo i testi, che WP-H sposta nell'ARB.
+  `todoSourcesProvider` (quest'ultimo passo lo fa WP-H). Le tre fonti
+  attuali (`lib/core/fakes/fake_todo_sources.dart`) sono quelle definitive
+  e lavorano sui repository reali; i testi stanno nell'ARB core (`todo…`).
 
 ## 10. Test
 
@@ -485,6 +507,15 @@ o `coreL10nIt`. Convenzione chiavi: prefisso dell'area (`decks…`, `price…`).
   => ScryfallCatalogRepository(...))`.
 - Per i mock di interfacce usare `mocktail`; per HTTP `http_mock_adapter` con
   fixture JSON registrate (nessuna rete nei test).
+- `baseTestOverrides()` mette anche una rete Wi-Fi finta
+  (`FixedNetworkStatus`) e spegne `backgroundServicesProvider`.
+- **Integrazione (WP-H)**: `test/integration/` con `IntegrationEnv`
+  (`test/helpers/integration.dart`): grafo reale, Drift in memoria, solo i
+  client HTTP finti (`RoutedHttpAdapter`, con `SyncTransformer`: il
+  transformer di default di dio decodifica in un isolate, che nella zona
+  FakeAsync non completa). Nei `testWidgets` niente `Stream.first` sugli
+  stream Drift (attende una cancellazione che non arriva): usare la UI,
+  metodi `Future` o `tester.runAsync`; a fine test `env.dispose(tester)`.
 
 ### Golden
 - File in `test/<…>/goldens/<nome>.png` accanto al test, tag `golden`:
@@ -527,20 +558,27 @@ modelli/DAO/ARB. Il codice generato è escluso dall'analyzer.
 5. Se serve un cambio a un file condiviso (schema, contratti, router,
    pubspec, manifest): descriverlo nella PR; lo applica WP-H.
 
-## 13. Predisposizioni piattaforma (da completare in WP-H)
+## 13. Piattaforme (completate in WP-H)
 
-- Android: `minSdk = 24`, permessi `INTERNET` e `CAMERA`, label "MTG Scanner",
-  activity `CallbackActivity` di `flutter_web_auth_2` con schema
-  `mtgscanner` (da confermare in WP-G). `applicationId` ancora quello di
-  default (`it.mtgscanner.mtg_scanner`): lo decide WP-H.
-- iOS: `NSCameraUsageDescription` in italiano, display name "MTG Scanner".
+- Android: `applicationId`/namespace `it.mtgscanner.app`, label "MTG
+  Scanner", `minSdk = 24`, `compileSdk = 37`; permessi `INTERNET`,
+  `ACCESS_NETWORK_STATE`, `CAMERA` (fotocamera non obbligatoria; tolti
+  `RECORD_AUDIO` e i permessi di archiviazione del plugin camera);
+  `CallbackActivity` di `flutter_web_auth_2` con schema `mtgscanner` e
+  `taskAffinity=""` (lo schema chiude solo il browser: la callback OAuth è
+  il server loopback, vedi `docs/ai-openrouter.md`); icona adattiva
+  generata da `tool/gen_launcher_icon.py`; regole R8 per ML Kit.
+- iOS: bundle id `it.mtgscanner.app`, `NSCameraUsageDescription` in
+  italiano, display name "MTG Scanner", Swift Package Manager (nessun
+  `Podfile`: `permission_handler` abilita la fotocamera da `Info.plist`).
 
 ## 14. Assunzioni da verificare
 
 - Nomi condizioni/lingue CardTrader (`cardTraderName`, `cardTraderCode`): WP-E.
 - Commissioni di default (`FeeTable.defaults`) e moltiplicatori per
   condizione (`kDefaultConditionMultipliers`): WP-D.
-- Schema di callback OAuth accettato da OpenRouter: WP-G.
+- Schema di callback OAuth accettato da OpenRouter: WP-G (risolto con il
+  server loopback; prova su dispositivo da fare).
 - `ItemStatus.sold` non era nella lista originale di WP0: aggiunto per
   registrare le vendite (WP-E).
 - `Money.parse`: la virgola da sola è sempre decimale (scelta prudente per
@@ -549,7 +587,10 @@ modelli/DAO/ARB. Il codice generato è escluso dall'analyzer.
   proprio parser (attenzione al `double`: `(x * 100).round()`).
 - Mockup vs dati demo: i numeri della Home/Annunci (184,20 €, 47 carte,
   "8 mancanti") non sono riprodotti dai dati demo, solo il Prezzo
-  (38,50 → 36,00 / 37,8x, netti 35,40 / 36,05).
+  (38,50 → 36,00 / 37,8x, netti 35,40 / 36,05). La card "Pronte da
+  vendere", il contatore "Da vendere" e "N carte pronte" in Annunci
+  contano le stesse copie: singole pronte da vendere, senza il lotto bulk
+  (decisione del product owner, `SellPlan.singlesCount`).
 - Permessi Android/iOS per `permission_handler` e `file_picker` (manifest,
   `Info.plist`, macro dei permessi in `Podfile`) e il `minSdk` richiesto dai
   plugin: WP-H.
