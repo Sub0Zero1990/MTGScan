@@ -45,6 +45,14 @@ class RecognizerHealthMonitor {
     return _set(RecognizerHealth.ok);
   }
 
+  /// Lo stream è partito (la fotocamera può metterci un po'): l'attesa del
+  /// primo frame per `noFrames` conta da qui, se non ne è ancora arrivato
+  /// nessuno.
+  bool streamStarted(DateTime at) {
+    if (_running && _lastFrameAt == null) _startedAt = at;
+    return _evaluate(at);
+  }
+
   /// Recognizer fermo: sempre `ok`.
   bool stop() {
     _running = false;

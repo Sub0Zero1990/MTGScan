@@ -171,7 +171,7 @@ le carte sono state viste.
 |---|---|---|
 | `textRecognitionFailing` | 5 errori OCR di fila, oppure ≥ 2 di fila e nessuna lettura riuscita da 3 s | "Il riconoscimento del testo non riesce a leggere le immagini della fotocamera." |
 | `unsupportedFrames` | 5 frame di fila non convertibili in `InputImage` | "La fotocamera invia immagini in un formato che il riconoscimento non sa leggere." |
-| `noFrames` | nessun frame dalla fotocamera per 3 s (controllo ogni secondo) | "La fotocamera non sta inviando immagini." |
+| `noFrames` | nessun frame dalla fotocamera per 3 s dall'avvio dello stream o dall'ultimo frame (controllo ogni secondo) | "La fotocamera non sta inviando immagini." |
 
 Gli errori isolati restano silenziosi (solo `debugPrint`, limitato). L'avviso
 sparisce da solo al primo frame letto; **Riprova** fa `stop` + `start` del

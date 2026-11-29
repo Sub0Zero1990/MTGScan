@@ -173,6 +173,7 @@ class MlKitCardRecognizer implements CameraCardRecognizer {
         onFrame: _onFrame,
         onFrameError: _onFrameError,
       );
+      _report(_monitor.streamStarted(_clock()));
       if (_torch) await _source.setTorch(enabled: true);
     } on Object {
       await _stopNow();

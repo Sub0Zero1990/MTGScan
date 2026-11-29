@@ -84,6 +84,22 @@ void main() {
     final t0 = DateTime(2026, 11, 29, 10);
     Duration ms(int v) => Duration(milliseconds: v);
 
+    test('stream lento ad avviarsi: i 3 s contano dal suo avvio', () {
+      final m = RecognizerHealthMonitor()..start(t0);
+      m.streamStarted(t0.add(ms(2500)));
+      expect(m.check(t0.add(ms(4000))), isFalse);
+      expect(m.health, RecognizerHealth.ok);
+      expect(m.check(t0.add(ms(5500))), isTrue);
+      expect(m.health, RecognizerHealth.noFrames);
+      // Con un frame già arrivato durante l'avvio non cambia niente.
+      final m2 = RecognizerHealthMonitor()..start(t0);
+      m2
+        ..frameArrived(t0.add(ms(100)))
+        ..streamStarted(t0.add(ms(2500)));
+      expect(m2.check(t0.add(ms(3200))), isTrue);
+      expect(m2.health, RecognizerHealth.noFrames);
+    });
+
     test('nessun frame per 3 s → noFrames, poi ok al primo frame', () {
       final m = RecognizerHealthMonitor()..start(t0);
       expect(m.check(t0.add(ms(2900))), isFalse);
