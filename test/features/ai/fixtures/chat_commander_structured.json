@@ -1,0 +1,25 @@
+{
+ "id": "gen-test-0001",
+ "provider": "Anthropic",
+ "model": "anthropic/claude-haiku-5.5",
+ "object": "chat.completion",
+ "created": 1796000000,
+ "choices": [
+  {
+   "logprobs": null,
+   "finish_reason": "stop",
+   "native_finish_reason": "stop",
+   "index": 0,
+   "message": {
+    "role": "assistant",
+    "content": "{\"ideas\": [{\"title\": \"Krenko, Mob Boss\", \"commander\": \"Krenko, Mob Boss\", \"theme\": \"Goblin\", \"tip\": \"\", \"cards\": [{\"name\": \"Goblin Warchief\", \"quantity\": 1}, {\"name\": \"Goblin Guide\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 1\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 2\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 3\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 4\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 5\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 6\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 7\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 8\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 9\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 10\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 11\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 12\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 13\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 14\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 15\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 16\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 17\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 18\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 19\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 20\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 21\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 22\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 23\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 24\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 25\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 26\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 27\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 28\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 29\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 30\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 31\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 32\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 33\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 34\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 35\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 36\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 37\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 38\", \"quantity\": 1}, {\"name\": \"Goblin Imaginario 39\", \"quantity\": 1}]}, {\"title\": \"Atraxa, Praetors' Voice\", \"commander\": \"Atraxa, Praetors' Voice\", \"theme\": \"Proliferare e controllo\", \"tip\": \"The Chain Veil ci starebbe bene\", \"owned_cards\": 99, \"cost_eur\": 1.5, \"cards\": [{\"name\": \"Atraxa, Praetors' Voice\", \"quantity\": 1}, {\"name\": \"Rhystic Study\", \"quantity\": 1}, {\"name\": \"Smothering Tythe\", \"quantity\": 1}, {\"name\": \"Cyclonic Rift\", \"quantity\": 1}, {\"name\": \"Sol Ring\", \"quantity\": 2}, {\"name\": \"Toxic Deluge\", \"quantity\": 1}, {\"name\": \"Beast Within\", \"quantity\": 1}, {\"name\": \"Deepglow Skate\", \"quantity\": 1}, {\"name\": \"Evolution Sage\", \"quantity\": 1}, {\"name\": \"Counterspell\", \"quantity\": 1}, {\"name\": \"Arcane Signet\", \"quantity\": 1}, {\"name\": \"Lightning Bolt\", \"quantity\": 1}, {\"name\": \"Dragon's Fury Engine\", \"quantity\": 1}, {\"name\": \"Island\", \"quantity\": 30}, {\"name\": \"Forest\", \"quantity\": 30}, {\"name\": \"Plains\", \"quantity\": 15}, {\"name\": \"Swamp\", \"quantity\": 15}]}, {\"title\": \"Zada, Hedron Grinderr Supreme\", \"commander\": \"Zada, Hedron Grinderr Supreme\", \"theme\": \"Magie a bersaglio\", \"tip\": \"x\", \"cards\": [{\"name\": \"Mountain\", \"quantity\": 99}]}]}",
+    "refusal": null
+   }
+  }
+ ],
+ "usage": {
+  "prompt_tokens": 812,
+  "completion_tokens": 950,
+  "total_tokens": 1762
+ }
+}
