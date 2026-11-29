@@ -99,7 +99,7 @@ class DeckIdeaValidator {
       final max = request.maxCostToComplete;
       final cost = idea.completion.cheapestCost;
       if (max != null &&
-          !idea.completion.isComplete &&
+          !idea.completion.ownsAll &&
           (cost == null || cost > max)) {
         continue;
       }
@@ -288,4 +288,10 @@ DeckIdea withFreshCompletion(AiL10n l10n, DeckIdea idea, DeckCompletion fresh) {
     completion: fresh,
     note: composeIdeaNote(l10n, fresh, tip: tip),
   );
+}
+
+extension DeckCompletionOwnership on DeckCompletion {
+  /// Tutte le copie richieste sono già possedute (vale anche per
+  /// completamenti senza la lista dei mancanti, come quelli dei fake).
+  bool get ownsAll => ownedCount >= requiredCount;
 }
