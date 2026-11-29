@@ -180,4 +180,36 @@ void main() {
     await settings.setString(SettingsKeys.defaultLocationId, '3');
     expect(await defaultLocationId(settings), 3);
   });
+
+  test('un errore dell\'inventario non blocca le carte successive', () async {
+    final failing = _FailOnceInventory(clock: () => DemoData.now);
+    final s = ScanSession(
+      inventory: failing,
+      prices: FakePriceService(clock: () => DemoData.now),
+      settings: settings,
+      mode: ScanMode.burst,
+    );
+    addTearDown(s.dispose);
+    await s.onRecognized(rec(DemoData.solRing));
+    expect(s.lastUnrecognized, isTrue);
+    expect(s.queue, isEmpty);
+    await s.onRecognized(rec(DemoData.shock));
+    expect(s.queue.single.cardPrint, DemoData.shock);
+    expect(s.lastUnrecognized, isFalse);
+  });
+}
+
+class _FailOnceInventory extends FakeInventoryRepository {
+  _FailOnceInventory({super.clock}) : super(items: const []);
+
+  bool _failed = false;
+
+  @override
+  Future<InventoryItem> addItem(InventoryItemDraft draft) {
+    if (!_failed) {
+      _failed = true;
+      throw StateError('db');
+    }
+    return super.addItem(draft);
+  }
 }

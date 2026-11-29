@@ -167,4 +167,13 @@ void main() {
     s.setLocation(DemoData.blueBox);
     expect(s.draft!.page, isNull);
   });
+
+  test('riga eliminata mentre era aperta: Conferma passa oltre', () async {
+    final s = session(ids: [1, 2]);
+    await s.load();
+    await inventory.deleteItem(1);
+    expect(await s.confirm(), isNull);
+    expect(s.item!.id, 2);
+    expect(s.saving, isFalse);
+  });
 }

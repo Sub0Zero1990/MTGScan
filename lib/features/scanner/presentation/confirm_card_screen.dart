@@ -59,6 +59,16 @@ class _ConfirmCardScreenState extends ConsumerState<ConfirmCardScreen> {
     }
   }
 
+  Future<void> _confirm() async {
+    try {
+      await _session.confirm();
+    } on Object {
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text(context.l10n.errorGeneric)));
+    }
+  }
+
   // ---------------------------------------------------------------- Selettori
 
   Future<void> _pickOtherPrint() async {
@@ -421,7 +431,7 @@ class _ConfirmCardScreenState extends ConsumerState<ConfirmCardScreen> {
                 label: l10n.confirmSave,
                 icon: Icons.check,
                 loading: saving,
-                onPressed: () => unawaited(_session.confirm()),
+                onPressed: () => unawaited(_confirm()),
               ),
             ),
           ],

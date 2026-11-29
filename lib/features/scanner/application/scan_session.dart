@@ -112,12 +112,16 @@ class ScanSession extends ChangeNotifier {
   }
 
   /// Gestisce una carta del recognizer. Le chiamate sono serializzate
-  /// (l'ordine della coda segue quello delle scansioni).
-  Future<void> onRecognized(RecognizedCard card) {
-    final next = _work.then((_) => _handle(card));
-    _work = next.catchError((Object _) {});
-    return next;
-  }
+  /// (l'ordine della coda segue quello delle scansioni). Un errore
+  /// dell'inventario su una carta non blocca le successive: la carta viene
+  /// persa e segnalata come non riconosciuta.
+  Future<void> onRecognized(RecognizedCard card) => _work = _work
+      .then((_) => _handle(card))
+      .catchError((Object e, StackTrace st) {
+        debugPrint('ScanSession: carta non salvata ($e)\n$st');
+        _lastUnrecognized = true;
+        _notify();
+      });
 
   Future<void> _handle(RecognizedCard card) async {
     if (_disposed) return;

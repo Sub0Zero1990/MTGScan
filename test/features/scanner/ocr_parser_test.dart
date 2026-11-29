@@ -92,6 +92,7 @@ void main() {
       expect(OcrParser.cleanTitle('Fire // Ice'), 'Fire // Ice');
       expect(OcrParser.cleanTitle('Rhy5tic Study 2U'), 'Rhystic Study');
       expect(OcrParser.cleanTitle('0blivion Ring 2W'), 'Oblivion Ring');
+      expect(OcrParser.cleanTitle('Lightning Bo1t'), 'Lightning Bolt');
     });
 
     test('normalizeLine separa pallini e stelle, compatta le barre', () {

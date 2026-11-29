@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/contracts/contracts.dart';
 import '../../../core/di/providers.dart';
 import '../../../core/domain/domain.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/widgets.dart';
@@ -186,6 +187,12 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
     return result;
   }
 
+  void _showError() {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)
+        ?.showSnackBar(SnackBar(content: Text(context.l10n.errorGeneric)));
+  }
+
   void _close() {
     if (context.canPop()) {
       context.pop();
@@ -200,6 +207,8 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
     setState(() => _busy = true);
     try {
       await _session.confirmPending();
+    } on Object {
+      _showError();
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -210,6 +219,8 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
     int? id;
     try {
       id = await _session.fixPending();
+    } on Object {
+      _showError();
     } finally {
       if (mounted) setState(() => _busy = false);
     }

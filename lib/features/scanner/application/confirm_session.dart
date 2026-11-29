@@ -272,6 +272,12 @@ class ConfirmSession extends ChangeNotifier {
       _saving = false;
       await _loadCurrent();
       return saved;
+    } on StateError {
+      // Riga eliminata nel frattempo: si passa alla successiva.
+      _index++;
+      _saving = false;
+      await _loadCurrent();
+      return null;
     } finally {
       if (_saving) {
         _saving = false;
