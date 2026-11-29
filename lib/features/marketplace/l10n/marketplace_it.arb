@@ -2,16 +2,37 @@
   "@@locale": "it",
   "listingsTitle": "Annunci",
   "listingsReadyCount": "{count, plural, =1{1 carta pronta} other{{count} carte pronte}}",
-  "@listingsReadyCount": {"placeholders": {"count": {"type": "int"}}},
+  "@listingsReadyCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "listingsStrategyQuickHint": "Prezzi sotto il più basso: vendi in fretta. Tocca una carta per cambiarne uno.",
   "listingsStrategyMarketHint": "Prezzi pari al trend di mercato. Tocca una carta per cambiarne uno.",
   "listingsStrategyMaxHint": "Prezzi sopra il trend: massimo guadagno, vendita più lenta. Tocca una carta per cambiarne uno.",
   "listingsExcluded": "Esclusa",
   "listingsNeededBy": "Serve ad {deck}",
-  "@listingsNeededBy": {"placeholders": {"deck": {"type": "String"}}},
+  "@listingsNeededBy": {
+    "placeholders": {
+      "deck": {
+        "type": "String"
+      }
+    }
+  },
   "listingsBulkLot": "Lotto bulk",
   "listingsBulkLotSubtitle": "{count, plural, =1{1 carta sotto {threshold}} other{{count} carte sotto {threshold}}}",
-  "@listingsBulkLotSubtitle": {"placeholders": {"count": {"type": "int"}, "threshold": {"type": "String"}}},
+  "@listingsBulkLotSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "threshold": {
+        "type": "String"
+      }
+    }
+  },
   "listingsTotal": "Totale annunci",
   "listingsEstimatedNet": "Netto stimato",
   "listingsPublishCardTrader": "Pubblica su CardTrader",
@@ -21,9 +42,21 @@
   "listingsPreviewBody": "Controlla cosa verrà pubblicato su CardTrader.",
   "listingsPublishConfirm": "Pubblica",
   "listingsPublished": "{count, plural, =1{1 annuncio pubblicato} other{{count} annunci pubblicati}}",
-  "@listingsPublished": {"placeholders": {"count": {"type": "int"}}},
+  "@listingsPublished": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "listingsPublishErrors": "{count, plural, =1{1 annuncio non pubblicato} other{{count} annunci non pubblicati}}",
-  "@listingsPublishErrors": {"placeholders": {"count": {"type": "int"}}},
+  "@listingsPublishErrors": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "listingsExportDone": "File per Cardmarket pronto",
   "listingsNotConnected": "Collega CardTrader per pubblicare",
   "cardTraderConnectTitle": "Collega CardTrader",
@@ -31,11 +64,219 @@
   "cardTraderTokenHint": "Incolla il token dal tuo profilo CardTrader",
   "cardTraderVerify": "Verifica e collega",
   "cardTraderConnectedAs": "Collegato come {username}",
-  "@cardTraderConnectedAs": {"placeholders": {"username": {"type": "String"}}},
+  "@cardTraderConnectedAs": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
   "cardTraderInvalidToken": "Token non valido",
   "cardTraderDisconnect": "Scollega",
   "saleRemoveFrom": "Rimuovila da {marketplace}",
-  "@saleRemoveFrom": {"placeholders": {"marketplace": {"type": "String"}}},
+  "@saleRemoveFrom": {
+    "placeholders": {
+      "marketplace": {
+        "type": "String"
+      }
+    }
+  },
   "saleSoldOn": "{card} venduta su {marketplace}",
-  "@saleSoldOn": {"placeholders": {"card": {"type": "String"}, "marketplace": {"type": "String"}}}
+  "@saleSoldOn": {
+    "placeholders": {
+      "card": {
+        "type": "String"
+      },
+      "marketplace": {
+        "type": "String"
+      }
+    }
+  },
+  "listingsCardSubtitle": "{set} · {language} · {condition}",
+  "@listingsCardSubtitle": {
+    "placeholders": {
+      "set": {
+        "type": "String"
+      },
+      "language": {
+        "type": "String"
+      },
+      "condition": {
+        "type": "String"
+      }
+    }
+  },
+  "listingsFoilSuffix": "{subtitle} · Foil",
+  "@listingsFoilSuffix": {
+    "placeholders": {
+      "subtitle": {
+        "type": "String"
+      }
+    }
+  },
+  "listingsReservedFor": "{count, plural, =1{1 copia tenuta per {deck}} other{{count} copie tenute per {deck}}}",
+  "@listingsReservedFor": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "deck": {
+        "type": "String"
+      }
+    }
+  },
+  "listingsBulkLotEmpty": "Nessuna carta nel lotto bulk",
+  "listingsBulkLotValue": "Valore del lotto",
+  "listingsBulkLotInfo": "Le carte sotto {threshold} si vendono meglio tutte insieme: non vengono pubblicate una per una.",
+  "@listingsBulkLotInfo": {
+    "placeholders": {
+      "threshold": {
+        "type": "String"
+      }
+    }
+  },
+  "listingsSalesTitle": "Vendite da sistemare",
+  "listingsSaleResolve": "Fatto",
+  "listingsOrdersSynced": "{count, plural, =1{1 nuova vendita da CardTrader} other{{count} nuove vendite da CardTrader}}",
+  "@listingsOrdersSynced": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "listingsOrdersSyncFailed": "Impossibile leggere gli ordini di CardTrader",
+  "listingsConnectAction": "Collega",
+  "listingsExportNothing": "Nessuna carta da esportare per Cardmarket",
+  "listingsExportSkipped": "{count, plural, =1{1 carta senza id Cardmarket non esportata} other{{count} carte senza id Cardmarket non esportate}}",
+  "@listingsExportSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "listingsExportSubject": "Stock per Cardmarket",
+  "listingsExportFailed": "Impossibile condividere il file",
+  "listingsPreviewSummary": "{count, plural, =1{1 annuncio · {total}} other{{count} annunci · {total}}}",
+  "@listingsPreviewSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "listingsPreviewNothing": "Nessuna carta da pubblicare su CardTrader",
+  "listingsPreviewWarnings": "Da controllare",
+  "listingsPreviewPayload": "Dati inviati a CardTrader",
+  "listingsPreviewAlreadyPublished": "{count, plural, =1{1 carta è già pubblicata su CardTrader e non viene ripubblicata} other{{count} carte sono già pubblicate su CardTrader e non vengono ripubblicate}}",
+  "@listingsPreviewAlreadyPublished": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "listingsPreviewBulkExcluded": "{count, plural, =1{Il lotto bulk (1 carta) non viene pubblicato carta per carta} other{Il lotto bulk ({count} carte) non viene pubblicato carta per carta}}",
+  "@listingsPreviewBulkExcluded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "listingsPreviewNotOnCardTrader": "{count, plural, =1{1 carta è impostata per non essere venduta su CardTrader} other{{count} carte sono impostate per non essere vendute su CardTrader}}",
+  "@listingsPreviewNotOnCardTrader": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "listingsPublishing": "Pubblicazione in corso…",
+  "listingsPublishDone": "Fine",
+  "listingsResultOk": "Pubblicata",
+  "cardTraderConnectBody": "Pubblica gli annunci su CardTrader e ricevi qui le vendite. Serve il token API del tuo account CardTrader.",
+  "cardTraderStep1": "Apri CardTrader e accedi al tuo account.",
+  "cardTraderStep2": "Copia il token dalla pagina API del profilo.",
+  "cardTraderStep3": "Incollalo qui e tocca Verifica e collega.",
+  "cardTraderOpenTokenPage": "Apri la pagina del token",
+  "cardTraderPrivacy": "Il token resta cifrato su questo telefono e viene inviato solo a CardTrader. Puoi scollegarlo quando vuoi.",
+  "cardTraderNetworkError": "Impossibile verificare il token: controlla la connessione.",
+  "cardTraderConnectedBody": "Gli annunci vengono pubblicati su questo account e le vendite si aggiornano da sole.",
+  "cardTraderAccountLabel": "Account",
+  "cardTraderConnectedSnack": "CardTrader collegato",
+  "cardTraderDisconnectedSnack": "CardTrader scollegato",
+  "ctWarningNotConnected": "CardTrader non è collegato: gli id delle carte su CardTrader (blueprint) verranno cercati alla pubblicazione.",
+  "ctWarningBlueprintNotFound": "{card}: carta non trovata su CardTrader",
+  "@ctWarningBlueprintNotFound": {
+    "placeholders": {
+      "card": {
+        "type": "String"
+      }
+    }
+  },
+  "ctWarningLookupFailed": "{card}: impossibile cercare la carta su CardTrader",
+  "@ctWarningLookupFailed": {
+    "placeholders": {
+      "card": {
+        "type": "String"
+      }
+    }
+  },
+  "ctWarningLanguageUnavailable": "{card}: lingua {language} non disponibile su CardTrader",
+  "@ctWarningLanguageUnavailable": {
+    "placeholders": {
+      "card": {
+        "type": "String"
+      },
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "ctWarningFoilUnavailable": "{card}: versione foil non disponibile su CardTrader",
+  "@ctWarningFoilUnavailable": {
+    "placeholders": {
+      "card": {
+        "type": "String"
+      }
+    }
+  },
+  "ctWarningConditionUnavailable": "{card}: nessuna condizione compatibile su CardTrader",
+  "@ctWarningConditionUnavailable": {
+    "placeholders": {
+      "card": {
+        "type": "String"
+      }
+    }
+  },
+  "ctWarningConditionAdjusted": "{card}: condizione {from} non disponibile, verrà pubblicata come {to}",
+  "@ctWarningConditionAdjusted": {
+    "placeholders": {
+      "card": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "ctErrorBlueprintNotFound": "Carta non trovata su CardTrader",
+  "ctErrorPublish": "Pubblicazione non riuscita: {message}",
+  "@ctErrorPublish": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "ctErrorJobTimeout": "CardTrader sta ancora elaborando gli annunci: controlla più tardi sul sito",
+  "ctErrorProductNotFound": "Annuncio non trovato su CardTrader dopo la pubblicazione"
 }

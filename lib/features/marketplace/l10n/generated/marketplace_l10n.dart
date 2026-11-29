@@ -273,6 +273,288 @@ abstract class MarketplaceL10n {
   /// In it, this message translates to:
   /// **'{card} venduta su {marketplace}'**
   String saleSoldOn(String card, String marketplace);
+
+  /// No description provided for @listingsCardSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'{set} · {language} · {condition}'**
+  String listingsCardSubtitle(String set, String language, String condition);
+
+  /// No description provided for @listingsFoilSuffix.
+  ///
+  /// In it, this message translates to:
+  /// **'{subtitle} · Foil'**
+  String listingsFoilSuffix(String subtitle);
+
+  /// No description provided for @listingsReservedFor.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 copia tenuta per {deck}} other{{count} copie tenute per {deck}}}'**
+  String listingsReservedFor(int count, String deck);
+
+  /// No description provided for @listingsBulkLotEmpty.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessuna carta nel lotto bulk'**
+  String get listingsBulkLotEmpty;
+
+  /// No description provided for @listingsBulkLotValue.
+  ///
+  /// In it, this message translates to:
+  /// **'Valore del lotto'**
+  String get listingsBulkLotValue;
+
+  /// No description provided for @listingsBulkLotInfo.
+  ///
+  /// In it, this message translates to:
+  /// **'Le carte sotto {threshold} si vendono meglio tutte insieme: non vengono pubblicate una per una.'**
+  String listingsBulkLotInfo(String threshold);
+
+  /// No description provided for @listingsSalesTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Vendite da sistemare'**
+  String get listingsSalesTitle;
+
+  /// No description provided for @listingsSaleResolve.
+  ///
+  /// In it, this message translates to:
+  /// **'Fatto'**
+  String get listingsSaleResolve;
+
+  /// No description provided for @listingsOrdersSynced.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 nuova vendita da CardTrader} other{{count} nuove vendite da CardTrader}}'**
+  String listingsOrdersSynced(int count);
+
+  /// No description provided for @listingsOrdersSyncFailed.
+  ///
+  /// In it, this message translates to:
+  /// **'Impossibile leggere gli ordini di CardTrader'**
+  String get listingsOrdersSyncFailed;
+
+  /// No description provided for @listingsConnectAction.
+  ///
+  /// In it, this message translates to:
+  /// **'Collega'**
+  String get listingsConnectAction;
+
+  /// No description provided for @listingsExportNothing.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessuna carta da esportare per Cardmarket'**
+  String get listingsExportNothing;
+
+  /// No description provided for @listingsExportSkipped.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 carta senza id Cardmarket non esportata} other{{count} carte senza id Cardmarket non esportate}}'**
+  String listingsExportSkipped(int count);
+
+  /// No description provided for @listingsExportSubject.
+  ///
+  /// In it, this message translates to:
+  /// **'Stock per Cardmarket'**
+  String get listingsExportSubject;
+
+  /// No description provided for @listingsExportFailed.
+  ///
+  /// In it, this message translates to:
+  /// **'Impossibile condividere il file'**
+  String get listingsExportFailed;
+
+  /// No description provided for @listingsPreviewSummary.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 annuncio · {total}} other{{count} annunci · {total}}}'**
+  String listingsPreviewSummary(int count, String total);
+
+  /// No description provided for @listingsPreviewNothing.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessuna carta da pubblicare su CardTrader'**
+  String get listingsPreviewNothing;
+
+  /// No description provided for @listingsPreviewWarnings.
+  ///
+  /// In it, this message translates to:
+  /// **'Da controllare'**
+  String get listingsPreviewWarnings;
+
+  /// No description provided for @listingsPreviewPayload.
+  ///
+  /// In it, this message translates to:
+  /// **'Dati inviati a CardTrader'**
+  String get listingsPreviewPayload;
+
+  /// No description provided for @listingsPreviewAlreadyPublished.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 carta è già pubblicata su CardTrader e non viene ripubblicata} other{{count} carte sono già pubblicate su CardTrader e non vengono ripubblicate}}'**
+  String listingsPreviewAlreadyPublished(int count);
+
+  /// No description provided for @listingsPreviewBulkExcluded.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{Il lotto bulk (1 carta) non viene pubblicato carta per carta} other{Il lotto bulk ({count} carte) non viene pubblicato carta per carta}}'**
+  String listingsPreviewBulkExcluded(int count);
+
+  /// No description provided for @listingsPreviewNotOnCardTrader.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 carta è impostata per non essere venduta su CardTrader} other{{count} carte sono impostate per non essere vendute su CardTrader}}'**
+  String listingsPreviewNotOnCardTrader(int count);
+
+  /// No description provided for @listingsPublishing.
+  ///
+  /// In it, this message translates to:
+  /// **'Pubblicazione in corso…'**
+  String get listingsPublishing;
+
+  /// No description provided for @listingsPublishDone.
+  ///
+  /// In it, this message translates to:
+  /// **'Fine'**
+  String get listingsPublishDone;
+
+  /// No description provided for @listingsResultOk.
+  ///
+  /// In it, this message translates to:
+  /// **'Pubblicata'**
+  String get listingsResultOk;
+
+  /// No description provided for @cardTraderConnectBody.
+  ///
+  /// In it, this message translates to:
+  /// **'Pubblica gli annunci su CardTrader e ricevi qui le vendite. Serve il token API del tuo account CardTrader.'**
+  String get cardTraderConnectBody;
+
+  /// No description provided for @cardTraderStep1.
+  ///
+  /// In it, this message translates to:
+  /// **'Apri CardTrader e accedi al tuo account.'**
+  String get cardTraderStep1;
+
+  /// No description provided for @cardTraderStep2.
+  ///
+  /// In it, this message translates to:
+  /// **'Copia il token dalla pagina API del profilo.'**
+  String get cardTraderStep2;
+
+  /// No description provided for @cardTraderStep3.
+  ///
+  /// In it, this message translates to:
+  /// **'Incollalo qui e tocca Verifica e collega.'**
+  String get cardTraderStep3;
+
+  /// No description provided for @cardTraderOpenTokenPage.
+  ///
+  /// In it, this message translates to:
+  /// **'Apri la pagina del token'**
+  String get cardTraderOpenTokenPage;
+
+  /// No description provided for @cardTraderPrivacy.
+  ///
+  /// In it, this message translates to:
+  /// **'Il token resta cifrato su questo telefono e viene inviato solo a CardTrader. Puoi scollegarlo quando vuoi.'**
+  String get cardTraderPrivacy;
+
+  /// No description provided for @cardTraderNetworkError.
+  ///
+  /// In it, this message translates to:
+  /// **'Impossibile verificare il token: controlla la connessione.'**
+  String get cardTraderNetworkError;
+
+  /// No description provided for @cardTraderConnectedBody.
+  ///
+  /// In it, this message translates to:
+  /// **'Gli annunci vengono pubblicati su questo account e le vendite si aggiornano da sole.'**
+  String get cardTraderConnectedBody;
+
+  /// No description provided for @cardTraderAccountLabel.
+  ///
+  /// In it, this message translates to:
+  /// **'Account'**
+  String get cardTraderAccountLabel;
+
+  /// No description provided for @cardTraderConnectedSnack.
+  ///
+  /// In it, this message translates to:
+  /// **'CardTrader collegato'**
+  String get cardTraderConnectedSnack;
+
+  /// No description provided for @cardTraderDisconnectedSnack.
+  ///
+  /// In it, this message translates to:
+  /// **'CardTrader scollegato'**
+  String get cardTraderDisconnectedSnack;
+
+  /// No description provided for @ctWarningNotConnected.
+  ///
+  /// In it, this message translates to:
+  /// **'CardTrader non è collegato: gli id delle carte su CardTrader (blueprint) verranno cercati alla pubblicazione.'**
+  String get ctWarningNotConnected;
+
+  /// No description provided for @ctWarningBlueprintNotFound.
+  ///
+  /// In it, this message translates to:
+  /// **'{card}: carta non trovata su CardTrader'**
+  String ctWarningBlueprintNotFound(String card);
+
+  /// No description provided for @ctWarningLookupFailed.
+  ///
+  /// In it, this message translates to:
+  /// **'{card}: impossibile cercare la carta su CardTrader'**
+  String ctWarningLookupFailed(String card);
+
+  /// No description provided for @ctWarningLanguageUnavailable.
+  ///
+  /// In it, this message translates to:
+  /// **'{card}: lingua {language} non disponibile su CardTrader'**
+  String ctWarningLanguageUnavailable(String card, String language);
+
+  /// No description provided for @ctWarningFoilUnavailable.
+  ///
+  /// In it, this message translates to:
+  /// **'{card}: versione foil non disponibile su CardTrader'**
+  String ctWarningFoilUnavailable(String card);
+
+  /// No description provided for @ctWarningConditionUnavailable.
+  ///
+  /// In it, this message translates to:
+  /// **'{card}: nessuna condizione compatibile su CardTrader'**
+  String ctWarningConditionUnavailable(String card);
+
+  /// No description provided for @ctWarningConditionAdjusted.
+  ///
+  /// In it, this message translates to:
+  /// **'{card}: condizione {from} non disponibile, verrà pubblicata come {to}'**
+  String ctWarningConditionAdjusted(String card, String from, String to);
+
+  /// No description provided for @ctErrorBlueprintNotFound.
+  ///
+  /// In it, this message translates to:
+  /// **'Carta non trovata su CardTrader'**
+  String get ctErrorBlueprintNotFound;
+
+  /// No description provided for @ctErrorPublish.
+  ///
+  /// In it, this message translates to:
+  /// **'Pubblicazione non riuscita: {message}'**
+  String ctErrorPublish(String message);
+
+  /// No description provided for @ctErrorJobTimeout.
+  ///
+  /// In it, this message translates to:
+  /// **'CardTrader sta ancora elaborando gli annunci: controlla più tardi sul sito'**
+  String get ctErrorJobTimeout;
+
+  /// No description provided for @ctErrorProductNotFound.
+  ///
+  /// In it, this message translates to:
+  /// **'Annuncio non trovato su CardTrader dopo la pubblicazione'**
+  String get ctErrorProductNotFound;
 }
 
 class _MarketplaceL10nDelegate extends LocalizationsDelegate<MarketplaceL10n> {
