@@ -1,0 +1,18 @@
+{
+  "@@locale": "it",
+  "homeGreeting": "Ciao {name}",
+  "@homeGreeting": {"placeholders": {"name": {"type": "String"}}},
+  "homeGreetingAnonymous": "Ciao",
+  "homeTitle": "La tua collezione",
+  "homeSettingsTooltip": "Impostazioni",
+  "homeReadyToSell": "Pronte da vendere",
+  "homeReadyToSellSubtitle": "{count, plural, =1{1 carta con prezzo suggerito} other{{count} carte con prezzo suggerito}}",
+  "@homeReadyToSellSubtitle": {"placeholders": {"count": {"type": "int"}}},
+  "homeReviewAndPublish": "Rivedi e pubblica",
+  "homeStatToSell": "Da vendere",
+  "homeStatToKeep": "Da tenere",
+  "homeStatInDeck": "In mazzo",
+  "homeTodoTitle": "Da fare",
+  "homeTodoEmpty": "Tutto in ordine: niente da fare.",
+  "homeEmptyCollection": "La collezione è vuota. Tocca Scansiona per aggiungere le prime carte."
+}

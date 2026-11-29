@@ -1,0 +1,17 @@
+{
+  "@@locale": "it",
+  "settingsTitle": "Impostazioni",
+  "settingsSectionAccounts": "Account collegati",
+  "settingsCardTrader": "CardTrader",
+  "settingsOpenRouter": "OpenRouter",
+  "settingsSectionCollection": "Collezione",
+  "settingsLocations": "Posizioni",
+  "settingsBackup": "Backup e ripristino",
+  "settingsSectionSelling": "Vendita",
+  "settingsFees": "Commissioni e prezzi",
+  "settingsSectionAbout": "Informazioni",
+  "settingsVersion": "Versione {version}",
+  "@settingsVersion": {"placeholders": {"version": {"type": "String"}}},
+  "settingsConnected": "Collegato",
+  "settingsNotConnected": "Non collegato"
+}

@@ -1,0 +1,10 @@
+{
+  "@@locale": "it",
+  "catalogSearchTitle": "Cerca carta",
+  "catalogSearchHint": "Nome della carta",
+  "catalogNoResults": "Nessuna carta trovata",
+  "catalogPrints": "Stampe",
+  "catalogSelectPrint": "Scegli la stampa",
+  "catalogOffline": "Sei offline: mostro solo le carte già in cache.",
+  "catalogIndexUpdating": "Aggiornamento dell'indice dei nomi…"
+}
