@@ -6,5 +6,32 @@
   "catalogPrints": "Stampe",
   "catalogSelectPrint": "Scegli la stampa",
   "catalogOffline": "Sei offline: mostro solo le carte già in cache.",
-  "catalogIndexUpdating": "Aggiornamento dell'indice dei nomi…"
+  "catalogIndexUpdating": "Aggiornamento dell'indice dei nomi…",
+  "catalogSearchEmpty": "Scrivi il nome di una carta, anche in italiano o con qualche errore.",
+  "catalogSuggestions": "Carte",
+  "catalogPrintsCount": "{count, plural, =1{1 stampa} other{{count} stampe}}",
+  "@catalogPrintsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "catalogPrintSubtitle": "{set} · n. {number} · {language}",
+  "@catalogPrintSubtitle": {
+    "description": "Riga sotto il nome della stampa: codice set, collector number, lingua (es. WOT · n. 25 · IT).",
+    "placeholders": {
+      "set": {
+        "type": "String"
+      },
+      "number": {
+        "type": "String"
+      },
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "catalogPriceTrend": "trend",
+  "catalogChangeCard": "Cambia carta"
 }
