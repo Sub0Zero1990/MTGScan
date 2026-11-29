@@ -161,6 +161,10 @@ class AiL10nIt extends AiL10n {
       'OpenRouter ha un problema temporaneo. Riprova tra poco.';
 
   @override
+  String get aiErrorForbidden =>
+      'OpenRouter ha bloccato la richiesta (moderazione del modello o limiti della chiave). Riformula la domanda o scegli un altro modello.';
+
+  @override
   String get aiConnectTitle => 'Collega OpenRouter';
 
   @override
@@ -259,6 +263,10 @@ class AiL10nIt extends AiL10n {
 
   @override
   String get aiDetailSaved => 'Mazzo salvato in Mazzi.';
+
+  @override
+  String get aiDetailSaveError =>
+      'Non sono riuscito a salvare il mazzo. Riprova.';
 
   @override
   String get aiDetailNoList => 'L\'IA non ha fornito la lista di questa idea.';

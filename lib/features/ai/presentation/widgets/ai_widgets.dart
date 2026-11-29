@@ -21,6 +21,7 @@ String aiErrorText(AiL10n l10n, Object error) {
     AiErrorKind.modelUnavailable => l10n.aiErrorModelUnavailable,
     AiErrorKind.invalidResponse => l10n.aiErrorInvalidResponse,
     AiErrorKind.server => l10n.aiErrorServer,
+    AiErrorKind.forbidden => l10n.aiErrorForbidden,
     AiErrorKind.badRequest => l10n.aiError,
   };
 }

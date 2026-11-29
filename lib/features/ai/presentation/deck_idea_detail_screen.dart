@@ -50,6 +50,11 @@ class _DeckIdeaDetailScreenState extends ConsumerState<DeckIdeaDetailScreen> {
       ScaffoldMessenger.maybeOf(context)
           ?.showSnackBar(SnackBar(content: Text(l10n.aiDetailSaved)));
       context.go(AppRoutes.deck(deck.id));
+    } on Object {
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)
+            ?.showSnackBar(SnackBar(content: Text(l10n.aiDetailSaveError)));
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }

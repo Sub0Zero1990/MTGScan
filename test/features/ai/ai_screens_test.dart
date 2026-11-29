@@ -29,6 +29,14 @@ class _FailingConnection extends FakeAiConnectionService {
   }
 }
 
+class _FailingDecks extends FakeDeckRepository {
+  _FailingDecks() : super(clock: () => DemoData.now);
+
+  @override
+  Future<Deck> createDeck(DeckDraft draft, List<DeckEntryDraft> entries) =>
+      Future.error(StateError('db'));
+}
+
 void main() {
   setUpAll(() => registerFallbackValue(const DeckIdeaRequest()));
 
@@ -244,6 +252,53 @@ void main() {
         containsAll(['Lava Spike', 'Shock']),
       );
       expect(find.byType(DeckDetailScreen), findsOneWidget);
+    });
+
+    testWidgets('"Salva come mazzo" fallito: messaggio, si resta sul '
+        'dettaglio', (tester) async {
+      final advisor = _MockAdvisor();
+      when(() => advisor.suggestIdeas(any())).thenAnswer(
+        (_) async => [
+          const DeckIdea(
+            id: '43',
+            title: 'Krenko, Mob Boss',
+            commanderName: 'Krenko, Mob Boss',
+            theme: 'Goblin',
+            cards: [DeckEntryDraft(cardName: 'Shock')],
+            completion: DeckCompletion(requiredCount: 1, ownedCount: 1),
+          ),
+        ],
+      );
+      await openIdeas(
+        tester,
+        overrides: [
+          aiDeckAdvisorProvider.overrideWithValue(advisor),
+          deckRepositoryProvider.overrideWithValue(_FailingDecks()),
+        ],
+      );
+      await tester.tap(find.text('Goblin'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Salva come mazzo'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Non sono riuscito a salvare il mazzo. Riprova.'),
+        findsOneWidget,
+      );
+      expect(find.byType(DeckIdeaDetailScreen), findsOneWidget);
+    });
+
+    testWidgets('403 (moderazione): messaggio dedicato, resta collegato', (
+      tester,
+    ) async {
+      final advisor = _MockAdvisor();
+      when(() => advisor.suggestIdeas(any()))
+          .thenThrow(const AiException(AiErrorKind.forbidden));
+      await openIdeas(
+        tester,
+        overrides: [aiDeckAdvisorProvider.overrideWithValue(advisor)],
+      );
+      expect(find.textContaining('OpenRouter ha bloccato'), findsOneWidget);
+      expect(find.text('OpenRouter collegato'), findsOneWidget);
     });
 
     testWidgets('dettaglio di un\'idea inesistente', (tester) async {

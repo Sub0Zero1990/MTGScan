@@ -95,7 +95,7 @@ dalla risposta del 29/11/2026.
   inglese e testi per l'utente (tema, suggerimento) in italiano. Se il
   modello ha `structured_outputs`: `response_format: {type: json_schema,
   strict: true}` più `provider.require_parameters: true`; se ha solo
-  `response_format`: `json_object`; altrimenti solo prompt. Con 400/404
+  `response_format`: `json_object`; altrimenti solo prompt. Con 400/404/503
   (schema non supportato / nessun provider adatto) si riprova senza
   `response_format`. `max_tokens` = min(12000, limite del provider).
 - **Parsing tollerante.** Blocchi ```json, prosa prima/dopo, virgole
@@ -107,12 +107,17 @@ dalla risposta del 29/11/2026.
   nome restituito coincide con quello chiesto a meno di refusi
   (`isNearMissName`: stessa `cardNameKey`, stessa forma normalizzata, o
   distanza di Levenshtein 0/1/2 secondo la lunghezza); i mancanti passano
-  da `suggestNames` con la stessa regola. Scartati: nomi inventati, carte
+  da `suggestNames` con la stessa regola, scegliendo il suggerimento più
+  vicino (non il primo: "Ponder" non diventa "Wonder"). Scartati: nomi inventati, carte
   bandite/non legali nel formato, fuori dall'identità di colore del
-  comandante; comandante non valido o non leggendario → idea scartata.
+  comandante; comandante non valido o non "creatura leggendaria" (in
+  Brawl anche planeswalker leggendario: senza testo oracle i rari
+  planeswalker "can be your commander" vengono scartati) → idea scartata.
   Singleton in Commander (max 4 copie altrove), terre base escluse. Se
   l'idea supera la dimensione del formato si taglia dal fondo; se manca
-  poco (almeno metà delle carte valide) si completa con terre base dei
+  poco (almeno l'80% delle carte valide, quindi al massimo un quinto di
+  terre aggiunte: con "almeno metà" un'idea poteva ricevere 49 terre base
+  oltre a quelle già proposte, un mazzo ingiocabile) si completa con terre base dei
   colori del mazzo; sotto la metà l'idea è scartata.
 - **Calcolo locale.** `DeckCompletionService.completionFor` →
   possedute, "negli annunci" (`toSell`), mancanti e costo per marketplace
@@ -129,15 +134,49 @@ dalla risposta del 29/11/2026.
 
 | Caso | Messaggio |
 |---|---|
-| 401 (chiave revocata) | la chiave viene cancellata, la UI torna a "Collega OpenRouter" |
+| 401 (chiave revocata/disabilitata) | la chiave viene cancellata, la UI torna a "Collega OpenRouter" (voluto: con una chiave non valida non si può fare altro) |
+| 403 in chat (moderazione, guardrail, permessi) | "OpenRouter ha bloccato la richiesta…"; la chiave **non** viene toccata |
 | 402 | "Il credito OpenRouter è esaurito…" |
 | 429 | "Troppe richieste a OpenRouter…" |
 | timeout (connessione 15 s, risposta 150 s) | "OpenRouter non ha risposto in tempo…" |
 | rete | "Non riesco a raggiungere OpenRouter…" |
-| 404 / nessun provider | "Il modello scelto non è disponibile…" |
+| 404 / 503 (nessun provider adatto) | "Il modello scelto non è disponibile…"; con `response_format` si riprova prima senza |
 | 5xx | "OpenRouter ha un problema temporaneo…" |
 | JSON non valido / troncato | "L'IA ha risposto in un formato non valido…" |
 | OAuth annullato | nessun messaggio |
+
+## Annullamento delle richieste
+
+Le richieste di chat **non** vengono annullate quando si lascia la
+schermata o si cambia filtro: OpenRouter ferma elaborazione e addebito
+solo per le richieste in streaming (docs "Streaming → Stream
+cancellation"); una richiesta non in streaming viene comunque elaborata e
+pagata. Lasciarla finire salva le idee in `ai_deck_ideas`, così la
+schermata le ritrova dalla cache; il controller scarta solo il risultato
+superato (contatore di generazione, `ref.mounted`). Filtri e "Chiedi…"
+sono disattivati mentre una richiesta è in corso.
+
+## Revisione del flusso OAuth (29/11/2026)
+
+- Docs riverificate (`/docs/guides/overview/auth/oauth.md` e OpenAPI
+  `POST /auth/keys/code`: "https URLs and localhost/127.0.0.1 URLs on any
+  port"): lo schema custom resta **non documentato**; il loopback è
+  l'unica strada documentata senza un dominio https con App/Universal
+  Links. L'alternativa "headless" (senza `callback_url`, codice da
+  copiare a mano) è un ripiego possibile se il loopback non funzionasse
+  su qualche browser.
+- Server: solo `127.0.0.1`/`::1`, porta scelta dal sistema (niente
+  collisioni), chiuso in `finally` dopo codice, annullamento o timeout;
+  `state` diverso → 400 senza chiudere il flusso; codice estraneo senza
+  `state` → fallisce allo scambio (PKCE), al più un DoS locale.
+- Android (`flutter_web_auth_2` 6.x): Auth Tab / Custom Tab intercetta la
+  navigazione verso `mtgscanner://` anche se arriva da un 302; il
+  processo dell'app resta vivo mentre il browser è in primo piano e
+  l'isolate Dart continua a servire HTTP (il rendering si ferma, il VM
+  no). iOS: `ASWebAuthenticationSession` è presentata sopra l'app, che
+  non va in background. Da provare comunque su dispositivo (WP-H), anche
+  per le restrizioni "Local Network Access" di Chrome verso localhost
+  (oggi non riguardano le navigazioni principali).
 
 ## Limiti noti
 

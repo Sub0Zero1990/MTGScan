@@ -26,3 +26,8 @@ nell'integrazione:
    `openRouterClientProvider` con un `OpenRouterClient(dio: …)` su un
    adapter finto (vedi `ScriptedAdapter` in
    `test/features/ai/ai_test_utils.dart`).
+5. **`android:taskAffinity=""` sul `CallbackActivity`** di
+   `flutter_web_auth_2` in `AndroidManifest.xml`: il README della 6.x lo
+   raccomanda per tutte le activity esportate (la `MainActivity` lo ha
+   già, il `CallbackActivity` no). Serve solo al ripiego Custom Tab
+   quando l'Auth Tab non è disponibile.

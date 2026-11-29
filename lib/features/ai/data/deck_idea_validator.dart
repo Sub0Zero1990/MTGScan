@@ -71,6 +71,43 @@ bool isNearMissName(String asked, String candidate) {
   return levenshtein(a, b) <= allowed;
 }
 
+/// Tra i [candidates] il nome più vicino a [asked] che sia un refuso
+/// accettabile ([isNearMissName]); a parità vince l'ordine del catalogo.
+/// Così "Ponder" non diventa "Wonder" solo perché il catalogo lo suggerisce
+/// per primo.
+String? closestNearMiss(String asked, Iterable<String> candidates) {
+  final a = normalizeCardName(cardNameKey(asked));
+  String? best;
+  var bestDistance = 1 << 30;
+  for (final c in candidates) {
+    if (!isNearMissName(asked, c)) continue;
+    final d = cardNameKey(c) == cardNameKey(asked)
+        ? -1
+        : levenshtein(a, normalizeCardName(cardNameKey(c)));
+    if (d < bestDistance) {
+      best = c;
+      bestDistance = d;
+    }
+  }
+  return best;
+}
+
+/// Il tipo consente di essere comandante: creatura leggendaria (in Brawl
+/// anche planeswalker leggendario). Senza testo oracle nel catalogo i rari
+/// planeswalker con "can be your commander" vengono scartati: meglio
+/// un'idea in meno che un mazzo illegale. Tipo assente = accettato.
+bool canBeCommander(String? typeLine, DeckFormat format) {
+  if (typeLine == null || typeLine.isEmpty) return true;
+  if (!typeLine.contains('Legendary')) return false;
+  return typeLine.contains('Creature') ||
+      (format == DeckFormat.brawl && typeLine.contains('Planeswalker'));
+}
+
+/// Quota minima di carte valide per completare la lista con terre base:
+/// sotto l'80% della dimensione del formato l'idea è scartata, così le
+/// terre aggiunte restano al massimo un quinto del mazzo.
+const double kMinValidShareForFill = 0.8;
+
 /// Valida le idee dell'IA contro il catalogo e calcola **in locale**
 /// possesso, carte negli annunci, progresso e costo per completare.
 class DeckIdeaValidator {
@@ -131,12 +168,8 @@ class DeckIdeaValidator {
     final corrected = <String, String>{};
     for (final name in missing) {
       final suggestions = await catalog.suggestNames(name, limit: 3);
-      for (final s in suggestions) {
-        if (isNearMissName(name, s)) {
-          corrected[name] = s;
-          break;
-        }
-      }
+      final best = closestNearMiss(name, suggestions);
+      if (best != null) corrected[name] = best;
     }
     if (corrected.isNotEmpty) {
       final fixed = await catalog.resolveNames(corrected.values.toSet());
@@ -161,10 +194,7 @@ class DeckIdeaValidator {
       final name = r.commander == null ? null : cleanAiCardName(r.commander!);
       commander = name == null ? null : prints[name];
       if (commander == null || !_legal(commander, format)) return null;
-      final type = commander.typeLine;
-      if (type != null && type.isNotEmpty && !type.contains('Legendary')) {
-        return null;
-      }
+      if (!canBeCommander(commander.typeLine, format)) return null;
     }
     final identity = commander?.colorIdentity.toSet();
     final maxCopies = hasCommander ? 1 : 4;
@@ -196,10 +226,14 @@ class DeckIdeaValidator {
     colors.sort((a, b) => a.index.compareTo(b.index));
 
     // Dimensione del mazzo: si taglia l'eccesso dal fondo; se mancano poche
-    // carte si completano con terre base dei colori del mazzo.
+    // carte (al massimo un quinto) si completano con terre base dei colori
+    // del mazzo, altrimenti l'idea è scartata.
     final target = format.typicalSize - (commander == null ? 0 : 1);
     var total = quantities.values.fold(0, (s, q) => s + q);
-    if (total < (format.typicalSize / 2).ceil()) return null;
+    if (total + (commander == null ? 0 : 1) <
+        (format.typicalSize * kMinValidShareForFill).ceil()) {
+      return null;
+    }
     final keys = quantities.keys.toList();
     for (var i = keys.length - 1; i >= 0 && total > target; i--) {
       final cut = min(quantities[keys[i]]!, total - target);

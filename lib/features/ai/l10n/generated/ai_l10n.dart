@@ -309,6 +309,12 @@ abstract class AiL10n {
   /// **'OpenRouter ha un problema temporaneo. Riprova tra poco.'**
   String get aiErrorServer;
 
+  /// No description provided for @aiErrorForbidden.
+  ///
+  /// In it, this message translates to:
+  /// **'OpenRouter ha bloccato la richiesta (moderazione del modello o limiti della chiave). Riformula la domanda o scegli un altro modello.'**
+  String get aiErrorForbidden;
+
   /// No description provided for @aiConnectTitle.
   ///
   /// In it, this message translates to:
@@ -476,6 +482,12 @@ abstract class AiL10n {
   /// In it, this message translates to:
   /// **'Mazzo salvato in Mazzi.'**
   String get aiDetailSaved;
+
+  /// No description provided for @aiDetailSaveError.
+  ///
+  /// In it, this message translates to:
+  /// **'Non sono riuscito a salvare il mazzo. Riprova.'**
+  String get aiDetailSaveError;
 
   /// No description provided for @aiDetailNoList.
   ///

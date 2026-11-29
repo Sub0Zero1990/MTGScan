@@ -207,9 +207,9 @@ void main() {
         theme: 'x',
         tip: null,
         cards: [
-          const RawCard('Mountain', 40),
+          const RawCard('Mountain', 44),
           const RawCard('Shock', 4),
-          for (var i = 0; i < 16; i++) RawCard('Carta Inventata $i', 1),
+          for (var i = 0; i < 12; i++) RawCard('Carta Inventata $i', 1),
         ],
       ),
     ];

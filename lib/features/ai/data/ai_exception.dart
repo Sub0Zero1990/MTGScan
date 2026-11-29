@@ -34,6 +34,10 @@ enum AiErrorKind {
   /// Errore del server OpenRouter o del provider (5xx).
   server,
 
+  /// 403 in chat: richiesta bloccata (moderazione del provider, guardrail
+  /// o permessi della chiave). La chiave resta valida: **non** si cancella.
+  forbidden,
+
   /// Richiesta rifiutata (400) per altri motivi.
   badRequest,
 }

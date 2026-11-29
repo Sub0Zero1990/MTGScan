@@ -164,8 +164,12 @@ AiException aiExceptionForStatus(
     401 => authExchange ? AiErrorKind.authFailed : AiErrorKind.unauthorized,
     402 => AiErrorKind.noCredit,
     400 || 403 || 405 when authExchange => AiErrorKind.authFailed,
-    403 => AiErrorKind.unauthorized,
+    // In chat 403 = moderazione, guardrail o permessi: la chiave è valida
+    // (https://openrouter.ai/docs/api_reference/errors-and-debugging).
+    403 => AiErrorKind.forbidden,
     404 => AiErrorKind.modelUnavailable,
+    // 503 = nessun provider soddisfa i requisiti (es. require_parameters).
+    503 => AiErrorKind.modelUnavailable,
     408 => AiErrorKind.timeout,
     429 => AiErrorKind.rateLimited,
     400 || 405 || 422 => AiErrorKind.badRequest,

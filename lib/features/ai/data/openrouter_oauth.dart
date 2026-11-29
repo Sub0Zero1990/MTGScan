@@ -114,7 +114,12 @@ Future<String> flutterWebAuthenticator({
 /// con `state` corretto; risponde con un redirect a [redirectTo] **senza**
 /// il codice.
 class LoopbackCallbackServer {
-  LoopbackCallbackServer._(this._servers, this.expectedState, this.redirectTo);
+  LoopbackCallbackServer._(this._servers, this.expectedState, this.redirectTo) {
+    // L'errore della callback arriva di norma prima che `connect()` attenda
+    // il codice (il browser è ancora aperto): senza un ascoltatore sarebbe
+    // un errore asincrono non gestito. Chi legge [code] lo riceve comunque.
+    _code.future.ignore();
+  }
 
   static Future<LoopbackCallbackServer> start({
     required String expectedState,
