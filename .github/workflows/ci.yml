@@ -23,7 +23,7 @@ env:
 
 jobs:
   android:
-    name: Analyze, test e APK debug
+    name: Analyze, test e APK
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -82,6 +82,13 @@ jobs:
           path: build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      # Solo la release passa da R8: verifica che le classi di ML Kit create
+      # per riflessione non siano state rimosse (altrimenti l'OCR non parte).
+      - name: APK release (R8) e controllo regole keep
+        run: |
+          flutter build apk --release
+          tool/check_r8_keep.sh
 
   ios:
     name: Build iOS (senza firma)
