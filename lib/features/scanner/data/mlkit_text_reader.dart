@@ -24,15 +24,26 @@ class MlKitTextReader implements OcrTextReader {
   Future<void> close() => _recognizer.close();
 }
 
-/// Righe di ML Kit → [OcrFrame] (con la posizione, per ordinarle
-/// dall'alto in basso).
+/// Righe di ML Kit → [OcrFrame]: rettangolo (per ordinarle dall'alto in
+/// basso), i quattro angoli e l'angolo di rotazione (per separare
+/// più carte e leggerle in qualunque orientamento).
 OcrFrame ocrFrameFromRecognizedText(RecognizedText text) => OcrFrame([
   for (final block in text.blocks)
-    for (final line in block.lines)
-      OcrLine(
-        line.text,
-        top: line.boundingBox.top,
-        left: line.boundingBox.left,
-        height: line.boundingBox.height,
-      ),
+    for (final line in block.lines) ocrLineFromTextLine(line),
 ]);
+
+/// Una riga di ML Kit → [OcrLine].
+OcrLine ocrLineFromTextLine(TextLine line) => OcrLine(
+  line.text,
+  top: line.boundingBox.top,
+  left: line.boundingBox.left,
+  height: line.boundingBox.height,
+  width: line.boundingBox.width,
+  corners: line.cornerPoints.length == 4
+      ? [
+          for (final p in line.cornerPoints)
+            OcrPoint(p.x.toDouble(), p.y.toDouble()),
+        ]
+      : null,
+  angle: line.angle,
+);

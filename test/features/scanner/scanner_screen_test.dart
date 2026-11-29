@@ -70,10 +70,6 @@ void main() {
       expect(find.text('trend'), findsOneWidget);
       expect(find.text('Correggi'), findsOneWidget);
 
-      // Le carte successive non sostituiscono quella in attesa.
-      await emit(tester, DemoData.solRing);
-      expect(find.text('Sol Ring'), findsNothing);
-
       await tester.tap(find.byKey(const ValueKey('scan-confirm')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('scan-result-sheet')), findsNothing);
@@ -118,6 +114,72 @@ void main() {
       expect(recognizer.isRunning, isTrue);
     });
 
+    testWidgets('guida a tutto schermo e invito a inquadrare più carte', (
+      tester,
+    ) async {
+      await pump(tester, ScanMode.single);
+      expect(find.text('Inquadra una o più carte'), findsOneWidget);
+      final guide = tester.getSize(
+        find.byKey(const ValueKey('scan-viewfinder')),
+      );
+      final screen = tester.getSize(find.byType(ScannerScreen));
+      // Tutta la larghezza e gran parte dell'altezza: nessuna zona limitata.
+      expect(guide.width, screen.width);
+      expect(guide.height, greaterThan(screen.height * 0.5));
+    });
+
+    testWidgets('più carte insieme → "3 carte riconosciute", Rivedi → '
+        'Conferma carta "1 di 3"', (tester) async {
+      final router = await pump(tester, ScanMode.single);
+      recognizer.emitAll([
+        DemoData.rhysticStudy,
+        DemoData.smotheringTithe,
+        DemoData.beastWithin,
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.text('3 carte riconosciute'), findsNWidgets(2));
+      expect(find.byKey(const ValueKey('scan-group-sheet')), findsOneWidget);
+      expect(find.text('Smothering Tithe'), findsOneWidget);
+      expect(find.text('Beast Within'), findsOneWidget);
+      expect(inventory.items, isEmpty);
+
+      await tester.tap(find.text('Rivedi 3 carte'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ConfirmCardScreen), findsOneWidget);
+      expect(find.text('1 di 3'), findsOneWidget);
+      expect(
+        router.state.uri.queryParameters['ids'],
+        inventory.items.map((i) => i.id).join(','),
+      );
+      expect(inventory.items.map((i) => i.cardPrint), [
+        DemoData.rhysticStudy,
+        DemoData.smotheringTithe,
+        DemoData.beastWithin,
+      ]);
+      expect(
+        inventory.items.every((i) => i.status == ItemStatus.pendingConfirm),
+        isTrue,
+      );
+      expect(recognizer.isRunning, isFalse);
+      await tester.tap(find.byKey(const ValueKey('confirm-save')));
+      await tester.pumpAndSettle();
+      expect(find.text('2 di 3'), findsOneWidget);
+    });
+
+    testWidgets('gruppo: Annulla scarta senza salvare', (tester) async {
+      await pump(tester, ScanMode.single);
+      recognizer.emitAll([DemoData.solRing, DemoData.shock]);
+      await tester.pumpAndSettle();
+      expect(find.text('2 carte riconosciute'), findsNWidgets(2));
+      await tester.tap(find.byKey(const ValueKey('scan-group-dismiss')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('scan-group-sheet')), findsNothing);
+      expect(inventory.items, isEmpty);
+      // Una carta sola dopo: di nuovo il bottom sheet singolo.
+      await emit(tester, DemoData.rhysticStudy);
+      expect(find.byKey(const ValueKey('scan-result-sheet')), findsOneWidget);
+    });
+
     testWidgets('carta non risolta: messaggio di aiuto', (tester) async {
       await pump(tester, ScanMode.single);
       recognizer.emit(
@@ -142,7 +204,7 @@ void main() {
     ) async {
       final router = await pump(tester, ScanMode.burst);
       expect(find.text('In coda'), findsOneWidget);
-      expect(find.text('Passa la prossima carta'), findsOneWidget);
+      expect(find.text('Inquadra una o più carte'), findsOneWidget);
       expect(find.text('0 carte · 0,00 €'), findsOneWidget);
 
       for (final p in [
@@ -200,7 +262,33 @@ void main() {
     });
   });
 
+  testWidgets('Raffica: più carte insieme finiscono tutte in coda', (
+    tester,
+  ) async {
+    await pump(tester, ScanMode.burst);
+    recognizer.emitAll([
+      DemoData.rhysticStudy,
+      DemoData.smotheringTithe,
+      DemoData.beastWithin,
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('Rivedi 3 carte'), findsOneWidget);
+    expect(inventory.items, hasLength(3));
+  });
+
   group('Lotto', () {
+    testWidgets('più carte insieme: tutte nel lotto', (tester) async {
+      await pump(tester, ScanMode.lot);
+      recognizer.emitAll([
+        DemoData.shock,
+        DemoData.grizzlyBears,
+        DemoData.lavaSpike,
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.text('3 carte nel lotto'), findsOneWidget);
+      expect(inventory.items.every((i) => i.status == ItemStatus.bulk), isTrue);
+    });
+
     testWidgets('aggiunge come bulk senza conferma, contatore e totale', (
       tester,
     ) async {
@@ -249,6 +337,86 @@ void main() {
     expect(find.byType(ScannerScreen), findsNothing);
     expect(router.state.uri.path, AppRoutes.home);
     expect(recognizer.isRunning, isFalse);
+  });
+
+  group('avviso riconoscimento del testo', () {
+    testWidgets('appare per un problema persistente e sparisce da solo', (
+      tester,
+    ) async {
+      await pump(tester, ScanMode.single);
+      expect(
+        find.text('Riconoscimento del testo non disponibile'),
+        findsNothing,
+      );
+      recognizer.setHealth(RecognizerHealth.textRecognitionFailing);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Riconoscimento del testo non disponibile'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Il riconoscimento del testo non riesce a leggere le immagini '
+          'della fotocamera.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('scan-ocr-retry')), findsOneWidget);
+      recognizer.setHealth(RecognizerHealth.ok);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Riconoscimento del testo non disponibile'),
+        findsNothing,
+      );
+    });
+
+    testWidgets('motivi diversi: formato e nessun frame', (tester) async {
+      await pump(tester, ScanMode.burst);
+      recognizer.setHealth(RecognizerHealth.unsupportedFrames);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'La fotocamera invia immagini in un formato che il '
+          'riconoscimento non sa leggere.',
+        ),
+        findsOneWidget,
+      );
+      recognizer.setHealth(RecognizerHealth.noFrames);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('La fotocamera non sta inviando immagini.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Riprova riavvia il recognizer', (tester) async {
+      final camera = FakeCameraRecognizer();
+      addTearDown(camera.dispose);
+      usePhoneSurface(tester);
+      await pumpScannerApp(
+        tester,
+        initialLocation: AppRoutes.scan(),
+        overrides: [
+          recognizerOverride(camera),
+          cameraPermissionProvider.overrideWithValue(
+            FakeCameraPermission(CameraPermissionStatus.granted),
+          ),
+          inventoryRepositoryProvider.overrideWithValue(inventory),
+        ],
+      );
+      expect(camera.starts, 1);
+      camera.setHealth(RecognizerHealth.textRecognitionFailing);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('scan-ocr-retry')));
+      await tester.pumpAndSettle();
+      expect(camera.starts, 2);
+      expect(camera.isRunning, isTrue);
+      expect(
+        find.text('Riconoscimento del testo non disponibile'),
+        findsNothing,
+      );
+      expect(find.byKey(const ValueKey('camera-preview')), findsOneWidget);
+    });
   });
 
   group('permesso fotocamera', () {

@@ -16,11 +16,14 @@ import '../application/camera_permission.dart';
 import '../application/scan_session.dart';
 import '../l10n/generated/scanner_l10n.dart';
 import 'widgets/camera_permission_view.dart';
+import 'widgets/recognizer_warning.dart';
 import 'widgets/scanner_panels.dart';
 import 'widgets/viewfinder.dart';
 
-/// Scanner a tutto schermo (mockup pp. 2–3): anteprima con mirino, flash,
-/// modalità Singola / Raffica / Lotto e pannello dei risultati.
+/// Scanner a tutto schermo (mockup pp. 2–3): anteprima con la guida ai
+/// bordi (le carte si riconoscono ovunque, anche più d'una), flash,
+/// modalità Singola / Raffica / Lotto, pannello dei risultati e avviso se
+/// il riconoscimento del testo non funziona.
 ///
 /// La fotocamera vera (e il permesso) entrano in gioco solo se il
 /// recognizer è un [CameraCardRecognizer]; con il recognizer finto (test,
@@ -41,6 +44,9 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
   late final CardRecognizer _recognizer;
   late final ScanSession _session;
   StreamSubscription<RecognizedCard>? _subscription;
+  StreamSubscription<RecognizerHealth>? _healthSubscription;
+  RecognizerHealth _health = RecognizerHealth.ok;
+  bool _retrying = false;
 
   _CameraState _camera = _CameraState.starting;
   CameraBlockReason? _blockReason;
@@ -68,6 +74,10 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
       mode: widget.initialMode,
     );
     _subscription = _recognizer.recognitions.listen(_onRecognized);
+    _health = _recognizer.health;
+    _healthSubscription = _recognizer.healthChanges.listen((h) {
+      if (mounted) setState(() => _health = h);
+    });
     WidgetsBinding.instance.addObserver(this);
     unawaited(_startCamera());
   }
@@ -76,6 +86,7 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_subscription?.cancel());
+    unawaited(_healthSubscription?.cancel());
     unawaited(_recognizer.stop());
     _session.dispose();
     super.dispose();
@@ -169,6 +180,18 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
     }
   }
 
+  /// "Riprova" dell'avviso: riavvia il recognizer (fotocamera e OCR).
+  Future<void> _retryRecognizer() async {
+    if (_retrying) return;
+    setState(() => _retrying = true);
+    try {
+      await _recognizer.stop();
+      if (mounted) await _startCamera();
+    } finally {
+      if (mounted) setState(() => _retrying = false);
+    }
+  }
+
   Future<void> _openSettings() async {
     await ref.read(cameraPermissionProvider).openSettings();
   }
@@ -230,6 +253,22 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
     }
     if (id == null || !mounted) return;
     await _pushPaused<Object?>(AppRoutes.confirm(itemIds: [id]));
+  }
+
+  /// Singola con più carte: tutte `pendingConfirm` → Conferma carta
+  /// "1 di N".
+  Future<void> _reviewGroup() async {
+    setState(() => _busy = true);
+    List<int> ids = const [];
+    try {
+      ids = await _session.reviewPendingGroup();
+    } on Object {
+      _showError();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (ids.isEmpty || !mounted) return;
+    await _pushPaused<Object?>(AppRoutes.confirm(itemIds: ids));
   }
 
   Future<void> _reviewQueue() async {
@@ -331,16 +370,29 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
       );
     }
     final shown = _session.pending?.cardPrint ?? _lastSeen;
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.xxxl),
-      child: Viewfinder(
-        child: _usesCamera
-            ? null
-            : FramedCardPlaceholder(
-                label: l10n.scannerCardFramed,
-                colors: shown?.colors ?? const [],
-              ),
-      ),
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Positioned.fill(
+          child: Viewfinder(
+            child: _usesCamera
+                ? null
+                : FramedCardPlaceholder(
+                    label: l10n.scannerCardFramed,
+                    colors: shown?.colors ?? const [],
+                  ),
+          ),
+        ),
+        if (!_health.isOk && _camera == _CameraState.ready)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screen),
+            child: RecognizerWarning(
+              health: _health,
+              retrying: _retrying,
+              onRetry: () => unawaited(_retryRecognizer()),
+            ),
+          ),
+      ],
     );
   }
 
@@ -348,6 +400,10 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
     final s = _session;
     final (text, highlighted) = switch (s.mode) {
       _ when s.lastUnrecognized => (l10n.scannerNotRecognized, false),
+      ScanMode.single when s.pendingGroup.length > 1 => (
+        l10n.scannerCardsRecognized(s.pendingGroup.length),
+        true,
+      ),
       ScanMode.single when s.pending != null => (
         l10n.scannerCardRecognized,
         true,
@@ -356,8 +412,9 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
         l10n.scannerAdded(s.lastAdded!.oracleName),
         true,
       ),
-      ScanMode.single => (l10n.scannerAimCard, false),
-      ScanMode.burst || ScanMode.lot => (l10n.scannerPassNextCard, false),
+      ScanMode.single ||
+      ScanMode.burst ||
+      ScanMode.lot => (l10n.scannerAimCards, false),
     };
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screen),
@@ -389,6 +446,15 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
         if (pending == null) {
           return SizedBox(height: MediaQuery.paddingOf(context).bottom);
         }
+        if (s.pendingGroup.length > 1) {
+          return ScanGroupSheet(
+            results: s.pendingGroup,
+            total: s.pendingTotal,
+            busy: _busy,
+            onDismiss: s.dismissPending,
+            onReview: () => unawaited(_reviewGroup()),
+          );
+        }
         return ScanResultSheet(
           result: pending,
           busy: _busy,
@@ -404,7 +470,7 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
             s.queue.length,
             s.queueTotal.format(),
           ),
-          entries: s.queue,
+          rows: rowsOfEntries(s.queue),
           emptyText: l10n.scannerQueueEmpty,
           action: PrimaryButton(
             key: const ValueKey('scan-review'),
@@ -417,7 +483,7 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
           key: const ValueKey('scan-lot'),
           title: l10n.scannerLotCounter(s.lot.length),
           summary: l10n.scannerLotTotal(s.lotTotal.format()),
-          entries: s.lot,
+          rows: rowsOfEntries(s.lot),
           emptyText: l10n.scannerLotEmpty,
         );
     }

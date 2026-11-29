@@ -6,23 +6,49 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/contracts/contracts.dart';
 import '../../../core/domain/domain.dart';
 import '../application/camera_card_recognizer.dart';
+import '../application/card_clusterer.dart';
 import '../application/card_resolver.dart';
+import '../application/ocr_frame.dart';
 import '../application/ocr_parser.dart';
+import '../application/orientation_scheduler.dart';
+import '../application/recognizer_health.dart';
 import '../application/scan_stabilizer.dart';
 import 'camera_frame_source.dart';
+import 'input_image_converter.dart';
 import 'mlkit_text_reader.dart';
 
+/// Log dei tempi dello scanner (`adb logcat -s flutter`): una riga
+/// `MTGScan[ocr]` per frame analizzato e una `MTGScan[card]` per carta
+/// riconosciuta. Attivi per default in questa fase di taratura; si spengono
+/// con `--dart-define=MTG_SCANNER_TIMING=false`.
+const bool kScannerTimingLogs = bool.fromEnvironment(
+  'MTG_SCANNER_TIMING',
+  defaultValue: true,
+);
+
 /// [CardRecognizer] reale: frame della fotocamera → OCR ML Kit (latino) →
-/// [OcrParser] → [ScanStabilizer] → [CardResolver] → [recognitions].
+/// [CardClusterer] (una lista di righe per carta) → [OcrParser] →
+/// [ScanStabilizer] (più carte insieme) → [CardResolver] → [recognitions].
 ///
-/// - **Throttling**: al massimo un frame in elaborazione alla volta (gli
-///   altri vengono scartati) e almeno [minFrameInterval] tra due frame
-///   analizzati, per non scaldare il telefono.
+/// - **Throttling**: un solo frame in elaborazione alla volta; il frame
+///   successivo parte appena l'OCR precedente finisce (più almeno
+///   [minFrameInterval], 0 per default). I frame scartati non vengono
+///   nemmeno convertiti.
+/// - **Orientamento**: un frame senza carte viene riprovato, nei frame
+///   successivi, con la rotazione dei metadati +90°/+270°/+180°
+///   ([OrientationScheduler]); una sola lettura OCR per frame.
+/// - **Velocità**: ogni lettura buona avvia subito la risoluzione nel
+///   catalogo ([CardResolver.prefetch]; il solo titolo dal secondo frame
+///   che lo legge), così all'accettazione la stampa è già pronta; le carte accettate insieme si risolvono in parallelo e
+///   vengono emesse nell'ordine dello stabilizzatore, senza bloccare l'OCR.
 /// - [stop] ferma lo stream **e rilascia la fotocamera** (background,
 ///   schermate sopra lo scanner); [start] la riapre. Le chiamate sono
 ///   serializzate e una carta accettata prima di [stop] non viene emessa
-///   dopo; la carta rimasta inquadrata dopo un riavvio non viene riemessa.
-/// - Gli errori di un singolo frame (OCR, catalogo) vengono ignorati.
+///   dopo; le carte rimaste inquadrate dopo un riavvio non vengono riemesse.
+/// - Gli errori di un singolo frame (OCR, conversione) vengono ignorati;
+///   quelli persistenti, o l'assenza di frame, cambiano [health]
+///   ([RecognizerHealthMonitor]). Dopo un errore OCR persistente il
+///   prossimo [start] ricrea il riconoscitore di ML Kit.
 ///
 /// Fotocamera e OCR sono dietro [CameraFrameSource] e [OcrTextReader]:
 /// la logica è testata con implementazioni finte, il codice dei plugin va
@@ -32,40 +58,62 @@ class MlKitCardRecognizer implements CameraCardRecognizer {
     required CatalogRepository catalog,
     CameraFrameSource? frameSource,
     OcrTextReader? textReader,
+    OcrTextReader Function()? textReaderFactory,
     this._parser = const OcrParser(),
+    this._clusterer = const CardClusterer(),
     ScanStabilizer? stabilizer,
     CardResolver? resolver,
-    this.minFrameInterval = const Duration(milliseconds: 300),
+    RecognizerHealthMonitor? healthMonitor,
+    OrientationScheduler? orientation,
+    this.minFrameInterval = Duration.zero,
+    this.healthCheckInterval = const Duration(seconds: 1),
+    this.timingLogs = kScannerTimingLogs,
     DateTime Function()? clock,
   }) : _source = frameSource ?? PluginCameraFrameSource(),
-       _readerFactory = textReader == null ? MlKitTextReader.new : null,
+       _readerFactory = textReader == null
+           ? (textReaderFactory ?? MlKitTextReader.new)
+           : null,
        _reader = textReader,
        _stabilizer = stabilizer ?? ScanStabilizer(),
        _resolver = resolver ?? CardResolver(catalog, clock: clock),
+       _monitor = healthMonitor ?? RecognizerHealthMonitor(),
+       _orientation = orientation ?? OrientationScheduler(),
        _clock = clock ?? DateTime.now;
 
   final CameraFrameSource _source;
   final OcrTextReader Function()? _readerFactory;
   OcrTextReader? _reader;
   final OcrParser _parser;
+  final CardClusterer _clusterer;
   final ScanStabilizer _stabilizer;
   final CardResolver _resolver;
+  final RecognizerHealthMonitor _monitor;
+  final OrientationScheduler _orientation;
   final DateTime Function() _clock;
   final Duration minFrameInterval;
+  final Duration healthCheckInterval;
+  final bool timingLogs;
 
   final StreamController<RecognizedCard> _controller =
       StreamController<RecognizedCard>.broadcast();
+  final StreamController<RecognizerHealth> _healthController =
+      StreamController<RecognizerHealth>.broadcast();
 
   bool _running = false;
   bool _disposed = false;
   bool _busy = false;
   bool _torch = false;
+  bool _recreateReader = false;
   DateTime? _lastFrameAt;
+  Timer? _healthTimer;
 
   /// [start], [stop] e [dispose] vengono eseguiti uno dopo l'altro: uno
   /// [stop] chiesto mentre la fotocamera si sta ancora aprendo (app in
   /// background, schermata sopra lo scanner) la chiude appena aperta.
   Future<void> _lifecycle = Future<void>.value();
+
+  /// Emissioni in ordine (le risoluzioni corrono in parallelo).
+  Future<void> _emissions = Future<void>.value();
 
   /// Cambia a ogni [stop]: i frame in elaborazione di una sessione
   /// precedente non vengono più emessi.
@@ -77,10 +125,19 @@ class MlKitCardRecognizer implements CameraCardRecognizer {
   /// Frame analizzati con l'OCR (diagnostica/test).
   int processedFrames = 0;
 
+  /// Rotazioni in più usate per gli ultimi frame (diagnostica/test).
+  final List<int> rotationsTried = [];
+
   OcrTextReader get _textReader => _reader ??= _readerFactory!();
 
   @override
   Stream<RecognizedCard> get recognitions => _controller.stream;
+
+  @override
+  RecognizerHealth get health => _monitor.health;
+
+  @override
+  Stream<RecognizerHealth> get healthChanges => _healthController.stream;
 
   @override
   bool get isRunning => _running;
@@ -88,19 +145,46 @@ class MlKitCardRecognizer implements CameraCardRecognizer {
   @override
   Future<void> start() => _serialized(() async {
     if (_running || _disposed) return;
+    if (_recreateReader && _readerFactory != null) {
+      // "Riprova" dopo un errore OCR persistente: riconoscitore nuovo.
+      _recreateReader = false;
+      final old = _reader;
+      _reader = null;
+      // Senza aspettare: un riconoscitore bloccato potrebbe non rispondere
+      // nemmeno alla chiusura, e la fotocamera non si riaprirebbe più.
+      if (old != null) {
+        unawaited(
+          Future.sync(old.close).catchError((Object e) {
+            debugPrint('MlKitCardRecognizer: chiusura OCR ($e)');
+          }),
+        );
+      }
+    }
+    unawaited(_resolver.warmUp());
     await _source.open();
-    // Dopo un riavvio la carta bloccata resta tale: se è ancora inquadrata
-    // non viene emessa di nuovo.
+    // Dopo un riavvio le carte bloccate restano tali: se sono ancora
+    // inquadrate non vengono emesse di nuovo.
     _stabilizer.restart();
+    _orientation.reset();
+    _previousReadings.clear();
     _lastFrameAt = null;
+    _busy = false;
     _running = true;
+    _report(_monitor.start(_clock()));
     try {
-      await _source.startStream(_onFrame);
+      await _source.startStream(
+        wantsFrame: _wantsFrame,
+        onFrame: _onFrame,
+        onFrameError: _onFrameError,
+      );
+      _report(_monitor.streamStarted(_clock()));
       if (_torch) await _source.setTorch(enabled: true);
     } on Object {
       await _stopNow();
       rethrow;
     }
+    _healthTimer?.cancel();
+    _healthTimer = Timer.periodic(healthCheckInterval, (_) => checkHealth());
   });
 
   @override
@@ -108,6 +192,9 @@ class MlKitCardRecognizer implements CameraCardRecognizer {
 
   Future<void> _stopNow() async {
     _generation++;
+    _healthTimer?.cancel();
+    _healthTimer = null;
+    _report(_monitor.stop());
     if (!_running) return;
     _running = false;
     await _source.stopStream();
@@ -130,8 +217,13 @@ class MlKitCardRecognizer implements CameraCardRecognizer {
         await _stopNow();
       } finally {
         await _source.close();
-        await _reader?.close();
+        final reader = _reader;
+        if (reader != null) {
+          // Senza aspettare un riconoscitore bloccato (vedi [start]).
+          unawaited(Future.sync(reader.close).catchError((Object _) {}));
+        }
         await _controller.close();
+        await _healthController.close();
       }
     });
   }
@@ -145,41 +237,178 @@ class MlKitCardRecognizer implements CameraCardRecognizer {
   @override
   Widget buildPreview(BuildContext context) => _source.buildPreview(context);
 
-  void _onFrame(InputImage image) {
-    if (!_running || _disposed) return;
+  /// Controllo periodico dello stato (fotocamera che non manda frame).
+  @visibleForTesting
+  void checkHealth() {
+    if (_running) _report(_monitor.check(_clock()));
+  }
+
+  void _report(bool changed) {
+    // OCR guasto (errori o bloccato): "Riprova" ricrea il riconoscitore.
+    if (_monitor.health == RecognizerHealth.textRecognitionFailing) {
+      _recreateReader = true;
+    }
+    if (changed && !_healthController.isClosed) {
+      _healthController.add(_monitor.health);
+    }
+  }
+
+  bool _wantsFrame() {
+    if (!_running || _disposed) return false;
     final now = _clock();
+    _report(_monitor.frameArrived(now));
     final last = _lastFrameAt;
     if (_busy || (last != null && now.difference(last) < minFrameInterval)) {
       droppedFrames++;
-      return;
+      return false;
     }
     _busy = true;
     _lastFrameAt = now;
-    unawaited(_process(image, now, _generation));
+    return true;
+  }
+
+  void _onFrame(InputImage image) {
+    if (!_running || _disposed) {
+      _busy = false;
+      return;
+    }
+    _report(_monitor.conversionSucceeded(_clock()));
+    unawaited(_process(image, _lastFrameAt ?? _clock(), _generation));
+  }
+
+  int _conversionErrors = 0;
+
+  void _onFrameError(Object error) {
+    _busy = false;
+    if (!_running || _disposed) return;
+    _conversionErrors++;
+    if (_conversionErrors == 1 || _conversionErrors % 50 == 0) {
+      debugPrint(
+        'MlKitCardRecognizer: frame non convertibile '
+        '($_conversionErrors) $error',
+      );
+    }
+    _report(_monitor.conversionFailed(_clock()));
   }
 
   Future<void> _process(InputImage image, DateTime at, int generation) async {
     bool current() => _running && generation == _generation;
+    final offset = _orientation.next(settled: !_stabilizer.hasPending);
+    rotationsTried.add(offset);
+    if (rotationsTried.length > 32) rotationsTried.removeAt(0);
+    final watch = Stopwatch()..start();
+    List<AcceptedReading> accepted;
     try {
-      final frame = await _textReader.read(image);
+      final OcrFrame frame;
+      try {
+        _report(_monitor.ocrStarted(_clock()));
+        frame = await _textReader.read(withExtraRotation(image, offset));
+      } on Object catch (e, st) {
+        if (!current()) return;
+        _recordOcrError(e, st);
+        return;
+      }
+      final ocrMs = watch.elapsedMilliseconds;
       processedFrames++;
       if (!current()) return;
-      final accepted = _stabilizer.add(_parser.parse(frame), at);
-      if (accepted == null) return;
-      final card = await _resolver.resolve(accepted);
-      if (_controller.isClosed) return;
-      if (current()) {
-        _controller.add(card);
-      } else {
-        // Scanner fermato durante la risoluzione: la carta non è stata
-        // consegnata, quindi al riavvio deve poter essere riconosciuta.
-        _stabilizer.release();
+      _report(_monitor.ocrSucceeded(_clock()));
+      final clusters = _clusterer.cluster(frame);
+      final readings = [
+        for (final c in clusters)
+          if (_parser.parse(c.frame) case final r
+              when !ScanStabilizer.isEmptyReading(r))
+            r,
+      ];
+      _orientation.report(offset, found: readings.isNotEmpty);
+      // Risoluzione speculativa: all'accettazione la stampa è già pronta.
+      final previous = _previousReadings[offset] ?? const [];
+      for (final r in readings) {
+        if (_worthPrefetching(r, previous)) _resolver.prefetch(r);
+      }
+      _previousReadings[offset] = readings;
+      accepted = _stabilizer.addFrame(readings, at, view: offset);
+      if (timingLogs) {
+        debugPrint(
+          'MTGScan[ocr] ${ocrMs}ms ocr · '
+          '${watch.elapsedMilliseconds - ocrMs}ms analisi · '
+          '${frame.lines.length} righe · ${readings.length} carte · '
+          'rot +$offset°',
+        );
       }
     } on Object catch (e, st) {
-      // Un frame illeggibile non deve fermare lo scanner.
       debugPrint('MlKitCardRecognizer: frame ignorato ($e)\n$st');
+      return;
     } finally {
-      _busy = false;
+      // Un OCR di una sessione precedente (stop + start mentre leggeva) non
+      // libera il posto di quello in corso adesso: [start] lo ha già fatto.
+      if (generation == _generation) _busy = false;
     }
+    if (accepted.isNotEmpty) _emit(accepted, generation);
+  }
+
+  /// Letture dell'ultimo frame di ogni rotazione (per [_worthPrefetching]).
+  final Map<int, List<OcrReading>> _previousReadings = {};
+
+  /// Una lettura con set + numero (riga collezionista: quasi certamente una
+  /// carta) si risolve subito; una con il solo titolo solo se l'ultimo
+  /// frame con la stessa rotazione ha letto lo stesso titolo. Il testo attorno alle carte
+  /// (scatole, cartellini), letto ogni volta un po' diverso, farebbe
+  /// altrimenti una ricerca per nome a ogni frame, che nel catalogo vero
+  /// può diventare una ricerca fuzzy su Scryfall (2 al secondo, in coda
+  /// davanti a quelle delle carte vere). Le letture solo titolo servono 3
+  /// frame per l'accettazione: il prefetch dal secondo è ancora in anticipo.
+  static bool _worthPrefetching(OcrReading r, List<OcrReading> previous) =>
+      (r.setCode != null && r.collectorNumber != null) ||
+      previous.any((p) => ScanStabilizer.sameCard(p, r) == true);
+
+  void _recordOcrError(Object e, StackTrace st) {
+    _report(_monitor.ocrFailed(_clock()));
+    final n = _monitor.consecutiveOcrErrors;
+    if (n == 1 || n % 20 == 0) {
+      debugPrint('MlKitCardRecognizer: OCR fallito ($n di fila) $e\n$st');
+    }
+  }
+
+  /// Risolve in parallelo le carte accettate nello stesso frame e le
+  /// emette nell'ordine dello stabilizzatore, dopo quelle precedenti.
+  void _emit(List<AcceptedReading> accepted, int generation) {
+    final resolving = [
+      for (final a in accepted)
+        _resolver
+            .resolve(a.reading)
+            .then<RecognizedCard?>(
+              (c) => c,
+              onError: (Object e) {
+                debugPrint('MlKitCardRecognizer: risoluzione fallita ($e)');
+                return null;
+              },
+            ),
+    ];
+    final started = _clock();
+    _emissions = _emissions.then((_) async {
+      final cards = await Future.wait(resolving);
+      for (var i = 0; i < accepted.length; i++) {
+        final card = cards[i];
+        if (_controller.isClosed) return;
+        if (card != null && _running && generation == _generation) {
+          _controller.add(card);
+          if (timingLogs) {
+            final now = _clock();
+            debugPrint(
+              'MTGScan[card] ${card.best?.oracleName ?? 'non risolta'} '
+              '(${card.reading.setCode ?? '-'} '
+              '${card.reading.collectorNumber ?? '-'}) in '
+              '${now.difference(accepted[i].firstSeenAt).inMilliseconds}ms '
+              'dal primo frame · ${accepted[i].frames} frame · risolta in '
+              '${now.difference(started).inMilliseconds}ms',
+            );
+          }
+        } else {
+          // Non consegnata (scanner fermato o errore): se è ancora
+          // inquadrata deve poter essere riconosciuta di nuovo.
+          _stabilizer.release(accepted[i].reading);
+        }
+      }
+    });
   }
 }

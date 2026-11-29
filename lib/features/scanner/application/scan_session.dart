@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/contracts/contracts.dart';
@@ -44,14 +45,20 @@ class ScannedEntry {
 /// Stato di una sessione dello scanner (una apertura della schermata),
 /// secondo i flussi di docs/ARCHITECTURE.md §4.2:
 ///
-/// - **Singola**: la carta riconosciuta resta in [pending] (le successive
-///   sono ignorate) finché l'utente non fa Conferma (`addItem` `toSell`,
-///   condizione stimata) o Correggi (`addItem` `pendingConfirm` → Conferma
-///   carta).
+/// - **Singola**: la carta riconosciuta resta in [pending] finché l'utente
+///   non fa Conferma (`addItem` `toSell`, condizione stimata) o Correggi
+///   (`addItem` `pendingConfirm` → Conferma carta). Le carte riconosciute
+///   mentre c'è un risultato in attesa (più carte inquadrate insieme) si
+///   aggiungono al gruppo [pendingGroup]: con 2 o più carte "Rivedi N
+///   carte" le salva tutte `pendingConfirm` e apre Conferma carta "1 di N"
+///   ([reviewPendingGroup]).
 /// - **Raffica**: ogni carta → `addItem(pendingConfirm)`; la coda e il
 ///   totale sono le righe aggiunte in questa sessione.
 /// - **Lotto**: ogni carta → `addItem(bulk)` senza conferma; contatore e
 ///   totale locali.
+///
+/// Le scritture nell'inventario sono in ordine di scansione; il prezzo
+/// arriva dopo e non ritarda la carta successiva.
 ///
 /// Logica pura sopra i contratti: testabile senza widget.
 class ScanSession extends ChangeNotifier {
@@ -67,7 +74,10 @@ class ScanSession extends ChangeNotifier {
   final SettingsStore _settings;
 
   ScanMode _mode;
-  ScanResult? _pending;
+  final List<ScanResult> _pending = [];
+
+  /// Id già salvati da un "Rivedi N carte" interrotto da un errore.
+  List<int> _groupSaved = const [];
   final List<ScannedEntry> _queue = [];
   final List<ScannedEntry> _lot = [];
   CardPrint? _lastAdded;
@@ -77,8 +87,12 @@ class ScanSession extends ChangeNotifier {
 
   ScanMode get mode => _mode;
 
-  /// Singola: carta in attesa di Conferma/Correggi.
-  ScanResult? get pending => _pending;
+  /// Singola: (prima) carta in attesa di Conferma/Correggi.
+  ScanResult? get pending => _pending.firstOrNull;
+
+  /// Singola: carte riconosciute insieme, in attesa (in ordine di
+  /// scansione).
+  List<ScanResult> get pendingGroup => List.unmodifiable(_pending);
 
   /// Raffica: carte aggiunte come `pendingConfirm` (in ordine di scansione).
   List<ScannedEntry> get queue => List.unmodifiable(_queue);
@@ -88,6 +102,10 @@ class ScanSession extends ChangeNotifier {
 
   Money get queueTotal => _sum(_queue);
   Money get lotTotal => _sum(_lot);
+
+  /// Singola: totale delle carte in attesa.
+  Money get pendingTotal =>
+      Money.sum(_pending.map((p) => p.price ?? Money.zero));
 
   /// Id distinti delle righe in coda, per `AppRoutes.confirm(itemIds:)`.
   List<int> get queueItemIds => [
@@ -106,48 +124,68 @@ class ScanSession extends ChangeNotifier {
   void setMode(ScanMode mode) {
     if (mode == _mode) return;
     _mode = mode;
-    _pending = null;
+    _pending.clear();
     _lastUnrecognized = false;
     _notify();
   }
 
-  /// Gestisce una carta del recognizer. Le chiamate sono serializzate
-  /// (l'ordine della coda segue quello delle scansioni). Un errore
-  /// dell'inventario su una carta non blocca le successive: la carta viene
-  /// persa e segnalata come non riconosciuta.
-  Future<void> onRecognized(RecognizedCard card) => _work = _work
-      .then((_) => _handle(card))
-      .catchError((Object e, StackTrace st) {
+  /// Gestisce una carta del recognizer. Le scritture sono serializzate
+  /// (l'ordine della coda segue quello delle scansioni); il prezzo si
+  /// cerca dopo, in parallelo, e il future restituito finisce quando anche
+  /// il prezzo è arrivato. Un errore dell'inventario su una carta non
+  /// blocca le successive: la carta viene persa e segnalata come non
+  /// riconosciuta.
+  Future<void> onRecognized(RecognizedCard card) {
+    final step = _work.then((_) => _handle(card));
+    _work = step.then<void>(
+      (_) {},
+      onError: (Object e, StackTrace st) {
         debugPrint('ScanSession: carta non salvata ($e)\n$st');
         _lastUnrecognized = true;
         _notify();
-      });
+      },
+    );
+    return step.then<void>((pricing) => pricing.$1, onError: (Object _) {});
+  }
 
-  Future<void> _handle(RecognizedCard card) async {
-    if (_disposed) return;
+  /// Restituisce la ricerca del prezzo (già avviata), in un record perché
+  /// non venga attesa dalla coda delle scritture.
+  Future<(Future<void>,)> _handle(RecognizedCard card) async {
+    final none = (Future<void>.value(),);
+    if (_disposed) return none;
     final best = card.best;
     if (best == null) {
-      if (_mode == ScanMode.single && _pending != null) return;
+      if (_mode == ScanMode.single && _pending.isNotEmpty) return none;
       _lastUnrecognized = true;
       _notify();
-      return;
+      return none;
     }
     _lastUnrecognized = false;
     final language = card.reading.language ?? best.lang;
     final foil = card.reading.foilHint && best.hasFoil;
+    final Future<void> pricing;
     switch (_mode) {
       case ScanMode.single:
-        if (_pending != null) return;
-        final price = await _price(best, foil);
-        if (_mode != ScanMode.single || _pending != null) return;
-        _pending = ScanResult(
+        final result = ScanResult(
           recognition: card,
           cardPrint: best,
           language: language,
           foil: foil,
-          price: price,
         );
+        _pending.add(result);
         _lastAdded = null;
+        pricing = _price(best, foil).then((price) {
+          final i = _pending.indexWhere((p) => identical(p, result));
+          if (i < 0) return;
+          _pending[i] = ScanResult(
+            recognition: card,
+            cardPrint: best,
+            language: language,
+            foil: foil,
+            price: price,
+          );
+          _notify();
+        });
       case ScanMode.burst:
         final item = await _add(
           best,
@@ -155,36 +193,44 @@ class ScanSession extends ChangeNotifier {
           foil,
           ItemStatus.pendingConfirm,
         );
-        _queue.add(
-          ScannedEntry(
-            itemId: item.id,
-            cardPrint: best,
-            price: await _price(best, foil),
-          ),
-        );
+        pricing = _addEntry(_queue, item.id, best, foil);
       case ScanMode.lot:
         final item = await _add(best, language, foil, ItemStatus.bulk);
-        _lot.add(
-          ScannedEntry(
-            itemId: item.id,
-            cardPrint: best,
-            price: await _price(best, foil),
-          ),
-        );
+        pricing = _addEntry(_lot, item.id, best, foil);
     }
     _notify();
+    return (pricing,);
   }
 
-  /// Singola → Conferma: riga `toSell` con condizione stimata.
+  /// Aggiunge la riga subito (senza prezzo) e restituisce la ricerca del
+  /// prezzo, che la completa quando arriva.
+  Future<void> _addEntry(
+    List<ScannedEntry> list,
+    int itemId,
+    CardPrint print,
+    bool foil,
+  ) {
+    final entry = ScannedEntry(itemId: itemId, cardPrint: print);
+    list.add(entry);
+    return _price(print, foil).then((price) {
+      final i = list.indexWhere((e) => identical(e, entry));
+      if (i < 0) return;
+      list[i] = ScannedEntry(itemId: itemId, cardPrint: print, price: price);
+      _notify();
+    });
+  }
+
+  /// Singola → Conferma: riga `toSell` con condizione stimata (prima carta
+  /// in attesa).
   Future<InventoryItem?> confirmPending() async {
-    final p = _pending;
+    final p = pending;
     if (p == null) return null;
-    _pending = null;
+    _pending.remove(p);
     final InventoryItem item;
     try {
       item = await _add(p.cardPrint, p.language, p.foil, ItemStatus.toSell);
     } on Object {
-      _restorePending(p);
+      _restorePending([p]);
       rethrow;
     }
     _lastAdded = p.cardPrint;
@@ -195,17 +241,17 @@ class ScanSession extends ChangeNotifier {
   /// Dopo un errore dell'inventario il risultato torna nel bottom sheet
   /// (la carta resta bloccata dallo stabilizzatore: senza questo andrebbe
   /// tolta e rimessa per riprovare).
-  void _restorePending(ScanResult p) {
-    if (_disposed || _mode != ScanMode.single || _pending != null) return;
-    _pending = p;
+  void _restorePending(List<ScanResult> results) {
+    if (_disposed || _mode != ScanMode.single) return;
+    _pending.insertAll(0, results);
     _notify();
   }
 
   /// Singola → Correggi: riga `pendingConfirm` da aprire in Conferma carta.
   Future<int?> fixPending() async {
-    final p = _pending;
+    final p = pending;
     if (p == null) return null;
-    _pending = null;
+    _pending.remove(p);
     final InventoryItem item;
     try {
       item = await _add(
@@ -215,17 +261,52 @@ class ScanSession extends ChangeNotifier {
         ItemStatus.pendingConfirm,
       );
     } on Object {
-      _restorePending(p);
+      _restorePending([p]);
       rethrow;
     }
     _notify();
     return item.id;
   }
 
-  /// Singola: scarta il risultato senza salvarlo.
+  /// Singola, più carte riconosciute insieme → "Rivedi N carte": tutte
+  /// `pendingConfirm`, gli id (in ordine di scansione) per Conferma carta
+  /// "1 di N". Se una scrittura fallisce, le carte non ancora salvate
+  /// tornano in attesa.
+  Future<List<int>> reviewPendingGroup() async {
+    final group = [..._pending];
+    if (group.isEmpty) return const [];
+    _pending.clear();
+    _notify();
+    // Le carte già salvate da un tentativo fallito restano nel gruppo da
+    // rivedere (sono già `pendingConfirm` nell'inventario).
+    final ids = [..._groupSaved];
+    _groupSaved = const [];
+    for (var i = 0; i < group.length; i++) {
+      final p = group[i];
+      try {
+        final item = await _add(
+          p.cardPrint,
+          p.language,
+          p.foil,
+          ItemStatus.pendingConfirm,
+        );
+        ids.add(item.id);
+      } on Object {
+        _groupSaved = ids;
+        _restorePending(group.sublist(i));
+        rethrow;
+      }
+    }
+    return [
+      for (final id in {...ids}) id,
+    ];
+  }
+
+  /// Singola: scarta i risultati in attesa senza salvarli.
   void dismissPending() {
-    if (_pending == null) return;
-    _pending = null;
+    _groupSaved = const [];
+    if (_pending.isEmpty) return;
+    _pending.clear();
     _notify();
   }
 

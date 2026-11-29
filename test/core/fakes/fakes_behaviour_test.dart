@@ -441,6 +441,42 @@ void main() {
     await sub.cancel();
   });
 
+  test('FakeCardRecognizer: più carte insieme, una per evento', () async {
+    final r = FakeCardRecognizer();
+    final got = <RecognizedCard>[];
+    final sub = r.recognitions.listen(got.add);
+    await r.start();
+    r.emitAll([DemoData.rhysticStudy, DemoData.solRing]);
+    await pumpEventQueue();
+    expect(got.map((c) => c.best), [DemoData.rhysticStudy, DemoData.solRing]);
+    await sub.cancel();
+    await r.dispose();
+  });
+
+  test('FakeCardRecognizer: health solo sui cambiamenti, ok a stop', () async {
+    final r = FakeCardRecognizer();
+    final seen = <RecognizerHealth>[];
+    final sub = r.healthChanges.listen(seen.add);
+    await r.start();
+    expect(r.health, RecognizerHealth.ok);
+    r
+      ..setHealth(RecognizerHealth.textRecognitionFailing)
+      ..setHealth(RecognizerHealth.textRecognitionFailing);
+    await pumpEventQueue();
+    expect(r.health, RecognizerHealth.textRecognitionFailing);
+    expect(r.health.isOk, isFalse);
+    await r.stop();
+    await pumpEventQueue();
+    expect(r.health, RecognizerHealth.ok);
+    expect(seen, [
+      RecognizerHealth.textRecognitionFailing,
+      RecognizerHealth.ok,
+    ]);
+    await r.dispose();
+    r.setHealth(RecognizerHealth.noFrames); // non lancia dopo dispose
+    await sub.cancel();
+  });
+
   test(
     'FakeSettingsStore: watch emette solo i cambiamenti della chiave',
     () async {

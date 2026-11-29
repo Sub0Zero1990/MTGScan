@@ -54,6 +54,52 @@ class _LooseNamesCatalog extends FakeCatalogRepository {
   }
 }
 
+/// Conta le chiamate al catalogo; con [fail] la prossima ricerca per
+/// set+numero fallisce una volta.
+class _CountingCatalog extends FakeCatalogRepository {
+  int bySet = 0;
+  int suggest = 0;
+  int prints = 0;
+  int setsCalls = 0;
+  bool fail = false;
+
+  @override
+  Future<CardPrint?> printBySetAndNumber(
+    String setCode,
+    String collectorNumber, {
+    CardLanguage? language,
+  }) async {
+    bySet++;
+    if (fail) {
+      fail = false;
+      throw StateError('rete');
+    }
+    return super.printBySetAndNumber(
+      setCode,
+      collectorNumber,
+      language: language,
+    );
+  }
+
+  @override
+  Future<List<String>> suggestNames(String query, {int limit = 10}) {
+    suggest++;
+    return super.suggestNames(query, limit: limit);
+  }
+
+  @override
+  Future<List<CardPrint>> printsOfName(String name, {CardLanguage? language}) {
+    prints++;
+    return super.printsOfName(name, language: language);
+  }
+
+  @override
+  Future<List<MtgSet>> sets() {
+    setsCalls++;
+    return super.sets();
+  }
+}
+
 void main() {
   final clock = DemoData.now;
   late CardResolver resolver;
@@ -242,4 +288,85 @@ void main() {
       expect(r.confidence, 0.9);
     },
   );
+
+  group('cache e prefetch', () {
+    const full = OcrReading(
+      title: 'Rhystic Study',
+      setCode: 'wot',
+      collectorNumber: '25',
+      language: CardLanguage.en,
+    );
+
+    test('la stessa lettura non interroga di nuovo il catalogo', () async {
+      final catalog = _CountingCatalog();
+      final r = CardResolver(catalog, clock: () => clock);
+      final first = await r.resolve(full);
+      final calls = (catalog.bySet, catalog.prints, catalog.setsCalls);
+      final second = await r.resolve(full);
+      expect(second.best, first.best);
+      expect(second.candidates, first.candidates);
+      expect((catalog.bySet, catalog.prints, catalog.setsCalls), calls);
+    });
+
+    test('titolo con rumore diverso: suggerimento in cache per titolo, '
+        'stampe in cache per nome', () async {
+      final catalog = _CountingCatalog();
+      final r = CardResolver(catalog, clock: () => clock);
+      await r.resolve(const OcrReading(title: 'Rhystic Study'));
+      final prints = catalog.prints;
+      await r.resolve(const OcrReading(title: 'Rhystic Study'));
+      expect(catalog.suggest, 1);
+      final noisy = await r.resolve(const OcrReading(title: 'Rhystic Studv'));
+      expect(noisy.best?.oracleName, 'Rhystic Study');
+      expect(catalog.suggest, 2);
+      expect(catalog.prints, prints);
+    });
+
+    test(
+      'prefetch: la risoluzione dopo l\'accettazione è già pronta',
+      () async {
+        final catalog = _CountingCatalog();
+        final r = CardResolver(catalog, clock: () => clock)..prefetch(full);
+        await pumpEventQueue();
+        final calls = catalog.bySet + catalog.prints;
+        expect(calls, greaterThan(0));
+        final card = await r.resolve(full);
+        expect(card.best, DemoData.rhysticStudy);
+        expect(catalog.bySet + catalog.prints, calls);
+      },
+    );
+
+    test('richieste in corso condivise (prefetch + resolve insieme)', () async {
+      final catalog = _CountingCatalog();
+      final r = CardResolver(catalog, clock: () => clock)..prefetch(full);
+      await r.resolve(full);
+      await pumpEventQueue();
+      final once = catalog.bySet;
+      expect(once, lessThanOrEqualTo(2)); // localizzata + senza lingua
+    });
+
+    test('un errore del catalogo non resta in cache', () async {
+      final catalog = _CountingCatalog()..fail = true;
+      final r = CardResolver(catalog, clock: () => clock);
+      const noTitle = OcrReading(setCode: 'wot', collectorNumber: '25');
+      final failed = await r.resolve(noTitle);
+      expect(failed.best, isNull);
+      final retried = await r.resolve(noTitle);
+      expect(retried.best, DemoData.rhysticStudy);
+    });
+
+    test('warmUp carica elenco dei set e indice dei nomi', () async {
+      final catalog = _CountingCatalog();
+      final r = CardResolver(catalog, clock: () => clock);
+      await r.warmUp();
+      expect(catalog.setsCalls, 1);
+      expect(catalog.suggest, 1);
+      await r.resolve(full);
+      expect(catalog.setsCalls, 1);
+    });
+
+    test('warmUp con il catalogo rotto non lancia', () async {
+      await CardResolver(_BrokenCatalog()).warmUp();
+    });
+  });
 }

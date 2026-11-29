@@ -42,3 +42,25 @@ abstract class RecognizedCard with _$RecognizedCard {
   factory RecognizedCard.fromJson(Map<String, dynamic> json) =>
       _$RecognizedCardFromJson(json);
 }
+
+/// Stato del riconoscimento del testo di un `CardRecognizer` avviato.
+///
+/// Gli errori isolati (un frame illeggibile) non cambiano lo stato: solo
+/// quelli persistenti, che lo scanner mostra come avviso ("Riconoscimento
+/// del testo non disponibile" + Riprova).
+enum RecognizerHealth {
+  /// Tutto a posto (o recognizer fermo).
+  ok,
+
+  /// L'OCR fallisce su tutti i frame da un po'.
+  textRecognitionFailing,
+
+  /// I frame della fotocamera non si possono convertire per l'OCR
+  /// (formato non supportato).
+  unsupportedFrames,
+
+  /// La fotocamera non invia frame.
+  noFrames;
+
+  bool get isOk => this == ok;
+}

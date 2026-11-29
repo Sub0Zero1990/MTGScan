@@ -112,12 +112,6 @@ abstract class ScannerL10n {
   /// **'Carta riconosciuta'**
   String get scannerCardRecognized;
 
-  /// No description provided for @scannerPassNextCard.
-  ///
-  /// In it, this message translates to:
-  /// **'Passa la prossima carta'**
-  String get scannerPassNextCard;
-
   /// No description provided for @scannerModeSingle.
   ///
   /// In it, this message translates to:
@@ -316,11 +310,47 @@ abstract class ScannerL10n {
   /// **'Tutte le carte sono state confermate'**
   String get confirmDone;
 
-  /// No description provided for @scannerAimCard.
+  /// No description provided for @scannerAimCards.
   ///
   /// In it, this message translates to:
-  /// **'Inquadra la carta, riga in basso compresa'**
-  String get scannerAimCard;
+  /// **'Inquadra una o più carte'**
+  String get scannerAimCards;
+
+  /// No description provided for @scannerCardsRecognized.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{Carta riconosciuta} other{{count} carte riconosciute}}'**
+  String scannerCardsRecognized(int count);
+
+  /// No description provided for @scannerGroupDismiss.
+  ///
+  /// In it, this message translates to:
+  /// **'Annulla'**
+  String get scannerGroupDismiss;
+
+  /// No description provided for @scannerOcrUnavailable.
+  ///
+  /// In it, this message translates to:
+  /// **'Riconoscimento del testo non disponibile'**
+  String get scannerOcrUnavailable;
+
+  /// No description provided for @scannerOcrFailing.
+  ///
+  /// In it, this message translates to:
+  /// **'Il riconoscimento del testo non riesce a leggere le immagini della fotocamera.'**
+  String get scannerOcrFailing;
+
+  /// No description provided for @scannerOcrUnsupportedFrames.
+  ///
+  /// In it, this message translates to:
+  /// **'La fotocamera invia immagini in un formato che il riconoscimento non sa leggere.'**
+  String get scannerOcrUnsupportedFrames;
+
+  /// No description provided for @scannerOcrNoFrames.
+  ///
+  /// In it, this message translates to:
+  /// **'La fotocamera non sta inviando immagini.'**
+  String get scannerOcrNoFrames;
 
   /// No description provided for @scannerAdded.
   ///

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mtg_scanner/core/contracts/contracts.dart';
 import 'package:mtg_scanner/core/domain/domain.dart';
@@ -33,21 +35,67 @@ void main() {
   tearDown(() => session.dispose());
 
   group('Singola', () {
-    test(
-      'mostra il risultato con prezzo e ignora le carte successive',
-      () async {
-        await session.onRecognized(rec(DemoData.rhysticStudy));
-        final p = session.pending!;
-        expect(p.cardPrint, DemoData.rhysticStudy);
-        expect(p.price, const Money(3850));
-        expect(p.language, CardLanguage.en);
-        expect(p.foil, isFalse);
-        expect(p.condition, Condition.nearMint);
-        await session.onRecognized(rec(DemoData.solRing));
-        expect(session.pending!.cardPrint, DemoData.rhysticStudy);
-        expect(inventory.items, isEmpty);
-      },
-    );
+    test('mostra il risultato con prezzo; le carte riconosciute mentre è '
+        'in attesa si aggiungono al gruppo', () async {
+      await session.onRecognized(rec(DemoData.rhysticStudy));
+      final p = session.pending!;
+      expect(p.cardPrint, DemoData.rhysticStudy);
+      expect(p.price, const Money(3850));
+      expect(p.language, CardLanguage.en);
+      expect(p.foil, isFalse);
+      expect(p.condition, Condition.nearMint);
+      await session.onRecognized(rec(DemoData.solRing));
+      expect(session.pending!.cardPrint, DemoData.rhysticStudy);
+      expect(session.pendingGroup.map((r) => r.cardPrint), [
+        DemoData.rhysticStudy,
+        DemoData.solRing,
+      ]);
+      expect(inventory.items, isEmpty);
+    });
+
+    test('più carte insieme → "Rivedi N carte": tutte pendingConfirm, in '
+        'ordine, per Conferma carta "1 di N"', () async {
+      await Future.wait([
+        session.onRecognized(rec(DemoData.rhysticStudy)),
+        session.onRecognized(rec(DemoData.smotheringTithe)),
+        session.onRecognized(rec(DemoData.beastWithin)),
+      ]);
+      expect(session.pendingGroup, hasLength(3));
+      expect(
+        session.pendingTotal,
+        Money.sum([
+          DemoData.rhysticStudy.priceEur!,
+          DemoData.smotheringTithe.priceEur!,
+          DemoData.beastWithin.priceEur!,
+        ]),
+      );
+      final ids = await session.reviewPendingGroup();
+      expect(ids, hasLength(3));
+      expect(session.pendingGroup, isEmpty);
+      final items = [for (final id in ids) (await inventory.getItem(id))!];
+      expect(items.map((i) => i.cardPrint), [
+        DemoData.rhysticStudy,
+        DemoData.smotheringTithe,
+        DemoData.beastWithin,
+      ]);
+      expect(items.every((i) => i.status == ItemStatus.pendingConfirm), isTrue);
+    });
+
+    test('due copie insieme in Singola: una riga con quantità 2', () async {
+      await session.onRecognized(rec(DemoData.solRing));
+      await session.onRecognized(rec(DemoData.solRing));
+      final ids = await session.reviewPendingGroup();
+      expect(ids, hasLength(1));
+      expect(inventory.items.single.quantity, 2);
+    });
+
+    test('dismissPending scarta tutto il gruppo', () async {
+      await session.onRecognized(rec(DemoData.solRing));
+      await session.onRecognized(rec(DemoData.shock));
+      session.dismissPending();
+      expect(session.pendingGroup, isEmpty);
+      expect(await session.reviewPendingGroup(), isEmpty);
+    });
 
     test('Conferma → riga toSell NM nella posizione di default', () async {
       await settings.setString(SettingsKeys.defaultLocationId, '2');
@@ -131,6 +179,43 @@ void main() {
       expect(inventory.items.single.quantity, 2);
     });
 
+    test('il prezzo non blocca le carte successive', () async {
+      final prices = _GatedPrices(clock: () => DemoData.now);
+      final s = ScanSession(
+        inventory: inventory,
+        prices: prices,
+        settings: settings,
+        mode: ScanMode.burst,
+      );
+      addTearDown(s.dispose);
+      final first = s.onRecognized(rec(DemoData.rhysticStudy));
+      final second = s.onRecognized(rec(DemoData.solRing));
+      await pumpEventQueue();
+      // Entrambe in coda e salvate anche senza prezzi.
+      expect(s.queue.map((e) => e.cardPrint), [
+        DemoData.rhysticStudy,
+        DemoData.solRing,
+      ]);
+      expect(s.queue.every((e) => e.price == null), isTrue);
+      expect(inventory.items, hasLength(2));
+      prices.gate.complete();
+      await Future.wait([first, second]);
+      expect(s.queue.every((e) => e.price != null), isTrue);
+    });
+
+    test('più carte inquadrate insieme: tutte aggiunte', () async {
+      await Future.wait([
+        for (final p in [
+          DemoData.rhysticStudy,
+          DemoData.smotheringTithe,
+          DemoData.beastWithin,
+        ])
+          session.onRecognized(rec(p)),
+      ]);
+      expect(session.queue, hasLength(3));
+      expect(inventory.items, hasLength(3));
+    });
+
     test('le chiamate concorrenti restano in ordine di scansione', () async {
       await Future.wait([
         session.onRecognized(rec(DemoData.rhysticStudy)),
@@ -171,6 +256,20 @@ void main() {
       expect(session.pending, isNull);
       expect(session.queue, isEmpty);
     });
+
+    test('più carte inquadrate insieme: tutte nel lotto', () async {
+      await Future.wait([
+        session.onRecognized(rec(DemoData.shock)),
+        session.onRecognized(rec(DemoData.grizzlyBears)),
+        session.onRecognized(rec(DemoData.lavaSpike)),
+      ]);
+      expect(session.lot.map((e) => e.cardPrint), [
+        DemoData.shock,
+        DemoData.grizzlyBears,
+        DemoData.lavaSpike,
+      ]);
+      expect(inventory.items, hasLength(3));
+    });
   });
 
   test('defaultLocationId: valore assente o non numerico → null', () async {
@@ -198,6 +297,35 @@ void main() {
     expect(s.lastUnrecognized, isFalse);
   });
 
+  test('Rivedi N carte interrotto da un errore: le carte non salvate '
+      'restano in ordine, quelle salvate entrano nella revisione '
+      'successiva', () async {
+    final failing = _FailOnceInventory(clock: () => DemoData.now, failAt: 2);
+    final s = ScanSession(
+      inventory: failing,
+      prices: FakePriceService(clock: () => DemoData.now),
+      settings: settings,
+    );
+    addTearDown(s.dispose);
+    await s.onRecognized(rec(DemoData.rhysticStudy));
+    await s.onRecognized(rec(DemoData.smotheringTithe));
+    await s.onRecognized(rec(DemoData.beastWithin));
+    await expectLater(s.reviewPendingGroup(), throwsStateError);
+    expect(s.pendingGroup.map((p) => p.cardPrint), [
+      DemoData.smotheringTithe,
+      DemoData.beastWithin,
+    ]);
+    expect(failing.items.map((i) => i.cardPrint), [DemoData.rhysticStudy]);
+    final ids = await s.reviewPendingGroup();
+    expect(ids, hasLength(3));
+    final items = [for (final id in ids) (await failing.getItem(id))!];
+    expect(items.map((i) => i.cardPrint), [
+      DemoData.rhysticStudy,
+      DemoData.smotheringTithe,
+      DemoData.beastWithin,
+    ]);
+  });
+
   test('Conferma/Correggi falliti: il risultato resta per riprovare', () async {
     final failing = _FailOnceInventory(clock: () => DemoData.now);
     final s = ScanSession(
@@ -215,17 +343,34 @@ void main() {
   });
 }
 
-class _FailOnceInventory extends FakeInventoryRepository {
-  _FailOnceInventory({super.clock}) : super(items: const []);
+/// Prezzi che arrivano solo quando il test apre [gate].
+class _GatedPrices extends FakePriceService {
+  _GatedPrices({super.clock});
 
-  bool _failed = false;
+  final Completer<void> gate = Completer<void>();
+
+  @override
+  Future<PriceSnapshot> snapshot(
+    CardPrint card, {
+    bool foil = false,
+    Condition condition = Condition.nearMint,
+  }) async {
+    await gate.future;
+    return super.snapshot(card, foil: foil, condition: condition);
+  }
+}
+
+/// Fallisce una volta, alla [failAt]-esima `addItem` (la prima per
+/// default).
+class _FailOnceInventory extends FakeInventoryRepository {
+  _FailOnceInventory({super.clock, this.failAt = 1}) : super(items: const []);
+
+  final int failAt;
+  int _calls = 0;
 
   @override
   Future<InventoryItem> addItem(InventoryItemDraft draft) {
-    if (!_failed) {
-      _failed = true;
-      throw StateError('db');
-    }
+    if (++_calls == failAt) throw StateError('db');
     return super.addItem(draft);
   }
 }

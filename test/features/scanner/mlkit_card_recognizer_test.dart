@@ -14,10 +14,13 @@ import 'package:mtg_scanner/features/scanner/data/mlkit_card_recognizer.dart';
 import 'package:mtg_scanner/features/scanner/data/mlkit_text_reader.dart';
 
 import '../../fakes/fakes.dart';
+import 'fixtures/card_scenes.dart';
 
 class _FakeFrameSource implements CameraFrameSource {
   final List<String> calls = [];
+  bool Function()? _wantsFrame;
   void Function(InputImage)? _onFrame;
+  void Function(Object)? _onFrameError;
   bool torch = false;
 
   /// Con [openGate] l'apertura resta in sospeso finché il test non la
@@ -33,15 +36,21 @@ class _FakeFrameSource implements CameraFrameSource {
   }
 
   @override
-  Future<void> startStream(void Function(InputImage frame) onFrame) async {
+  Future<void> startStream({
+    required bool Function() wantsFrame,
+    required void Function(InputImage frame) onFrame,
+    required void Function(Object error) onFrameError,
+  }) async {
     calls.add('start');
+    _wantsFrame = wantsFrame;
     _onFrame = onFrame;
+    _onFrameError = onFrameError;
   }
 
   @override
   Future<void> stopStream() async {
     calls.add('stopStream');
-    _onFrame = null;
+    _wantsFrame = null;
   }
 
   @override
@@ -54,14 +63,22 @@ class _FakeFrameSource implements CameraFrameSource {
   Future<void> close() async {
     calls.add('close');
     opened = false;
-    _onFrame = null;
+    _wantsFrame = null;
   }
 
   @override
   Widget buildPreview(BuildContext context) =>
       const SizedBox(key: ValueKey('fake-camera-preview'));
 
-  void frame() => _onFrame?.call(_image);
+  /// Frame della fotocamera: convertito solo se il recognizer lo vuole.
+  void frame() {
+    if (_wantsFrame?.call() ?? false) _onFrame!(_image);
+  }
+
+  /// Frame non convertibile (formato non supportato).
+  void badFrame() {
+    if (_wantsFrame?.call() ?? false) _onFrameError!(UnsupportedError('x'));
+  }
 }
 
 final _image = InputImage.fromBytes(
@@ -85,17 +102,41 @@ class _ScriptedReader implements OcrTextReader {
   Completer<void>? gate;
   bool fail = false;
 
+  /// Se impostato, ogni lettura aspetta un proprio completer (aggiunto
+  /// qui), così le letture finiscono nell'ordine scelto dal test.
+  List<Completer<void>>? perRead;
+
+  /// Se impostato, sostituisce [script]: frame con posizioni per rotazione
+  /// dei metadati (ML Kit legge solo con la rotazione giusta).
+  OcrFrame Function(InputImageRotation rotation)? frames;
+  final List<InputImageRotation> rotations = [];
+
   @override
   Future<OcrFrame> read(InputImage image) async {
+    rotations.add(image.metadata!.rotation);
     final text = script[reads % script.length];
     reads++;
     if (gate != null) await gate!.future;
+    final own = perRead;
+    if (own != null) {
+      final c = Completer<void>();
+      own.add(c);
+      await c.future;
+    }
     if (fail) throw StateError('OCR');
+    final f = frames;
+    if (f != null) return f(image.metadata!.rotation);
     return OcrFrame.fromText(text);
   }
 
+  /// Se impostato, [close] resta in sospeso (riconoscitore bloccato).
+  Completer<void>? closeGate;
+
   @override
-  Future<void> close() async => closed = true;
+  Future<void> close() async {
+    closed = true;
+    if (closeGate != null) await closeGate!.future;
+  }
 }
 
 /// Resolver che resta in sospeso finché il test non completa [gate].
@@ -112,6 +153,42 @@ class _GatedResolver extends CardResolver {
 }
 
 const _rhysticText = 'Rhystic Study 2U\nEnchantment\n025/271 R\nWOT • EN';
+
+/// Una carta con posizioni, in alto a sinistra del frame.
+OcrFrame grid1(List<PrintedLine> card) =>
+    scene([PlacedCard(card, origin: const OcrPoint(60, 120), pxPerMm: 8)]);
+
+int processedFramesOf(MlKitCardRecognizer r) => r.processedFrames;
+
+/// Conta le ricerche per nome (le ricerche fuzzy remote di Scryfall nel
+/// catalogo vero).
+class _SuggestCountingCatalog extends FakeCatalogRepository {
+  final List<String> queries = [];
+
+  @override
+  Future<List<String>> suggestNames(String query, {int limit = 10}) {
+    if (query != 'a') queries.add(query);
+    return super.suggestNames(query, limit: limit);
+  }
+}
+
+class _CountingCatalog extends FakeCatalogRepository {
+  int lookups = 0;
+
+  @override
+  Future<CardPrint?> printBySetAndNumber(
+    String setCode,
+    String collectorNumber, {
+    CardLanguage? language,
+  }) {
+    lookups++;
+    return super.printBySetAndNumber(
+      setCode,
+      collectorNumber,
+      language: language,
+    );
+  }
+}
 
 void main() {
   late _FakeFrameSource source;
@@ -130,6 +207,8 @@ void main() {
       frameSource: source,
       textReader: reader,
       stabilizer: ScanStabilizer(cooldown: Duration.zero),
+      minFrameInterval: const Duration(milliseconds: 300),
+      timingLogs: false,
       clock: () => now,
     );
     emitted = [];
@@ -172,9 +251,10 @@ void main() {
     },
   );
 
-  test('3 frame concordi → una carta risolta, poi niente doppioni', () async {
+  test('2 frame concordi (lettura forte) → una carta risolta, poi niente '
+      'doppioni', () async {
     await recognizer.start();
-    await frames(2);
+    await frames(1);
     expect(emitted, isEmpty);
     await frames(1);
     await pumpEventQueue();
@@ -219,7 +299,7 @@ void main() {
 
   test('nessuna carta dopo stop', () async {
     await recognizer.start();
-    await frames(2);
+    await frames(1);
     await recognizer.stop();
     await frames(3);
     expect(emitted, isEmpty);
@@ -277,6 +357,7 @@ void main() {
         textReader: reader,
         stabilizer: ScanStabilizer(cooldown: Duration.zero),
         resolver: resolver,
+        timingLogs: false,
         clock: () => now,
       );
       final got = <RecognizedCard>[];
@@ -311,11 +392,13 @@ void main() {
       await recognizer.start();
       await frames(6);
       expect(emitted, hasLength(1));
-      // Tolta e rimessa: è una seconda copia.
+      // Tolta e rimessa: è una seconda copia (assente per qualche frame
+      // nella sua rotazione; i frame di prova di altre rotazioni non
+      // contano).
       reader.script
         ..clear()
         ..add('');
-      await frames(3);
+      await frames(5);
       reader.script
         ..clear()
         ..add(_rhysticText);
@@ -324,4 +407,416 @@ void main() {
       expect(emitted, hasLength(2));
     },
   );
+
+  group('più carte', () {
+    OcrFrame grid(List<List<PrintedLine>> cards) => scene([
+      for (final (i, c) in cards.indexed)
+        PlacedCard(
+          c,
+          origin: OcrPoint(30 + (i % 2) * 65 * 6.0, 200 + (i ~/ 2) * 90 * 6.0),
+          pxPerMm: 6,
+        ),
+    ]);
+
+    test('tre carte nello stesso frame → tre carte, una volta sola', () async {
+      final three = grid([rhysticCard(), titheCard(), beastCard()]);
+      reader.frames = (_) => three;
+      await recognizer.start();
+      await frames(2);
+      await pumpEventQueue();
+      expect(emitted.map((c) => c.best), [
+        DemoData.rhysticStudy,
+        DemoData.smotheringTithe,
+        DemoData.beastWithin,
+      ]);
+      await frames(10);
+      expect(emitted, hasLength(3));
+    });
+
+    test('carte che entrano una dopo l\'altra e una che esce', () async {
+      reader.frames = (_) => grid([rhysticCard()]);
+      await recognizer.start();
+      await frames(2);
+      reader.frames = (_) => grid([rhysticCard(), titheCard()]);
+      await frames(3);
+      await pumpEventQueue();
+      expect(emitted.map((c) => c.best), [
+        DemoData.rhysticStudy,
+        DemoData.smotheringTithe,
+      ]);
+      // Rhystic esce (resta Tithe in seconda posizione), poi rientra.
+      final titheOnly = scene([
+        PlacedCard(titheCard(), origin: const OcrPoint(420, 200), pxPerMm: 6),
+      ]);
+      reader.frames = (_) => titheOnly;
+      await frames(6);
+      expect(emitted, hasLength(2));
+      reader.frames = (_) => grid([rhysticCard(), titheCard()]);
+      await frames(3);
+      await pumpEventQueue();
+      expect(emitted.map((c) => c.best?.oracleName), [
+        'Rhystic Study',
+        'Smothering Tithe',
+        'Rhystic Study',
+      ]);
+    });
+
+    test('due copie della stessa carta inquadrate insieme', () async {
+      reader.frames = (_) => grid([rhysticCard(), rhysticCard()]);
+      await recognizer.start();
+      await frames(2);
+      await pumpEventQueue();
+      expect(emitted.map((c) => c.best), [
+        DemoData.rhysticStudy,
+        DemoData.rhysticStudy,
+      ]);
+      await frames(6);
+      expect(emitted, hasLength(2));
+    });
+  });
+
+  test('OCR della sessione precedente che finisce dopo il riavvio: '
+      'sempre un solo OCR in corso', () async {
+    reader.perRead = [];
+    await recognizer.start();
+    await frames(1);
+    expect(reader.reads, 1);
+    await recognizer.stop();
+    await recognizer.start();
+    await frames(1);
+    expect(reader.reads, 2);
+    // Finisce l'OCR vecchio mentre quello nuovo è in corso.
+    reader.perRead![0].complete();
+    await pumpEventQueue();
+    await frames(1);
+    expect(reader.reads, 2, reason: 'due OCR insieme');
+    reader.perRead![1].complete();
+    await pumpEventQueue();
+    await frames(1);
+    expect(reader.reads, 3);
+    for (final c in reader.perRead!) {
+      if (!c.isCompleted) c.complete();
+    }
+    reader.perRead = null;
+  });
+
+  group('orientamento', () {
+    test(
+      'carta dritta: nessuna rotazione di prova finché non è accettata',
+      () async {
+        // Come ML Kit: la carta dritta si legge solo con la rotazione giusta.
+        reader.frames = (rotation) =>
+            rotation == InputImageRotation.rotation90deg
+            ? grid1(rhysticCard())
+            : OcrFrame.empty;
+        await recognizer.start();
+        await frames(2);
+        await pumpEventQueue();
+        expect(emitted, hasLength(1));
+        expect(
+          reader.rotations,
+          everyElement(InputImageRotation.rotation90deg),
+        );
+        // Poi, con tutto accettato, una prova ogni 4 frame (carte orientate
+        // diversamente sul tavolo); la carta resta bloccata.
+        await frames(8);
+        final tried = reader.rotations.where(
+          (r) => r != InputImageRotation.rotation90deg,
+        );
+        expect(tried.length, inInclusiveRange(1, 3));
+        expect(emitted, hasLength(1));
+      },
+    );
+
+    test('carta capovolta: trovata riprovando con +180° nei frame '
+        'successivi, un OCR per frame', () async {
+      // ML Kit legge la carta solo con la rotazione giusta (90 + 180).
+      reader.frames = (rotation) =>
+          rotation == InputImageRotation.rotation270deg
+          ? grid1(rhysticCard())
+          : OcrFrame.empty;
+      await recognizer.start();
+      await frames(12);
+      await pumpEventQueue();
+      expect(emitted.single.best, DemoData.rhysticStudy);
+      expect(reader.reads, processedFramesOf(recognizer));
+      expect(
+        reader.rotations.toSet(),
+        containsAll([
+          InputImageRotation.rotation90deg,
+          InputImageRotation.rotation180deg,
+          InputImageRotation.rotation270deg,
+        ]),
+      );
+      // Trovata la rotazione giusta, si resta lì.
+      final before = reader.rotations.length;
+      await frames(3);
+      expect(
+        reader.rotations.sublist(before),
+        everyElement(InputImageRotation.rotation270deg),
+      );
+    });
+  });
+
+  group('velocità', () {
+    test('senza intervallo minimo: il frame dopo parte appena finisce '
+        'l\'OCR', () async {
+      final r = MlKitCardRecognizer(
+        catalog: FakeCatalogRepository(),
+        frameSource: source,
+        textReader: reader,
+        timingLogs: false,
+        clock: () => now,
+      );
+      addTearDown(r.dispose);
+      reader.gate = Completer<void>();
+      await r.start();
+      source
+        ..frame()
+        ..frame()
+        ..frame();
+      expect(reader.reads, 1);
+      expect(r.droppedFrames, 2);
+      reader.gate!.complete();
+      reader.gate = null;
+      await pumpEventQueue();
+      source.frame();
+      await pumpEventQueue();
+      expect(reader.reads, 2);
+    });
+
+    test('i frame scartati non vengono convertiti', () async {
+      reader.gate = Completer<void>();
+      await recognizer.start();
+      await frames(1);
+      // Durante l'OCR: badFrame non arriva a onFrameError (scartato prima).
+      for (var i = 0; i < 10; i++) {
+        source.badFrame();
+      }
+      expect(recognizer.health, RecognizerHealth.ok);
+      reader.gate!.complete();
+      reader.gate = null;
+    });
+
+    test('testo attorno diverso a ogni frame: nessuna ricerca per nome '
+        'anticipata', () async {
+      final catalog = _SuggestCountingCatalog();
+      final noisy = _ScriptedReader([
+        'Booster Night Alpha',
+        'Tavolo Verde Grande',
+        'Mazzo Blu Rosso',
+        'Torneo Del Sabato',
+        'Scatola Nera Lucida',
+        'Bustine Gioco Carte',
+      ]);
+      final r = MlKitCardRecognizer(
+        catalog: catalog,
+        frameSource: source,
+        textReader: noisy,
+        timingLogs: false,
+        clock: () => now,
+      );
+      addTearDown(r.dispose);
+      await r.start();
+      await frames(6);
+      await pumpEventQueue();
+      expect(noisy.reads, 6);
+      expect(catalog.queries, isEmpty);
+    });
+
+    test('titolo senza riga collezionista: cercato dal secondo frame '
+        'concorde', () async {
+      final catalog = _SuggestCountingCatalog();
+      final titleOnly = _ScriptedReader(['Rhystic Study\nEnchantment']);
+      final r = MlKitCardRecognizer(
+        catalog: catalog,
+        frameSource: source,
+        textReader: titleOnly,
+        timingLogs: false,
+        clock: () => now,
+      );
+      addTearDown(r.dispose);
+      final got = <RecognizedCard>[];
+      final s = r.recognitions.listen(got.add);
+      addTearDown(s.cancel);
+      await r.start();
+      await frames(1);
+      await pumpEventQueue();
+      expect(catalog.queries, isEmpty);
+      await frames(1);
+      await pumpEventQueue();
+      expect(catalog.queries, isNotEmpty);
+      await frames(1);
+      await pumpEventQueue();
+      expect(got.single.best, DemoData.rhysticStudy);
+    });
+
+    test('la stampa viene cercata già dalla prima lettura', () async {
+      final catalog = _CountingCatalog();
+      final r = MlKitCardRecognizer(
+        catalog: catalog,
+        frameSource: source,
+        textReader: reader,
+        timingLogs: false,
+        clock: () => now,
+      );
+      addTearDown(r.dispose);
+      await r.start();
+      await frames(1);
+      await pumpEventQueue();
+      expect(catalog.lookups, greaterThan(0));
+    });
+  });
+
+  group('stato del riconoscimento', () {
+    late List<RecognizerHealth> changes;
+    StreamSubscription<RecognizerHealth>? hs;
+
+    setUp(() {
+      changes = [];
+      hs = recognizer.healthChanges.listen(changes.add);
+    });
+    tearDown(() => hs?.cancel());
+
+    test('errori OCR ripetuti → avviso; poi si riprende da solo', () async {
+      reader.fail = true;
+      await recognizer.start();
+      await frames(4);
+      expect(recognizer.health, RecognizerHealth.ok);
+      await frames(1);
+      expect(recognizer.health, RecognizerHealth.textRecognitionFailing);
+      reader.fail = false;
+      await frames(1);
+      expect(recognizer.health, RecognizerHealth.ok);
+      expect(changes, [
+        RecognizerHealth.textRecognitionFailing,
+        RecognizerHealth.ok,
+      ]);
+    });
+
+    test('errori isolati: nessun avviso', () async {
+      await recognizer.start();
+      for (var i = 0; i < 20; i++) {
+        reader.fail = i.isEven;
+        await frames(1);
+      }
+      expect(changes, isEmpty);
+    });
+
+    test('pochi errori ma nessuna lettura per secondi → avviso', () async {
+      reader.fail = true;
+      await recognizer.start();
+      await frames(2, step: const Duration(seconds: 2));
+      expect(recognizer.health, RecognizerHealth.textRecognitionFailing);
+    });
+
+    test('frame non convertibili → avviso di formato', () async {
+      await recognizer.start();
+      for (var i = 0; i < 5; i++) {
+        now = now.add(const Duration(milliseconds: 400));
+        source.badFrame();
+      }
+      expect(recognizer.health, RecognizerHealth.unsupportedFrames);
+      await frames(1);
+      expect(recognizer.health, RecognizerHealth.ok);
+    });
+
+    test('nessun frame dalla fotocamera → avviso; sparisce col primo '
+        'frame', () async {
+      await recognizer.start();
+      now = now.add(const Duration(seconds: 2));
+      recognizer.checkHealth();
+      expect(recognizer.health, RecognizerHealth.ok);
+      now = now.add(const Duration(seconds: 2));
+      recognizer.checkHealth();
+      expect(recognizer.health, RecognizerHealth.noFrames);
+      await frames(1);
+      expect(recognizer.health, RecognizerHealth.ok);
+    });
+
+    test('stop riporta ok', () async {
+      reader.fail = true;
+      await recognizer.start();
+      await frames(5);
+      expect(recognizer.health.isOk, isFalse);
+      await recognizer.stop();
+      expect(recognizer.health, RecognizerHealth.ok);
+    });
+
+    test('OCR bloccato (nessuna risposta) → avviso; Riprova ricrea il '
+        'riconoscitore e riparte', () async {
+      final created = <_ScriptedReader>[];
+      final r = MlKitCardRecognizer(
+        catalog: FakeCatalogRepository(),
+        frameSource: source,
+        textReaderFactory: () {
+          final rd = _ScriptedReader([_rhysticText]);
+          // Il primo non risponde mai, nemmeno alla chiusura.
+          if (created.isEmpty) {
+            rd
+              ..gate = Completer<void>()
+              ..closeGate = Completer<void>();
+          }
+          created.add(rd);
+          return rd;
+        },
+        minFrameInterval: const Duration(milliseconds: 300),
+        timingLogs: false,
+        clock: () => now,
+      );
+      addTearDown(r.dispose);
+      final got = <RecognizedCard>[];
+      final s = r.recognitions.listen(got.add);
+      addTearDown(s.cancel);
+      await r.start();
+      await frames(10);
+      expect(created.single.reads, 1);
+      expect(r.health, RecognizerHealth.ok);
+      await frames(10);
+      r.checkHealth();
+      expect(r.health, RecognizerHealth.textRecognitionFailing);
+      await r.stop();
+      await r.start();
+      expect(created.first.closed, isTrue);
+      await frames(2);
+      await pumpEventQueue();
+      expect(created, hasLength(2));
+      expect(r.health, RecognizerHealth.ok);
+      expect(got, hasLength(1));
+    });
+
+    test(
+      'Riprova (stop + start) dopo errori OCR: riconoscitore nuovo',
+      () async {
+        final created = <_ScriptedReader>[];
+        final r = MlKitCardRecognizer(
+          catalog: FakeCatalogRepository(),
+          frameSource: source,
+          textReaderFactory: () {
+            final rd = _ScriptedReader([_rhysticText])..fail = created.isEmpty;
+            created.add(rd);
+            return rd;
+          },
+          minFrameInterval: const Duration(milliseconds: 300),
+          timingLogs: false,
+          clock: () => now,
+        );
+        addTearDown(r.dispose);
+        final got = <RecognizedCard>[];
+        final s = r.recognitions.listen(got.add);
+        addTearDown(s.cancel);
+        await r.start();
+        await frames(5);
+        expect(r.health, RecognizerHealth.textRecognitionFailing);
+        await r.stop();
+        await r.start();
+        expect(created.first.closed, isTrue);
+        await frames(2);
+        await pumpEventQueue();
+        expect(created, hasLength(2));
+        expect(r.health, RecognizerHealth.ok);
+        expect(got, hasLength(1));
+      },
+    );
+  });
 }

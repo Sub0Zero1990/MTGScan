@@ -193,3 +193,27 @@ Uint8List yuv420ToNv21(RawCameraFrame frame) {
   }
   return out;
 }
+
+/// Lo stesso frame con la rotazione dei metadati aumentata di [degrees]
+/// (multiplo di 90): ML Kit legge così il testo di una carta di traverso o
+/// capovolta. Nessuna copia dei byte. Le immagini senza metadati (file)
+/// restano come sono. Su iOS il plugin ricava la rotazione dal buffer e la
+/// ignora: lì vale solo la lettura dritta.
+InputImage withExtraRotation(InputImage image, int degrees) {
+  final metadata = image.metadata;
+  final bytes = image.bytes;
+  if (degrees % 360 == 0 || metadata == null || bytes == null) return image;
+  final rotation = InputImageRotationValue.fromRawValue(
+    (metadata.rotation.rawValue + degrees) % 360,
+  );
+  if (rotation == null) return image;
+  return InputImage.fromBytes(
+    bytes: bytes,
+    metadata: InputImageMetadata(
+      size: metadata.size,
+      rotation: rotation,
+      format: metadata.format,
+      bytesPerRow: metadata.bytesPerRow,
+    ),
+  );
+}
