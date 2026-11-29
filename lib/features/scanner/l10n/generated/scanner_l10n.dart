@@ -315,6 +315,144 @@ abstract class ScannerL10n {
   /// In it, this message translates to:
   /// **'Tutte le carte sono state confermate'**
   String get confirmDone;
+
+  /// No description provided for @scannerAimCard.
+  ///
+  /// In it, this message translates to:
+  /// **'Inquadra la carta, riga in basso compresa'**
+  String get scannerAimCard;
+
+  /// No description provided for @scannerAdded.
+  ///
+  /// In it, this message translates to:
+  /// **'{name} aggiunta all\'inventario'**
+  String scannerAdded(String name);
+
+  /// No description provided for @scannerSetAndNumber.
+  ///
+  /// In it, this message translates to:
+  /// **'{set} · n. {number}'**
+  String scannerSetAndNumber(String set, String number);
+
+  /// No description provided for @scannerCardDetails.
+  ///
+  /// In it, this message translates to:
+  /// **'{language} · {foil} · {condition}'**
+  String scannerCardDetails(String language, String foil, String condition);
+
+  /// No description provided for @scannerQueueEmpty.
+  ///
+  /// In it, this message translates to:
+  /// **'Le carte riconosciute finiscono qui: le rivedi alla fine.'**
+  String get scannerQueueEmpty;
+
+  /// No description provided for @scannerLotEmpty.
+  ///
+  /// In it, this message translates to:
+  /// **'Le carte vanno dritte nel lotto bulk, senza conferma.'**
+  String get scannerLotEmpty;
+
+  /// No description provided for @scannerTorchOn.
+  ///
+  /// In it, this message translates to:
+  /// **'Accendi il flash'**
+  String get scannerTorchOn;
+
+  /// No description provided for @scannerTorchOff.
+  ///
+  /// In it, this message translates to:
+  /// **'Spegni il flash'**
+  String get scannerTorchOff;
+
+  /// No description provided for @scannerOpenSettings.
+  ///
+  /// In it, this message translates to:
+  /// **'Apri impostazioni'**
+  String get scannerOpenSettings;
+
+  /// No description provided for @scannerCameraRestricted.
+  ///
+  /// In it, this message translates to:
+  /// **'La fotocamera è bloccata dalle restrizioni del telefono.'**
+  String get scannerCameraRestricted;
+
+  /// No description provided for @scannerCameraError.
+  ///
+  /// In it, this message translates to:
+  /// **'Non riesco ad avviare la fotocamera.'**
+  String get scannerCameraError;
+
+  /// No description provided for @scannerRetry.
+  ///
+  /// In it, this message translates to:
+  /// **'Riprova'**
+  String get scannerRetry;
+
+  /// No description provided for @confirmSetAndNumber.
+  ///
+  /// In it, this message translates to:
+  /// **'{set} · {number}'**
+  String confirmSetAndNumber(String set, String number);
+
+  /// No description provided for @confirmNoLocation.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessuna'**
+  String get confirmNoLocation;
+
+  /// No description provided for @confirmChooseLanguage.
+  ///
+  /// In it, this message translates to:
+  /// **'Lingua della carta'**
+  String get confirmChooseLanguage;
+
+  /// No description provided for @confirmPageTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Pagina del binder'**
+  String get confirmPageTitle;
+
+  /// No description provided for @confirmPageHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Numero di pagina (facoltativo)'**
+  String get confirmPageHint;
+
+  /// No description provided for @confirmPageNone.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessuna pagina'**
+  String get confirmPageNone;
+
+  /// No description provided for @confirmPageSave.
+  ///
+  /// In it, this message translates to:
+  /// **'Salva'**
+  String get confirmPageSave;
+
+  /// No description provided for @confirmEmpty.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessuna carta da confermare'**
+  String get confirmEmpty;
+
+  /// No description provided for @confirmRemaining.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 carta resta da confermare: la ritrovi in Home.} other{{count} carte restano da confermare: le ritrovi in Home.}}'**
+  String confirmRemaining(int count);
+
+  /// No description provided for @confirmClose.
+  ///
+  /// In it, this message translates to:
+  /// **'Chiudi'**
+  String get confirmClose;
+
+  /// No description provided for @confirmNoPrice.
+  ///
+  /// In it, this message translates to:
+  /// **'Prezzo non disponibile'**
+  String get confirmNoPrice;
 }
 
 class _ScannerL10nDelegate extends LocalizationsDelegate<ScannerL10n> {
