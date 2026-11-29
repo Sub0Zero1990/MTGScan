@@ -135,6 +135,42 @@ abstract class CatalogL10n {
   /// In it, this message translates to:
   /// **'Aggiornamento dell\'indice dei nomi…'**
   String get catalogIndexUpdating;
+
+  /// No description provided for @catalogSearchEmpty.
+  ///
+  /// In it, this message translates to:
+  /// **'Scrivi il nome di una carta, anche in italiano o con qualche errore.'**
+  String get catalogSearchEmpty;
+
+  /// No description provided for @catalogSuggestions.
+  ///
+  /// In it, this message translates to:
+  /// **'Carte'**
+  String get catalogSuggestions;
+
+  /// No description provided for @catalogPrintsCount.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 stampa} other{{count} stampe}}'**
+  String catalogPrintsCount(int count);
+
+  /// Riga sotto il nome della stampa: codice set, collector number, lingua (es. WOT · n. 25 · IT).
+  ///
+  /// In it, this message translates to:
+  /// **'{set} · n. {number} · {language}'**
+  String catalogPrintSubtitle(String set, String number, String language);
+
+  /// No description provided for @catalogPriceTrend.
+  ///
+  /// In it, this message translates to:
+  /// **'trend'**
+  String get catalogPriceTrend;
+
+  /// No description provided for @catalogChangeCard.
+  ///
+  /// In it, this message translates to:
+  /// **'Cambia carta'**
+  String get catalogChangeCard;
 }
 
 class _CatalogL10nDelegate extends LocalizationsDelegate<CatalogL10n> {

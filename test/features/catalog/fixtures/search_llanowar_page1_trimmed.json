@@ -1,0 +1,473 @@
+{
+ "object": "list",
+ "total_cards": 187,
+ "has_more": true,
+ "next_page": "https://api.scryfall.com/cards/search?dir=desc&format=json&include_extras=false&include_multilingual=true&include_variations=false&order=released&page=2&q=%21%22llanowar+elves%22&unique=prints",
+ "data": [
+  {
+   "object": "card",
+   "id": "5368ce20-0970-4630-8c46-439db2231a39",
+   "oracle_id": "68954295-54e3-4303-a6bc-fc4547a4e3a3",
+   "multiverse_ids": [],
+   "mtgo_id": 155270,
+   "tcgplayer_id": 719141,
+   "cardmarket_id": 910658,
+   "name": "Llanowar Elves",
+   "lang": "en",
+   "released_at": "2026-10-02",
+   "uri": "https://api.scryfall.com/cards/5368ce20-0970-4630-8c46-439db2231a39",
+   "scryfall_uri": "https://scryfall.com/card/fdc/213/llanowar-elves?utm_source=api",
+   "layout": "normal",
+   "highres_image": true,
+   "image_status": "highres_scan",
+   "image_updated_at": "2026-09-18T17:41:24Z",
+   "image_uris": {
+    "small": "https://cards.scryfall.io/small/front/5/3/5368ce20-0970-4630-8c46-439db2231a39.jpg?1789753284",
+    "normal": "https://cards.scryfall.io/normal/front/5/3/5368ce20-0970-4630-8c46-439db2231a39.jpg?1789753284",
+    "large": "https://cards.scryfall.io/large/front/5/3/5368ce20-0970-4630-8c46-439db2231a39.jpg?1789753284",
+    "png": "https://cards.scryfall.io/png/front/5/3/5368ce20-0970-4630-8c46-439db2231a39.png?1789753284",
+    "art_crop": "https://cards.scryfall.io/art_crop/front/5/3/5368ce20-0970-4630-8c46-439db2231a39.jpg?1789753284",
+    "border_crop": "https://cards.scryfall.io/border_crop/front/5/3/5368ce20-0970-4630-8c46-439db2231a39.jpg?1789753284",
+    "thumb": "https://cards.scryfall.io/thumb/front/5/3/5368ce20-0970-4630-8c46-439db2231a39.webp?1789753284",
+    "grid": "https://cards.scryfall.io/grid/front/5/3/5368ce20-0970-4630-8c46-439db2231a39.webp?1789753284",
+    "display": "https://cards.scryfall.io/display/front/5/3/5368ce20-0970-4630-8c46-439db2231a39.webp?1789753284",
+    "art": "https://cards.scryfall.io/art/front/5/3/5368ce20-0970-4630-8c46-439db2231a39.webp?1789753284",
+    "crop": "https://cards.scryfall.io/crop/front/5/3/5368ce20-0970-4630-8c46-439db2231a39.webp?1789753284",
+    "jpeg": "https://cards.scryfall.io/normal/front/5/3/5368ce20-0970-4630-8c46-439db2231a39.jpg?1789753284"
+   },
+   "mana_cost": "{G}",
+   "cmc": 1.0,
+   "type_line": "Creature — Elf Druid",
+   "oracle_text": "{T}: Add {G}.",
+   "power": "1",
+   "toughness": "1",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [],
+   "produced_mana": [
+    "G"
+   ],
+   "all_parts": [
+    {
+     "object": "related_card",
+     "id": "5368ce20-0970-4630-8c46-439db2231a39",
+     "component": "combo_piece",
+     "name": "Llanowar Elves",
+     "type_line": "Creature — Elf Druid",
+     "uri": "https://api.scryfall.com/cards/5368ce20-0970-4630-8c46-439db2231a39"
+    },
+    {
+     "object": "related_card",
+     "id": "8ef95e7a-9f07-41f8-908b-2df93e03d391",
+     "component": "combo_piece",
+     "name": "Marwyn's Kindred",
+     "type_line": "Sorcery",
+     "uri": "https://api.scryfall.com/cards/8ef95e7a-9f07-41f8-908b-2df93e03d391"
+    }
+   ],
+   "legalities": {
+    "standard": "legal",
+    "future": "legal",
+    "historic": "legal",
+    "timeless": "legal",
+    "gladiator": "legal",
+    "pioneer": "legal",
+    "modern": "legal",
+    "legacy": "legal",
+    "pauper": "legal",
+    "vintage": "legal",
+    "penny": "not_legal",
+    "commander": "legal",
+    "oathbreaker": "legal",
+    "standardbrawl": "legal",
+    "brawl": "legal",
+    "competitivebrawl": "legal",
+    "alchemy": "legal",
+    "paupercommander": "legal",
+    "duel": "legal",
+    "oldschool": "not_legal",
+    "premodern": "legal",
+    "predh": "legal",
+    "tlr": "legal"
+   },
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "reserved": false,
+   "game_changer": false,
+   "foil": false,
+   "nonfoil": true,
+   "finishes": [
+    "nonfoil"
+   ],
+   "oversized": false,
+   "promo": false,
+   "reprint": true,
+   "variation": false,
+   "set_id": "2a0b24ac-7614-4a08-b58a-b64f7c173361",
+   "set": "fdc",
+   "set_name": "Foundations Commander",
+   "set_type": "commander",
+   "set_uri": "https://api.scryfall.com/sets/2a0b24ac-7614-4a08-b58a-b64f7c173361",
+   "set_search_uri": "https://api.scryfall.com/cards/search?order=set&q=e%3Afdc&unique=prints",
+   "scryfall_set_uri": "https://scryfall.com/sets/fdc?utm_source=api",
+   "rulings_uri": "https://api.scryfall.com/cards/5368ce20-0970-4630-8c46-439db2231a39/rulings",
+   "prints_search_uri": "https://api.scryfall.com/cards/search?order=released&q=oracleid%3A68954295-54e3-4303-a6bc-fc4547a4e3a3&unique=prints",
+   "collector_number": "213",
+   "digital": false,
+   "rarity": "common",
+   "flavor_text": "\"This forest is your birthright. From now until your final breath, you and Llanowar are bound. Keep each other safe.\"",
+   "card_back_id": "0aeebaf5-8c7d-4636-9e82-8c27447861f7",
+   "artist": "Eric Wilkerson",
+   "artist_ids": [
+    "525ec49d-a7c8-4ddc-96aa-58cf5ad5e937"
+   ],
+   "illustration_id": "6f1e5aa5-d71f-481e-b6ca-461390eafb50",
+   "border_color": "black",
+   "frame": "2015",
+   "full_art": false,
+   "textless": false,
+   "booster": false,
+   "story_spotlight": false,
+   "edhrec_rank": 54,
+   "penny_rank": 289,
+   "prices": {
+    "usd": "0.30",
+    "usd_foil": null,
+    "usd_etched": null,
+    "eur": "0.37",
+    "eur_foil": null,
+    "tix": "0.02"
+   },
+   "related_uris": {
+    "tcgplayer_infinite_articles": "https://partner.tcgplayer.com/c/4931599/1830156/21018?subId1=api&trafcat=tcgplayer.com%2Fsearch%2Farticles&u=https%3A%2F%2Fwww.tcgplayer.com%2Fsearch%2Farticles%3FproductLineName%3Dmagic%26q%3DLlanowar%2BElves",
+    "tcgplayer_infinite_decks": "https://partner.tcgplayer.com/c/4931599/1830156/21018?subId1=api&trafcat=tcgplayer.com%2Fsearch%2Fdecks&u=https%3A%2F%2Fwww.tcgplayer.com%2Fsearch%2Fdecks%3FproductLineName%3Dmagic%26q%3DLlanowar%2BElves",
+    "edhrec": "https://edhrec.com/route/?cc=Llanowar+Elves"
+   },
+   "purchase_uris": {
+    "tcgplayer": "https://partner.tcgplayer.com/c/4931599/1830156/21018?subId1=api&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F719141%3Fpage%3D1",
+    "cardmarket": "https://www.cardmarket.com/en/Magic/Products?idProduct=910658&referrer=scryfall&utm_campaign=card_prices&utm_medium=text&utm_source=scryfall",
+    "cardhoarder": "https://www.cardhoarder.com/cards/155270?affiliate_id=scryfall&ref=card-profile&utm_campaign=affiliate&utm_medium=card&utm_source=scryfall"
+   }
+  },
+  {
+   "object": "card",
+   "id": "3a44f43a-82c6-421c-8d9b-174c903cdd6b",
+   "oracle_id": "68954295-54e3-4303-a6bc-fc4547a4e3a3",
+   "multiverse_ids": [],
+   "tcgplayer_id": 715127,
+   "cardmarket_id": 906434,
+   "name": "Llanowar Elves",
+   "printed_name": "LLANOWAR ELVES",
+   "lang": "en",
+   "released_at": "2026-09-02",
+   "uri": "https://api.scryfall.com/cards/3a44f43a-82c6-421c-8d9b-174c903cdd6b",
+   "scryfall_uri": "https://scryfall.com/card/slz/323/llanowar-elves?utm_source=api",
+   "layout": "normal",
+   "highres_image": true,
+   "image_status": "highres_scan",
+   "image_updated_at": "2026-08-25T12:39:56Z",
+   "image_uris": {
+    "small": "https://cards.scryfall.io/small/front/3/a/3a44f43a-82c6-421c-8d9b-174c903cdd6b.jpg?1787661596",
+    "normal": "https://cards.scryfall.io/normal/front/3/a/3a44f43a-82c6-421c-8d9b-174c903cdd6b.jpg?1787661596",
+    "large": "https://cards.scryfall.io/large/front/3/a/3a44f43a-82c6-421c-8d9b-174c903cdd6b.jpg?1787661596",
+    "png": "https://cards.scryfall.io/png/front/3/a/3a44f43a-82c6-421c-8d9b-174c903cdd6b.png?1787661596",
+    "art_crop": "https://cards.scryfall.io/art_crop/front/3/a/3a44f43a-82c6-421c-8d9b-174c903cdd6b.jpg?1787661596",
+    "border_crop": "https://cards.scryfall.io/border_crop/front/3/a/3a44f43a-82c6-421c-8d9b-174c903cdd6b.jpg?1787661596",
+    "thumb": "https://cards.scryfall.io/thumb/front/3/a/3a44f43a-82c6-421c-8d9b-174c903cdd6b.webp?1787661596",
+    "grid": "https://cards.scryfall.io/grid/front/3/a/3a44f43a-82c6-421c-8d9b-174c903cdd6b.webp?1787661596",
+    "display": "https://cards.scryfall.io/display/front/3/a/3a44f43a-82c6-421c-8d9b-174c903cdd6b.webp?1787661596",
+    "art": "https://cards.scryfall.io/art/front/3/a/3a44f43a-82c6-421c-8d9b-174c903cdd6b.webp?1787661596",
+    "crop": "https://cards.scryfall.io/crop/front/3/a/3a44f43a-82c6-421c-8d9b-174c903cdd6b.webp?1787661596",
+    "jpeg": "https://cards.scryfall.io/normal/front/3/a/3a44f43a-82c6-421c-8d9b-174c903cdd6b.jpg?1787661596"
+   },
+   "mana_cost": "{G}",
+   "cmc": 1.0,
+   "type_line": "Creature — Elf Druid",
+   "printed_type_line": "SUMMON ELF DRUID",
+   "oracle_text": "{T}: Add {G}.",
+   "printed_text": "TAP: ADD G",
+   "power": "1",
+   "toughness": "1",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [],
+   "produced_mana": [
+    "G"
+   ],
+   "all_parts": [
+    {
+     "object": "related_card",
+     "id": "3a44f43a-82c6-421c-8d9b-174c903cdd6b",
+     "component": "combo_piece",
+     "name": "Llanowar Elves",
+     "type_line": "Creature — Elf Druid",
+     "uri": "https://api.scryfall.com/cards/3a44f43a-82c6-421c-8d9b-174c903cdd6b"
+    },
+    {
+     "object": "related_card",
+     "id": "8ef95e7a-9f07-41f8-908b-2df93e03d391",
+     "component": "combo_piece",
+     "name": "Marwyn's Kindred",
+     "type_line": "Sorcery",
+     "uri": "https://api.scryfall.com/cards/8ef95e7a-9f07-41f8-908b-2df93e03d391"
+    }
+   ],
+   "legalities": {
+    "standard": "legal",
+    "future": "legal",
+    "historic": "legal",
+    "timeless": "legal",
+    "gladiator": "legal",
+    "pioneer": "legal",
+    "modern": "legal",
+    "legacy": "legal",
+    "pauper": "legal",
+    "vintage": "legal",
+    "penny": "not_legal",
+    "commander": "legal",
+    "oathbreaker": "legal",
+    "standardbrawl": "legal",
+    "brawl": "legal",
+    "competitivebrawl": "legal",
+    "alchemy": "legal",
+    "paupercommander": "legal",
+    "duel": "legal",
+    "oldschool": "not_legal",
+    "premodern": "legal",
+    "predh": "legal",
+    "tlr": "legal"
+   },
+   "games": [
+    "paper"
+   ],
+   "reserved": false,
+   "game_changer": false,
+   "foil": false,
+   "nonfoil": true,
+   "finishes": [
+    "nonfoil"
+   ],
+   "oversized": false,
+   "promo": false,
+   "reprint": true,
+   "variation": false,
+   "set_id": "fbbad14d-1d42-4204-ade6-911876dc7c06",
+   "set": "slz",
+   "set_name": "The Zeta Set",
+   "set_type": "box",
+   "set_uri": "https://api.scryfall.com/sets/fbbad14d-1d42-4204-ade6-911876dc7c06",
+   "set_search_uri": "https://api.scryfall.com/cards/search?order=set&q=e%3Aslz&unique=prints",
+   "scryfall_set_uri": "https://scryfall.com/sets/slz?utm_source=api",
+   "rulings_uri": "https://api.scryfall.com/cards/3a44f43a-82c6-421c-8d9b-174c903cdd6b/rulings",
+   "prints_search_uri": "https://api.scryfall.com/cards/search?order=released&q=oracleid%3A68954295-54e3-4303-a6bc-fc4547a4e3a3&unique=prints",
+   "collector_number": "323",
+   "digital": false,
+   "rarity": "common",
+   "card_back_id": "0aeebaf5-8c7d-4636-9e82-8c27447861f7",
+   "artist": "MSCHF",
+   "artist_ids": [
+    "6d831e65-b8be-475f-844d-3cc7049e5834"
+   ],
+   "illustration_id": "c2015eac-5d07-4dbc-8d67-cd67725fe065",
+   "border_color": "black",
+   "frame": "2015",
+   "security_stamp": "oval",
+   "full_art": true,
+   "textless": false,
+   "booster": false,
+   "story_spotlight": false,
+   "edhrec_rank": 54,
+   "penny_rank": 289,
+   "preview": {
+    "source": "Polygon",
+    "source_uri": "https://www.polygon.com/mtg-magic-secret-lair-booster-packs-mschf-zeta-set/",
+    "previewed_at": "2026-08-25"
+   },
+   "prices": {
+    "usd": "63.93",
+    "usd_foil": null,
+    "usd_etched": null,
+    "eur": null,
+    "eur_foil": null,
+    "tix": null
+   },
+   "related_uris": {
+    "tcgplayer_infinite_articles": "https://partner.tcgplayer.com/c/4931599/1830156/21018?subId1=api&trafcat=tcgplayer.com%2Fsearch%2Farticles&u=https%3A%2F%2Fwww.tcgplayer.com%2Fsearch%2Farticles%3FproductLineName%3Dmagic%26q%3DLlanowar%2BElves",
+    "tcgplayer_infinite_decks": "https://partner.tcgplayer.com/c/4931599/1830156/21018?subId1=api&trafcat=tcgplayer.com%2Fsearch%2Fdecks&u=https%3A%2F%2Fwww.tcgplayer.com%2Fsearch%2Fdecks%3FproductLineName%3Dmagic%26q%3DLlanowar%2BElves",
+    "edhrec": "https://edhrec.com/route/?cc=Llanowar+Elves"
+   },
+   "purchase_uris": {
+    "tcgplayer": "https://partner.tcgplayer.com/c/4931599/1830156/21018?subId1=api&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F715127%3Fpage%3D1",
+    "cardmarket": "https://www.cardmarket.com/en/Magic/Products?idProduct=906434&referrer=scryfall&utm_campaign=card_prices&utm_medium=text&utm_source=scryfall",
+    "cardhoarder": "https://www.cardhoarder.com/cards?affiliate_id=scryfall&data%5Bsearch%5D=Llanowar+Elves&ref=card-profile&utm_campaign=affiliate&utm_medium=card&utm_source=scryfall"
+   }
+  },
+  {
+   "object": "card",
+   "id": "97a90e9d-e506-471c-ba47-ec27c8579553",
+   "oracle_id": "68954295-54e3-4303-a6bc-fc4547a4e3a3",
+   "multiverse_ids": [],
+   "tcgplayer_id": 715004,
+   "cardmarket_id": 906433,
+   "name": "Llanowar Elves",
+   "printed_name": "LLANOWAR ELVES",
+   "lang": "en",
+   "released_at": "2026-09-02",
+   "uri": "https://api.scryfall.com/cards/97a90e9d-e506-471c-ba47-ec27c8579553",
+   "scryfall_uri": "https://scryfall.com/card/slz/202/llanowar-elves?utm_source=api",
+   "layout": "normal",
+   "highres_image": true,
+   "image_status": "highres_scan",
+   "image_updated_at": "2026-08-25T12:39:56Z",
+   "image_uris": {
+    "small": "https://cards.scryfall.io/small/front/9/7/97a90e9d-e506-471c-ba47-ec27c8579553.jpg?1787661596",
+    "normal": "https://cards.scryfall.io/normal/front/9/7/97a90e9d-e506-471c-ba47-ec27c8579553.jpg?1787661596",
+    "large": "https://cards.scryfall.io/large/front/9/7/97a90e9d-e506-471c-ba47-ec27c8579553.jpg?1787661596",
+    "png": "https://cards.scryfall.io/png/front/9/7/97a90e9d-e506-471c-ba47-ec27c8579553.png?1787661596",
+    "art_crop": "https://cards.scryfall.io/art_crop/front/9/7/97a90e9d-e506-471c-ba47-ec27c8579553.jpg?1787661596",
+    "border_crop": "https://cards.scryfall.io/border_crop/front/9/7/97a90e9d-e506-471c-ba47-ec27c8579553.jpg?1787661596",
+    "thumb": "https://cards.scryfall.io/thumb/front/9/7/97a90e9d-e506-471c-ba47-ec27c8579553.webp?1787661596",
+    "grid": "https://cards.scryfall.io/grid/front/9/7/97a90e9d-e506-471c-ba47-ec27c8579553.webp?1787661596",
+    "display": "https://cards.scryfall.io/display/front/9/7/97a90e9d-e506-471c-ba47-ec27c8579553.webp?1787661596",
+    "art": "https://cards.scryfall.io/art/front/9/7/97a90e9d-e506-471c-ba47-ec27c8579553.webp?1787661596",
+    "crop": "https://cards.scryfall.io/crop/front/9/7/97a90e9d-e506-471c-ba47-ec27c8579553.webp?1787661596",
+    "jpeg": "https://cards.scryfall.io/normal/front/9/7/97a90e9d-e506-471c-ba47-ec27c8579553.jpg?1787661596"
+   },
+   "mana_cost": "{G}",
+   "cmc": 1.0,
+   "type_line": "Creature — Elf Druid",
+   "printed_type_line": "SUMMON ELF DRUID",
+   "oracle_text": "{T}: Add {G}.",
+   "printed_text": "TAP: ADD G",
+   "power": "1",
+   "toughness": "1",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [],
+   "produced_mana": [
+    "G"
+   ],
+   "all_parts": [
+    {
+     "object": "related_card",
+     "id": "3a44f43a-82c6-421c-8d9b-174c903cdd6b",
+     "component": "combo_piece",
+     "name": "Llanowar Elves",
+     "type_line": "Creature — Elf Druid",
+     "uri": "https://api.scryfall.com/cards/3a44f43a-82c6-421c-8d9b-174c903cdd6b"
+    },
+    {
+     "object": "related_card",
+     "id": "8ef95e7a-9f07-41f8-908b-2df93e03d391",
+     "component": "combo_piece",
+     "name": "Marwyn's Kindred",
+     "type_line": "Sorcery",
+     "uri": "https://api.scryfall.com/cards/8ef95e7a-9f07-41f8-908b-2df93e03d391"
+    }
+   ],
+   "legalities": {
+    "standard": "legal",
+    "future": "legal",
+    "historic": "legal",
+    "timeless": "legal",
+    "gladiator": "legal",
+    "pioneer": "legal",
+    "modern": "legal",
+    "legacy": "legal",
+    "pauper": "legal",
+    "vintage": "legal",
+    "penny": "not_legal",
+    "commander": "legal",
+    "oathbreaker": "legal",
+    "standardbrawl": "legal",
+    "brawl": "legal",
+    "competitivebrawl": "legal",
+    "alchemy": "legal",
+    "paupercommander": "legal",
+    "duel": "legal",
+    "oldschool": "not_legal",
+    "premodern": "legal",
+    "predh": "legal",
+    "tlr": "legal"
+   },
+   "games": [
+    "paper"
+   ],
+   "reserved": false,
+   "game_changer": false,
+   "foil": false,
+   "nonfoil": true,
+   "finishes": [
+    "nonfoil"
+   ],
+   "oversized": false,
+   "promo": false,
+   "reprint": true,
+   "variation": false,
+   "set_id": "fbbad14d-1d42-4204-ade6-911876dc7c06",
+   "set": "slz",
+   "set_name": "The Zeta Set",
+   "set_type": "box",
+   "set_uri": "https://api.scryfall.com/sets/fbbad14d-1d42-4204-ade6-911876dc7c06",
+   "set_search_uri": "https://api.scryfall.com/cards/search?order=set&q=e%3Aslz&unique=prints",
+   "scryfall_set_uri": "https://scryfall.com/sets/slz?utm_source=api",
+   "rulings_uri": "https://api.scryfall.com/cards/97a90e9d-e506-471c-ba47-ec27c8579553/rulings",
+   "prints_search_uri": "https://api.scryfall.com/cards/search?order=released&q=oracleid%3A68954295-54e3-4303-a6bc-fc4547a4e3a3&unique=prints",
+   "collector_number": "202",
+   "digital": false,
+   "rarity": "common",
+   "card_back_id": "0aeebaf5-8c7d-4636-9e82-8c27447861f7",
+   "artist": "MSCHF",
+   "artist_ids": [
+    "6d831e65-b8be-475f-844d-3cc7049e5834"
+   ],
+   "illustration_id": "756e50b7-1039-406d-866d-a5428fc7a34d",
+   "border_color": "black",
+   "frame": "2015",
+   "security_stamp": "oval",
+   "full_art": true,
+   "textless": false,
+   "booster": false,
+   "story_spotlight": false,
+   "edhrec_rank": 54,
+   "penny_rank": 289,
+   "preview": {
+    "source": "Polygon",
+    "source_uri": "https://www.polygon.com/mtg-magic-secret-lair-booster-packs-mschf-zeta-set/",
+    "previewed_at": "2026-08-25"
+   },
+   "prices": {
+    "usd": "13.73",
+    "usd_foil": null,
+    "usd_etched": null,
+    "eur": null,
+    "eur_foil": null,
+    "tix": null
+   },
+   "related_uris": {
+    "tcgplayer_infinite_articles": "https://partner.tcgplayer.com/c/4931599/1830156/21018?subId1=api&trafcat=tcgplayer.com%2Fsearch%2Farticles&u=https%3A%2F%2Fwww.tcgplayer.com%2Fsearch%2Farticles%3FproductLineName%3Dmagic%26q%3DLlanowar%2BElves",
+    "tcgplayer_infinite_decks": "https://partner.tcgplayer.com/c/4931599/1830156/21018?subId1=api&trafcat=tcgplayer.com%2Fsearch%2Fdecks&u=https%3A%2F%2Fwww.tcgplayer.com%2Fsearch%2Fdecks%3FproductLineName%3Dmagic%26q%3DLlanowar%2BElves",
+    "edhrec": "https://edhrec.com/route/?cc=Llanowar+Elves"
+   },
+   "purchase_uris": {
+    "tcgplayer": "https://partner.tcgplayer.com/c/4931599/1830156/21018?subId1=api&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F715004%3Fpage%3D1",
+    "cardmarket": "https://www.cardmarket.com/en/Magic/Products?idProduct=906433&referrer=scryfall&utm_campaign=card_prices&utm_medium=text&utm_source=scryfall",
+    "cardhoarder": "https://www.cardhoarder.com/cards?affiliate_id=scryfall&data%5Bsearch%5D=Llanowar+Elves&ref=card-profile&utm_campaign=affiliate&utm_medium=card&utm_source=scryfall"
+   }
+  }
+ ]
+}

@@ -30,4 +30,33 @@ class CatalogL10nIt extends CatalogL10n {
 
   @override
   String get catalogIndexUpdating => 'Aggiornamento dell\'indice dei nomi…';
+
+  @override
+  String get catalogSearchEmpty =>
+      'Scrivi il nome di una carta, anche in italiano o con qualche errore.';
+
+  @override
+  String get catalogSuggestions => 'Carte';
+
+  @override
+  String catalogPrintsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count stampe',
+      one: '1 stampa',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String catalogPrintSubtitle(String set, String number, String language) {
+    return '$set · n. $number · $language';
+  }
+
+  @override
+  String get catalogPriceTrend => 'trend';
+
+  @override
+  String get catalogChangeCard => 'Cambia carta';
 }
