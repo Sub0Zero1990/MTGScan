@@ -27,12 +27,6 @@ import '../domain/domain.dart';
 import 'app_shell.dart';
 import 'routes.dart';
 
-/// Navigator radice: le schermate di dettaglio vi si aprono sopra la shell
-/// (senza barra inferiore), come nel mockup.
-final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>(
-  debugLabel: 'root',
-);
-
 /// Location iniziale (override nei test per aprire una schermata).
 final initialLocationProvider = Provider<String>((ref) => AppRoutes.home);
 
@@ -47,19 +41,41 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 int _intParam(GoRouterState s, String name) =>
     int.tryParse(s.pathParameters[name] ?? '') ?? 0;
 
-GoRoute _fullScreen(
+/// Costruisce il router con tutte le route dell'app.
+///
+/// Ogni router ha il proprio navigator radice (niente `GlobalKey` globali:
+/// più app/test nello stesso processo non collidono). Le schermate di
+/// dettaglio si aprono sul navigator radice, sopra la shell e senza barra
+/// inferiore, come nel mockup. Per dialog/sheet a tutto schermo usare
+/// `Navigator.of(context, rootNavigator: true)`.
+GoRouter buildAppRouter({String initialLocation = AppRoutes.home}) {
+  final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
+
+  GoRoute fullScreen(
+    String path,
+    Widget Function(BuildContext context, GoRouterState state) builder, {
+    List<RouteBase> routes = const [],
+  }) => GoRoute(
+    path: path,
+    parentNavigatorKey: rootNavigatorKey,
+    builder: builder,
+    routes: routes,
+  );
+
+  return _buildRouter(rootNavigatorKey, fullScreen, initialLocation);
+}
+
+typedef _FullScreen = GoRoute Function(
   String path,
   Widget Function(BuildContext context, GoRouterState state) builder, {
-  List<RouteBase> routes = const [],
-}) => GoRoute(
-  path: path,
-  parentNavigatorKey: rootNavigatorKey,
-  builder: builder,
-  routes: routes,
-);
+  List<RouteBase> routes,
+});
 
-/// Costruisce il router con tutte le route dell'app.
-GoRouter buildAppRouter({String initialLocation = AppRoutes.home}) => GoRouter(
+GoRouter _buildRouter(
+  GlobalKey<NavigatorState> rootNavigatorKey,
+  _FullScreen fullScreen,
+  String initialLocation,
+) => GoRouter(
   navigatorKey: rootNavigatorKey,
   initialLocation: initialLocation,
   routes: [
@@ -82,7 +98,7 @@ GoRouter buildAppRouter({String initialLocation = AppRoutes.home}) => GoRouter(
               path: AppRoutes.inventory,
               builder: (_, _) => const InventoryScreen(),
               routes: [
-                _fullScreen(
+                fullScreen(
                   'item/:itemId',
                   (_, s) => InventoryItemScreen(itemId: _intParam(s, 'itemId')),
                 ),
@@ -97,8 +113,8 @@ GoRouter buildAppRouter({String initialLocation = AppRoutes.home}) => GoRouter(
               path: AppRoutes.listings,
               builder: (_, _) => const ListingsScreen(),
               routes: [
-                _fullScreen('bulk', (_, _) => const BulkLotScreen()),
-                _fullScreen(
+                fullScreen('bulk', (_, _) => const BulkLotScreen()),
+                fullScreen(
                   'publish',
                   (_, s) => PublishPreviewScreen(
                     strategy: PricingStrategy.values.firstWhere(
@@ -119,13 +135,13 @@ GoRouter buildAppRouter({String initialLocation = AppRoutes.home}) => GoRouter(
               builder: (_, _) => const DecksScreen(),
               routes: [
                 // 'import' prima di ':deckId'.
-                _fullScreen(
+                fullScreen(
                   'import',
                   (_, s) => DeckImportScreen(
                     initialText: s.uri.queryParameters['text'],
                   ),
                 ),
-                _fullScreen(
+                fullScreen(
                   ':deckId',
                   (_, s) => DeckDetailScreen(deckId: _intParam(s, 'deckId')),
                 ),
@@ -135,13 +151,13 @@ GoRouter buildAppRouter({String initialLocation = AppRoutes.home}) => GoRouter(
         ),
       ],
     ),
-    _fullScreen(
+    fullScreen(
       AppRoutes.scanPath,
       (_, s) => ScannerScreen(
         initialMode: ScanMode.fromName(s.uri.queryParameters['mode']),
       ),
     ),
-    _fullScreen(AppRoutes.confirmPath, (_, s) {
+    fullScreen(AppRoutes.confirmPath, (_, s) {
       final ids = s.uri.queryParameters['ids']
           ?.split(',')
           .map(int.tryParse)
@@ -152,37 +168,42 @@ GoRouter buildAppRouter({String initialLocation = AppRoutes.home}) => GoRouter(
         initialIndex: int.tryParse(s.uri.queryParameters['index'] ?? '') ?? 0,
       );
     }),
-    _fullScreen(
+    fullScreen(
       AppRoutes.catalogSearchPath,
       (_, s) => CardSearchScreen(
         initialQuery: s.uri.queryParameters['q'],
         selectMode: s.uri.queryParameters['select'] == '1',
       ),
     ),
-    _fullScreen(
+    fullScreen(
       '/price/:itemId',
       (_, s) => PriceScreen(itemId: _intParam(s, 'itemId')),
     ),
-    _fullScreen(
+    fullScreen(
       AppRoutes.aiIdeas,
       (_, _) => const DeckIdeasScreen(),
       routes: [
-        _fullScreen(
+        fullScreen(
           ':ideaId',
           (_, s) =>
               DeckIdeaDetailScreen(ideaId: s.pathParameters['ideaId'] ?? ''),
         ),
       ],
     ),
-    _fullScreen(AppRoutes.aiConnect, (_, _) => const OpenRouterConnectScreen()),
-    _fullScreen(
+    fullScreen(AppRoutes.aiConnect, (_, _) => const OpenRouterConnectScreen()),
+    fullScreen(
       AppRoutes.settings,
       (_, _) => const SettingsScreen(),
       routes: [
-        _fullScreen('cardtrader', (_, _) => const CardTraderConnectScreen()),
-        _fullScreen('fees', (_, _) => const FeeSettingsScreen()),
-        _fullScreen('locations', (_, _) => const LocationsScreen()),
-        _fullScreen('backup', (_, _) => const BackupScreen()),
+        fullScreen('cardtrader', (_, _) => const CardTraderConnectScreen()),
+        fullScreen('fees', (_, _) => const FeeSettingsScreen()),
+        fullScreen(
+          'locations',
+          (_, s) => LocationsScreen(
+            selectMode: s.uri.queryParameters['select'] == '1',
+          ),
+        ),
+        fullScreen('backup', (_, _) => const BackupScreen()),
       ],
     ),
   ],

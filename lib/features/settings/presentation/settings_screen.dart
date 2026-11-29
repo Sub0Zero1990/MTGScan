@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -37,7 +39,13 @@ class SettingsScreen extends ConsumerWidget {
         horizontal: AppSpacing.l,
         vertical: AppSpacing.m,
       ),
-      onTap: () => context.push(route),
+      // Al ritorno da una sotto-pagina (es. Collega CardTrader) lo stato
+      // "Collegato" va riletto: `isConnected()` non è uno stream.
+      onTap: () => unawaited(
+        context.push<Object?>(route).then((_) {
+          if (context.mounted) ref.invalidate(_cardTraderConnectedProvider);
+        }),
+      ),
     );
 
     Widget group(String title, List<Widget> rows) => Padding(

@@ -24,7 +24,8 @@ abstract final class AppRoutes {
     return params.isEmpty ? confirmPath : '$confirmPath?${params.join('&')}';
   }
 
-  // Catalogo (WP-A)
+  // Catalogo (WP-A). Con `select: true` la schermata fa
+  // `context.pop(cardPrint)`: `await context.push<CardPrint>(...)`.
   static const catalogSearchPath = '/catalog/search';
   static String catalogSearch({String? query, bool select = false}) {
     final params = <String>[
@@ -67,5 +68,9 @@ abstract final class AppRoutes {
   static const settingsCardTrader = '$settings/cardtrader';
   static const settingsFees = '$settings/fees';
   static const settingsLocations = '$settings/locations';
+
+  /// Posizioni come selettore (la schermata fa `context.pop(location)`):
+  /// `await context.push<StorageLocation>(AppRoutes.settingsLocationsPicker)`.
+  static const settingsLocationsPicker = '$settingsLocations?select=1';
   static const settingsBackup = '$settings/backup';
 }
