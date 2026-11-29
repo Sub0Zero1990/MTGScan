@@ -5,8 +5,10 @@ plugins {
 }
 
 android {
-    namespace = "it.mtgscanner.mtg_scanner"
-    compileSdk = flutter.compileSdkVersion
+    namespace = "it.mtgscanner.app"
+    // 37: permission_handler_android 14 compila contro Android 37 (il
+    // default di Flutter 3.50 è 36). Non cambia targetSdk né minSdk.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -15,11 +17,10 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "it.mtgscanner.mtg_scanner"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
-        // ML Kit, camera e flutter_secure_storage: minSdk 24 (WP-H verifica).
+        applicationId = "it.mtgscanner.app"
+        // 24 = massimo richiesto dai plugin (flutter_secure_storage 11,
+        // permission_handler 13, flutter_web_auth_2 6, url_launcher);
+        // ML Kit e camera chiedono meno (21/23).
         minSdk = 24
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
@@ -32,9 +33,15 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
+            // Nessuna chiave di firma nel repository: la release è firmata
+            // con la chiave di debug (solo per prove su dispositivo). Per
+            // pubblicare sul Play Store configurare un keystore
+            // (android/key.properties, escluso da git).
             signingConfig = signingConfigs.getByName("debug")
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }

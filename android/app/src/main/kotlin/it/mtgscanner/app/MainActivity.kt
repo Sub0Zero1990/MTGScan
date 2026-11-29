@@ -1,4 +1,4 @@
-package it.mtgscanner.mtg_scanner
+package it.mtgscanner.app
 
 import io.flutter.embedding.android.FlutterActivity
 
