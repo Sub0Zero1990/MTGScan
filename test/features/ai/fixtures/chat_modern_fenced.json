@@ -1,0 +1,25 @@
+{
+ "id": "gen-test-0001",
+ "provider": "Anthropic",
+ "model": "meta-llama/llama-3.1-70b-instruct",
+ "object": "chat.completion",
+ "created": 1796000000,
+ "choices": [
+  {
+   "logprobs": null,
+   "finish_reason": "stop",
+   "native_finish_reason": "stop",
+   "index": 0,
+   "message": {
+    "role": "assistant",
+    "content": "Certo! Ecco un'idea per Modern:\n\n```json\n{\n  \"ideas\": [\n    {\n      \"title\": \"Burn\",\n      \"commander\": \"\",\n      \"theme\": \"Danni diretti\",\n      \"tip\": \"Aggiungi altri Lava Spike\",\n      \"cards\": [\n        \"4 Lightning Bolt\",\n        \"4x Goblin Guide\",\n        \"4 Monastery Swiftspear (M19) 123\",\n        \"4 Lava Spike\",\n        \"6 Shock\",\n        \"40 Mountain\",\n      ],\n    },\n  ],\n}\n```\nBuon divertimento!",
+    "refusal": null
+   }
+  }
+ ],
+ "usage": {
+  "prompt_tokens": 812,
+  "completion_tokens": 950,
+  "total_tokens": 1762
+ }
+}

@@ -1,0 +1,6 @@
+{
+ "error": {
+  "code": 400,
+  "message": "Provider returned error: response_format json_schema is not supported"
+ }
+}
