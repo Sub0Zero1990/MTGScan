@@ -23,7 +23,7 @@ A–G lavorino in parallelo (worktree separate) senza conflitti.
 | Rete | `dio` (+ `http_mock_adapter` nei test) |
 | Modelli | `freezed` 4 + `json_serializable` |
 | Segreti | `flutter_secure_storage` |
-| Altri | `camera`, `google_mlkit_text_recognition`, `flutter_web_auth_2`, `share_plus`, `path_provider`, `crypto`, `intl`, `collection` |
+| Altri | `camera`, `google_mlkit_text_recognition`, `permission_handler` (B: permesso negato in modo permanente → `openAppSettings`), `flutter_web_auth_2`, `url_launcher` (link esterni: pagina token CardTrader, revoca OpenRouter), `share_plus`, `file_picker` (C: scelta del file di backup da importare), `path_provider`, `crypto`, `intl`, `collection` |
 | Test | `flutter_test`, `mocktail`, `http_mock_adapter`, Drift in memoria (`NativeDatabase.memory()`, richiede `libsqlite3` sulla macchina) |
 
 **Tutte** le dipendenze previste da A–H sono già in `pubspec.yaml`. Aggiungerne
@@ -75,6 +75,12 @@ Le cartelle `data/` e `application/` non esistono ancora: le crea l'owner.
 - Formato: `Money(3850).format()` → `38,50 €` (spazio normale prima di `€`,
   punto per le migliaia). `format(symbol: false)` → `38,50`.
 - Parsing input utente: `Money.parse('38,50')` / `Money.tryParse(...)`.
+  Regole pensate per non moltiplicare mai un prezzo per 1000: la virgola da
+  sola è **sempre** decimale (`3,505` non è valido); il punto da solo con
+  gruppi da 3 cifre è il separatore delle migliaia (`1.234` = 1234 €) salvo
+  parte intera che inizia con `0` (`0.850` non valido); con entrambi i
+  separatori l'ultimo è il decimale e l'altro deve raggruppare a 3; massimo
+  2 decimali.
 - JSON: intero (centesimi). DB: colonna `INTEGER` con `MoneyConverter`.
 
 ### 3.2 Condizioni (`Condition`)
@@ -114,9 +120,15 @@ badge: `StatusBadge(status: s)`.
   `.deckFormat(f)`, `.locationShort(loc, page)` (`Binder 2, p. 14`).
 
 ### 3.5 Matching per nome
-Inventario ↔ mazzi ↔ IA si confrontano per **nome oracle**, a prescindere
-dalla stampa, con `cardNameKey(name)` (minuscolo, spazi normalizzati). Per
-ricerche fuzzy: `normalizeCardName` (`lib/core/utils/text.dart`).
+Inventario ↔ mazzi ↔ IA ↔ protezione annunci si confrontano per **nome
+oracle**, a prescindere dalla stampa, **sempre** con `cardNameKey(name)`
+(`lib/core/utils/text.dart`): minuscolo, spazi normalizzati, accenti rimossi,
+apostrofi tipografici = `'`, e per le carte a più facce solo la **prima
+faccia** (`Fire // Ice` = `Fire`, `Delver of Secrets // Insectile
+Aberration` = `Delver of Secrets`: Scryfall usa il nome completo, le liste
+MTGA spesso solo il fronte). Le mappe con chiave "nome" dei contratti
+(`ownedCountsByName`, `protectedRequirements`) usano questa chiave. Per
+ricerche fuzzy: `normalizeCardName`.
 
 ### 3.6 UI
 - Solo token di `lib/core/theme/` (`AppColors`, `AppSpacing`, `AppRadius`,
@@ -146,17 +158,17 @@ WP-H. Ogni interfaccia ha un fake in `lib/core/fakes/` e un provider in
 |---|---|---|---|---|
 | `CatalogRepository` | A | `printById`, `printsByIds`, `printBySetAndNumber(set, number, language:)`, `printsOfName(name, language:)`, `suggestNames(query, limit:)`, `bestPrintForName`, `resolveNames(names)`, `isKnownCardName`, `sets`, `refreshNameIndex` | `FakeCatalogRepository` | `catalogRepositoryProvider` |
 | `CardRecognizer` | B | `recognitions` (stream di `RecognizedCard`), `isRunning`, `start`, `stop`, `setTorch(enabled:)`, `dispose` | `FakeCardRecognizer` (`emit`, `emitNext`, `autoPlayInterval`) | `cardRecognizerProvider` (autoDispose) |
-| `InventoryRepository` | C | `watchItems(filter)`, `getItems`, `watchItem`, `getItem`, `addItem(draft)` (merge), `addItems`, `updateItem`, `setStatus`, `adjustQuantity`, `deleteItem`, `watchStats`, `ownedCountsByName(statuses:)`, posizioni (`watchLocations`, `getLocations`, `addLocation`, `updateLocation`, `deleteLocation`) | `FakeInventoryRepository` | `inventoryRepositoryProvider` |
+| `InventoryRepository` | C | `watchItems(filter)`, `getItems`, `watchItem`, `getItem`, `addItem(draft)` (merge), `addItems`, `updateItem` → riga risultante (**merge anche in modifica**, vedi §4.1), `setStatus` → riga risultante, `adjustQuantity`, `deleteItem`, `watchStats`, `ownedCountsByName(statuses:)`, posizioni (`watchLocations`, `getLocations`, `addLocation`, `updateLocation`, `deleteLocation`) | `FakeInventoryRepository` | `inventoryRepositoryProvider` |
 | `BackupService` | C | `exportJson`, `importJson` | `FakeBackupService` | `backupServiceProvider` |
-| `PriceService` | D | `snapshot(card, foil:, condition:)` → `PriceSnapshot` (low/trend/avgRecent), `snapshotsForItems`, `quotes`, `suggestedPrice(snapshot, strategy)`, `watchConditionMultipliers`, `saveConditionMultipliers`, `refreshPriceGuide` | `FakePriceService` | `priceServiceProvider` |
-| `FeeCalculator` | D | `watchTable`, `currentTable`, `saveTable`, `estimate(table, marketplace, gross)` → `FeeEstimate` | `FakeFeeCalculator` | `feeCalculatorProvider` |
+| `PriceService` | D | `snapshot(card, foil:, condition:)` → `PriceSnapshot` (low/trend/avgRecent + `marketplacePrices` per marketplace), `snapshotsForItems`, `quotes`, `suggestedPrice(snapshot, strategy)` (**asincrono**: legge gli arrotondamenti), `watchConditionMultipliers`, `saveConditionMultipliers`, `refreshPriceGuide` | `FakePriceService` | `priceServiceProvider` |
+| `FeeCalculator` | D | `watchTable`, `currentTable`, `saveTable`, `estimate(table, marketplace, gross)` → `FeeEstimate` (arrotondamento half-up sulla commissione, poi netto = lordo − commissione) | `FakeFeeCalculator` | `feeCalculatorProvider` |
 | `CardTraderClient` | E | `isConnected`, `connect(token)` (verifica `/info`), `disconnect`, `info`, `marketQuote(card, foil:, condition:)` (usato da D), `previewListings` (dry-run), `publishListings`, `ordersSince` | `FakeCardTraderClient` | `cardTraderClientProvider` |
 | `CardmarketExporter` | E | `exportStock(requests)` → `ExportFile` | `FakeCardmarketExporter` | `cardmarketExporterProvider` |
-| `ListingPlanner` | E | `watchPlan(strategy)` → `SellPlan` (righe, esclusioni mazzo, lotto bulk, totale, netto). Usato anche dalla Home (card "Pronte da vendere"). | `FakeListingPlanner` | `listingPlannerProvider` |
+| `ListingPlanner` | E | `watchPlan(strategy)` → `SellPlan` (righe, esclusioni mazzo anche parziali con `reservedQuantity`/`reservedForDecks`, lotto bulk, totale, netto). Reattivo a inventario, requisiti dei mazzi, commissioni, moltiplicatori. Usato anche dalla Home (card "Pronte da vendere"). | `FakeListingPlanner` | `listingPlannerProvider` |
 | `ListingRepository` | E | `watchListings`, `listingsForItem`, `saveListing` (id 0 = nuovo), `updateStatus` | `FakeListingRepository` | `listingRepositoryProvider` |
 | `SalesRepository` | E | `watchSales(unresolvedOnly:)`, `recordSale`, `markResolved` | `FakeSalesRepository` | `salesRepositoryProvider` |
-| `DeckRepository` | F | `watchDecks`, `getDecks`, `watchDeck`, `getDeck`, `watchEntries`, `getEntries`, `createDeck(draft, entries)`, `updateDeck`, `replaceEntries`, `deleteDeck`, `protectedRequirements()` → `Map<nomeKey, DeckRequirement>` | `FakeDeckRepository` | `deckRepositoryProvider` |
-| `DeckCompletionService` | F | `watchDeckCompletion(deckId)`, `completionFor(entries)` → `DeckCompletion` | `FakeDeckCompletionService` | `deckCompletionServiceProvider` |
+| `DeckRepository` | F | `watchDecks`, `getDecks`, `watchDeck`, `getDeck`, `watchEntries`, `getEntries`, `createDeck(draft, entries)`, `updateDeck`, `replaceEntries`, `deleteDeck`, `protectedRequirements()` → `Map<cardNameKey, DeckRequirement>` (max tra i mazzi protetti), `watchProtectedRequirements()` (emette anche a ogni `replaceEntries`) | `FakeDeckRepository` | `deckRepositoryProvider` |
+| `DeckCompletionService` | F | `watchDeckCompletion(deckId)` (si aggiorna con lista **e** inventario), `completionFor(entries)` → `DeckCompletion` (costo per marketplace da `PriceSnapshot.marketplacePrices`) | `FakeDeckCompletionService` | `deckCompletionServiceProvider` |
 | `DeckImporter` | F | `parseText`, `importFromUrl` (lancia `DeckImportException(suggestPaste:)`), `isSupportedUrl` | `FakeDeckImporter` | `deckImporterProvider` |
 | `AiConnectionService` | G | `watchStatus`, `status`, `connect` (OAuth PKCE), `disconnect`, `models`, `selectModel` | `FakeAiConnectionService` | `aiConnectionServiceProvider` |
 | `AiDeckAdvisor` | G | `suggestIdeas(DeckIdeaRequest)` → `List<DeckIdea>` (nomi validati, completamento calcolato in locale) | `FakeAiDeckAdvisor` | `aiDeckAdvisorProvider` |
@@ -185,6 +197,79 @@ Modelli principali (`lib/core/domain/`, tutti freezed con JSON):
 Nota: il campo "print" dei modelli si chiama `cardPrint` (`print` collide con
 la funzione `print` di `dart:core`).
 
+### 4.1 Semantica condivisa (le implementazioni reali devono rispettarla)
+
+I fake sono la specifica eseguibile: `test/core/fakes/fakes_behaviour_test.dart`
+descrive i comportamenti che il reale deve replicare.
+
+- **Merge inventario.** `mergeKey` = stampa, lingua, foil, condizione,
+  posizione + pagina, stato **e `deckId`** (copie in mazzi diversi non si
+  fondono). Prezzo, `sellOn`, note e data non fanno parte della chiave.
+  `addItem` fonde nella riga esistente (che sopravvive). `updateItem` e
+  `setStatus` fondono a loro volta: se dopo la modifica un'altra riga ha la
+  stessa chiave, la riga **modificata sopravvive** (stesso id, quantità
+  sommata) e l'altra viene eliminata dopo averle spostato `listings` e
+  `sale_events` (UPDATE `inventory_item_id`), altrimenti il CASCADE li
+  cancellerebbe.
+- **Spostare parte delle copie** (vendita di 1 copia su 3, 1 copia
+  assegnata a un mazzo): `adjustQuantity(id, -n)` + `addItem(bozza)` della
+  parte spostata (`status: sold`, oppure `status: inDeck, deckId: x`).
+- **Stream.** Ogni `watch…()` emette subito il valore corrente e poi a ogni
+  cambiamento, supporta più ascoltatori e non termina. Per comporre stream
+  che non terminano usare `combineLatestList` o `.switchMap` di
+  `lib/core/utils/streams.dart`, **mai `asyncExpand`** (attende la fine
+  dell'interno e ignora i valori successivi).
+- **Prezzi.** Le quotazioni in cache sono NM; il moltiplicatore di
+  condizione si applica nello `PriceSnapshot`. `marketplacePrices`:
+  Cardmarket = trend, CardTrader = prezzo più basso del marketplace CardTrader;
+  `snapshot.priceOn(m)` ripiega su `reference`.
+- **Protezione mazzi (E).** Per ogni nome: copie richieste
+  (`protectedRequirements`) − copie già `inDeck`/`toKeep` = copie da
+  trattenere tra le `toSell`/`bulk` (dalle righe più vecchie). Riga
+  interamente trattenuta → `excludedForDeck` ("Esclusa – Serve ad X"); in
+  parte → `reservedQuantity` > 0 e `sellableQuantity` ridotta.
+- **Netto stimato.** Per riga: miglior netto tra i marketplace di
+  `item.sellOn` sul totale della riga; il piano somma le righe.
+
+### 4.2 Flussi tra package
+
+- **Scanner Singola (B).** Riconoscimento → bottom sheet con trend
+  (`PriceService.snapshot`). Conferma → `addItem` (`toSell`, condizione
+  `Condition.defaultScanned`). Correggi → `await
+  context.push<CardPrint>(AppRoutes.catalogSearch(query:, select: true))`
+  oppure aggiunta come `pendingConfirm` e apertura di
+  `AppRoutes.confirm(itemIds: [id])`.
+- **Raffica (B).** Ogni carta riconosciuta → `addItem(pendingConfirm)`; la
+  coda e il totale ("14 carte · 96,40 €") sono gli id aggiunti in questa
+  sessione (stato del controller di B). "Rivedi N carte" →
+  `AppRoutes.confirm(itemIds: ids)`. Le `pendingConfirm` restano in
+  inventario finché non confermate: la Home le mostra nel "Da fare"
+  (`AppRoutes.confirm()` senza id = tutte le `pendingConfirm`).
+- **Conferma carta (B).** Conferma → `updateItem(item.copyWith(...,
+  status: toSell|toKeep))` (fa merge e restituisce la riga); Salta → passa
+  alla successiva lasciando la riga `pendingConfirm`. Posizione:
+  `await context.push<StorageLocation>(AppRoutes.settingsLocationsPicker)`
+  (schermata di C in modalità selettore), pagina chiesta da B. Posizione di
+  default: `SettingsKeys.defaultLocationId`.
+- **Lotto (B).** `addItem(status: bulk)` senza conferma; contatore e totale
+  locali. Nel piano annunci le righe `bulk` finiscono in `bulkLines`
+  ("Lotto bulk – N carte sotto 0,10 €", soglia `SellPlan.bulkThreshold`).
+- **Mazzi (F).** Import → `createDeck`; sincronizzazione `inDeck`: per le
+  copie richieste e possedute, spostarle con `adjustQuantity` + `addItem
+  (inDeck, deckId)` o `updateItem(copyWith(status: inDeck, deckId:))`.
+- **Vendite (E).** Polling `ordersSince(SettingsKeys.lastOrdersPoll)` →
+  per ogni riga d'ordine: riga venduta (`setStatus(sold)` o vendita
+  parziale come sopra), `ListingRepository.updateStatus(sold)`,
+  `SalesRepository.recordSale` (idempotente su `marketplace` +
+  `externalOrderId` + nome carta) → il to-do "rimuovila da Cardmarket"
+  appare da solo (`SalesTodoSource`). Vendita su Cardmarket segnata a mano:
+  stessa cosa con `marketplace: cardmarket`.
+- **API non condivise.** Metodi che servono a un solo package (es. ritirare
+  un product CardTrader, lista dei propri products) stanno nella classe
+  concreta del package e, se serve un provider, in un provider **aggiuntivo**
+  nel proprio `lib/core/di/<area>_providers.dart` o in
+  `lib/features/<area>/application/`: non serve cambiare i contratti.
+
 ## 5. Ownership per package
 
 "Possiede" = può creare/modificare/eliminare. Tutti i package possono
@@ -195,7 +280,7 @@ liberamente file nuovi sotto le proprie cartelle.
 |---|---|
 | **A – Catalogo** | `lib/features/catalog/**`, `lib/core/di/catalog_providers.dart`, `test/features/catalog/**` (fixture JSON in `test/features/catalog/fixtures/`). Scrive le tabelle `cached_cards`, `card_names`, `card_sets`. |
 | **B – Scanner** | `lib/features/scanner/**` (Scanner, Raffica, Lotto, Conferma carta, permessi camera, `OcrParser`, `ScanStabilizer`, `MlKitCardRecognizer`), `lib/core/di/scanner_providers.dart`, `test/features/scanner/**`. Scrive nell'inventario solo tramite `InventoryRepository`. |
-| **C – Inventario e Home** | `lib/features/inventory/**` (Inventario, dettaglio riga, Posizioni, Backup), `lib/features/home/**`, `lib/core/di/inventory_providers.dart`, `test/features/inventory/**`, `test/features/home/**`. Scrive `inventory_items`, `storage_locations`; il backup legge tutte le tabelle utente. |
+| **C – Inventario e Home** | `lib/features/inventory/**` (Inventario, dettaglio riga, Posizioni anche come selettore `selectMode`, Backup), `lib/features/home/**`, `lib/core/di/inventory_providers.dart`, `test/features/inventory/**`, `test/features/home/**`. Scrive `inventory_items`, `storage_locations`; il backup legge tutte le tabelle utente. |
 | **D – Prezzi** | `lib/features/pricing/**` (Prezzo, Commissioni), `lib/core/di/pricing_providers.dart`, `test/features/pricing/**`. Scrive `price_quotes`, `cardmarket_price_guide`, `marketplace_fees`, chiavi `pricing.*` di `SettingsStore`. |
 | **E – Marketplace e Annunci** | `lib/features/marketplace/**` (Annunci, Lotto bulk, Anteprima pubblicazione, Collega CardTrader, client CardTrader, exporter CSV, planner, polling ordini), `lib/core/di/marketplace_providers.dart`, `docs/cardmarket-csv.md` (nuovo), `test/features/marketplace/**`. Scrive `listings`, `sale_events`, `card_trader_blueprints`, chiavi `listings.*`/`marketplace.*`. |
 | **F – Mazzi** | `lib/features/decks/**` (Mazzi, Dettaglio, Import, parser, completamento, bracket, wantlist), `lib/core/di/deck_providers.dart`, `test/features/decks/**`. Scrive `decks`, `deck_entries`; aggiorna lo stato `inDeck` via `InventoryRepository`. |
@@ -213,6 +298,7 @@ costruttore**):
 | `/inventory` (tab) | `InventoryScreen()` | `features/inventory/presentation/inventory_screen.dart` | C |
 | `/inventory/item/:itemId` | `InventoryItemScreen(itemId:)` | `features/inventory/presentation/inventory_item_screen.dart` | C |
 | `/settings/locations` | `LocationsScreen()` | `features/inventory/presentation/locations_screen.dart` | C |
+| `/settings/locations?select=1` | `LocationsScreen(selectMode: true)`: al tocco fa `context.pop(storageLocation)` | `features/inventory/presentation/locations_screen.dart` | C |
 | `/settings/backup` | `BackupScreen()` | `features/inventory/presentation/backup_screen.dart` | C |
 | `/scan?mode=` | `ScannerScreen(initialMode:)` | `features/scanner/presentation/scanner_screen.dart` | B |
 | `/confirm?ids=&index=` | `ConfirmCardScreen(itemIds:, initialIndex:)` | `features/scanner/presentation/confirm_card_screen.dart` | B |
@@ -231,8 +317,15 @@ costruttore**):
 | `/ai/connect` | `OpenRouterConnectScreen()` | `features/ai/presentation/openrouter_connect_screen.dart` | G |
 | `/settings` | `SettingsScreen()` (hub, già implementato) | `features/settings/presentation/settings_screen.dart` | H |
 
+Selettori (schermate che restituiscono un valore con `context.pop(valore)`):
+`await context.push<CardPrint>(AppRoutes.catalogSearch(select: true))`,
+`await context.push<StorageLocation>(AppRoutes.settingsLocationsPicker)`.
+
 Navigare sempre con gli helper: `context.push(AppRoutes.price(item.id))`,
 `context.push(AppRoutes.scan(ScanMode.burst))`, `context.go(AppRoutes.decks)`.
+Ogni router ha il proprio navigator radice (nessuna `GlobalKey` globale):
+per dialog/sheet sopra la shell usare `Navigator.of(context, rootNavigator:
+true)` / `useRootNavigator: true`.
 Le route non-tab si aprono sul navigator radice (senza barra inferiore, come
 nel mockup). Se una schermata ha bisogno di parametri in più: query
 parameter opzionali gestiti dentro la schermata stessa, oppure richiesta a
@@ -268,6 +361,8 @@ dello scanner (`ScanMode`). La card "Rivedi e pubblica" della Home naviga a
   `appDatabaseProvider` (file `mtg_scanner.sqlite`), `secureStoreProvider`,
   `settingsStoreProvider`. Router: `appRouterProvider`,
   `initialLocationProvider`.
+- Nei test i servizi sono sempre i fake di WP0 (`fakeServiceOverrides()`,
+  default degli helper di §10), qualunque cosa sia collegata in `core/di`.
 - L'app parte sui fake (`main.dart` → `ProviderScope`). WP-H passa a
   `FlutterSecureStore` / `DriftSettingsStore` e verifica che ogni area usi il
   reale.
@@ -300,6 +395,17 @@ Schema **v1 completo** (dump in `drift_schemas/app/drift_schema_v1.json`):
 - **DAO**: ogni package scrive i propri `@DriftAccessor` in
   `lib/features/<area>/data/` (generati da build_runner, vedi `build.yaml`) e
   li istanzia con `MyDao(db)`: non serve registrarli in `@DriftDatabase`.
+- `DateTime` salvati come **testo ISO-8601** (`store_date_time_values_as_text:
+  true` in `build.yaml`): millisecondi preservati (ordinamento stabile delle
+  scansioni a raffica). Salvare preferibilmente in UTC o ora locale in modo
+  coerente nella propria tabella.
+- `card_names`: chiave (`name`, `lang`), `lang` = `en` per i nomi oracle,
+  `oracle_name` valorizzato solo per i nomi stampati.
+- Indici già presenti per gli accessi previsti: inventario per stato, nome,
+  stampa, posizione, mazzo; `listings` per riga e (`marketplace`,
+  `external_id`) (match ordini → annunci); `sale_events` per
+  (`marketplace`, `external_order_id`) (idempotenza del polling) e
+  `resolved`; `card_names` per `normalized` e `oracle_name`.
 - **Nessun package modifica lo schema** in parallelo. Se una colonna manca:
   usarne una esistente / `app_settings`, e segnalarlo a WP-H che crea la v2.
 - Migrazioni (WP-H): aumentare `schemaVersion`, aggiornare le tabelle, poi
@@ -361,9 +467,22 @@ o `coreL10nIt`. Convenzione chiavi: prefisso dell'area (`decks…`, `price…`).
   - `baseTestOverrides()` – DB in memoria, `clockProvider` fisso su
     `DemoData.now`, recognizer **senza timer** (il default dell'app emette ogni
     3 s: nei test usare sempre questi override);
-  - `createTestDatabase()`, `usePhoneSurface(tester)`, `kPhoneSize` (407×880).
+  - `createTestDatabase()`, `usePhoneSurface(tester)`, `kPhoneSize` (407×880);
+  - `createTestContainer(overrides:)` – `ProviderContainer` per unit test
+    di provider/servizi (dispose automatico);
+  - `fakeServiceOverrides()` – forza **tutti** i servizi dei contratti sui
+    fake di WP0. È il default di `pumpTestApp`, `pumpLocalized` e
+    `createTestContainer` (`fakeServices: true`): i test di un package non
+    cambiano quando un altro package collega il proprio reale nel suo
+    `*_providers.dart`. I test d'integrazione di WP-H passano
+    `fakeServices: false`;
+  - `mergeOverrides(list)` – lo stesso provider sovrascritto più volte:
+    vince l'ultimo (gli `overrides:` passati agli helper vincono sempre sui
+    default, senza l'errore "override a provider twice").
 - Override tipici:
-  `inventoryRepositoryProvider.overrideWithValue(FakeInventoryRepository.empty())`.
+  `inventoryRepositoryProvider.overrideWithValue(FakeInventoryRepository.empty())`;
+  per testare il proprio reale: `catalogRepositoryProvider.overrideWith((ref)
+  => ScryfallCatalogRepository(...))`.
 - Per i mock di interfacce usare `mocktail`; per HTTP `http_mock_adapter` con
   fixture JSON registrate (nessuna rete nei test).
 
@@ -424,5 +543,15 @@ modelli/DAO/ARB. Il codice generato è escluso dall'analyzer.
 - Schema di callback OAuth accettato da OpenRouter: WP-G.
 - `ItemStatus.sold` non era nella lista originale di WP0: aggiunto per
   registrare le vendite (WP-E).
+- `Money.parse`: la virgola da sola è sempre decimale (scelta prudente per
+  l'input in italiano). Il CSV Cardmarket e il price guide **non** passano
+  da `Money.parse`: WP-D/E convertono i numeri JSON/CSV in centesimi con il
+  proprio parser (attenzione al `double`: `(x * 100).round()`).
+- Mockup vs dati demo: i numeri della Home/Annunci (184,20 €, 47 carte,
+  "8 mancanti") non sono riprodotti dai dati demo, solo il Prezzo
+  (38,50 → 36,00 / 37,8x, netti 35,40 / 36,05).
+- Permessi Android/iOS per `permission_handler` e `file_picker` (manifest,
+  `Info.plist`, macro dei permessi in `Podfile`) e il `minSdk` richiesto dai
+  plugin: WP-H.
 - I dati demo (`DemoData`) hanno id Scryfall/Cardmarket **finti** (`demo-…`,
   `9000xx`): non usarli come fixture di API reali.
