@@ -158,4 +158,92 @@ class ScannerL10nIt extends ScannerL10n {
 
   @override
   String get confirmDone => 'Tutte le carte sono state confermate';
+
+  @override
+  String get scannerAimCard => 'Inquadra la carta, riga in basso compresa';
+
+  @override
+  String scannerAdded(String name) {
+    return '$name aggiunta all\'inventario';
+  }
+
+  @override
+  String scannerSetAndNumber(String set, String number) {
+    return '$set · n. $number';
+  }
+
+  @override
+  String scannerCardDetails(String language, String foil, String condition) {
+    return '$language · $foil · $condition';
+  }
+
+  @override
+  String get scannerQueueEmpty =>
+      'Le carte riconosciute finiscono qui: le rivedi alla fine.';
+
+  @override
+  String get scannerLotEmpty =>
+      'Le carte vanno dritte nel lotto bulk, senza conferma.';
+
+  @override
+  String get scannerTorchOn => 'Accendi il flash';
+
+  @override
+  String get scannerTorchOff => 'Spegni il flash';
+
+  @override
+  String get scannerOpenSettings => 'Apri impostazioni';
+
+  @override
+  String get scannerCameraRestricted =>
+      'La fotocamera è bloccata dalle restrizioni del telefono.';
+
+  @override
+  String get scannerCameraError => 'Non riesco ad avviare la fotocamera.';
+
+  @override
+  String get scannerRetry => 'Riprova';
+
+  @override
+  String confirmSetAndNumber(String set, String number) {
+    return '$set · $number';
+  }
+
+  @override
+  String get confirmNoLocation => 'Nessuna';
+
+  @override
+  String get confirmChooseLanguage => 'Lingua della carta';
+
+  @override
+  String get confirmPageTitle => 'Pagina del binder';
+
+  @override
+  String get confirmPageHint => 'Numero di pagina (facoltativo)';
+
+  @override
+  String get confirmPageNone => 'Nessuna pagina';
+
+  @override
+  String get confirmPageSave => 'Salva';
+
+  @override
+  String get confirmEmpty => 'Nessuna carta da confermare';
+
+  @override
+  String confirmRemaining(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count carte restano da confermare: le ritrovi in Home.',
+      one: '1 carta resta da confermare: la ritrovi in Home.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get confirmClose => 'Chiudi';
+
+  @override
+  String get confirmNoPrice => 'Prezzo non disponibile';
 }

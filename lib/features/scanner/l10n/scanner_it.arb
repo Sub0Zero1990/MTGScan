@@ -11,13 +11,40 @@
   "scannerConfirm": "Conferma",
   "scannerQueue": "In coda",
   "scannerQueueSummary": "{count, plural, =1{1 carta} other{{count} carte}} · {total}",
-  "@scannerQueueSummary": {"placeholders": {"count": {"type": "int"}, "total": {"type": "String"}}},
+  "@scannerQueueSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
   "scannerReviewCards": "{count, plural, =1{Rivedi 1 carta} other{Rivedi {count} carte}}",
-  "@scannerReviewCards": {"placeholders": {"count": {"type": "int"}}},
+  "@scannerReviewCards": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "scannerLotCounter": "{count, plural, =1{1 carta nel lotto} other{{count} carte nel lotto}}",
-  "@scannerLotCounter": {"placeholders": {"count": {"type": "int"}}},
+  "@scannerLotCounter": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "scannerLotTotal": "Totale lotto {total}",
-  "@scannerLotTotal": {"placeholders": {"total": {"type": "String"}}},
+  "@scannerLotTotal": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
   "scannerTorch": "Flash",
   "scannerClose": "Chiudi scanner",
   "scannerCameraPermissionTitle": "Serve la fotocamera",
@@ -29,18 +56,100 @@
   "confirmMarketTrend": "trend di mercato",
   "confirmPrint": "Stampa",
   "confirmPrintCandidates": "{count, plural, =1{1 possibile} other{{count} possibili}}",
-  "@confirmPrintCandidates": {"placeholders": {"count": {"type": "int"}}},
+  "@confirmPrintCandidates": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "confirmOtherPrints": "Altre",
   "confirmLanguage": "Lingua",
   "confirmFoil": "Foil",
   "confirmLocation": "Posizione",
   "confirmCondition": "Condizione",
   "confirmConditionEstimated": "Stimata {condition}: controlla tu",
-  "@confirmConditionEstimated": {"placeholders": {"condition": {"type": "String"}}},
+  "@confirmConditionEstimated": {
+    "placeholders": {
+      "condition": {
+        "type": "String"
+      }
+    }
+  },
   "confirmWhatToDo": "Cosa ne fai",
   "confirmSell": "Vendi",
   "confirmKeep": "Tieni",
   "confirmSkip": "Salta",
   "confirmSave": "Conferma",
-  "confirmDone": "Tutte le carte sono state confermate"
+  "confirmDone": "Tutte le carte sono state confermate",
+  "scannerAimCard": "Inquadra la carta, riga in basso compresa",
+  "scannerAdded": "{name} aggiunta all'inventario",
+  "@scannerAdded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scannerSetAndNumber": "{set} · n. {number}",
+  "@scannerSetAndNumber": {
+    "placeholders": {
+      "set": {
+        "type": "String"
+      },
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "scannerCardDetails": "{language} · {foil} · {condition}",
+  "@scannerCardDetails": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      },
+      "foil": {
+        "type": "String"
+      },
+      "condition": {
+        "type": "String"
+      }
+    }
+  },
+  "scannerQueueEmpty": "Le carte riconosciute finiscono qui: le rivedi alla fine.",
+  "scannerLotEmpty": "Le carte vanno dritte nel lotto bulk, senza conferma.",
+  "scannerTorchOn": "Accendi il flash",
+  "scannerTorchOff": "Spegni il flash",
+  "scannerOpenSettings": "Apri impostazioni",
+  "scannerCameraRestricted": "La fotocamera è bloccata dalle restrizioni del telefono.",
+  "scannerCameraError": "Non riesco ad avviare la fotocamera.",
+  "scannerRetry": "Riprova",
+  "confirmSetAndNumber": "{set} · {number}",
+  "@confirmSetAndNumber": {
+    "placeholders": {
+      "set": {
+        "type": "String"
+      },
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmNoLocation": "Nessuna",
+  "confirmChooseLanguage": "Lingua della carta",
+  "confirmPageTitle": "Pagina del binder",
+  "confirmPageHint": "Numero di pagina (facoltativo)",
+  "confirmPageNone": "Nessuna pagina",
+  "confirmPageSave": "Salva",
+  "confirmEmpty": "Nessuna carta da confermare",
+  "confirmRemaining": "{count, plural, =1{1 carta resta da confermare: la ritrovi in Home.} other{{count} carte restano da confermare: le ritrovi in Home.}}",
+  "@confirmRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "confirmClose": "Chiudi",
+  "confirmNoPrice": "Prezzo non disponibile"
 }
