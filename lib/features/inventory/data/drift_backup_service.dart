@@ -59,6 +59,26 @@ class DriftBackupService implements BackupService {
     'app_settings',
   ];
 
+  /// Chiavi di `app_settings` che sembrano segreti: mai esportate né
+  /// importate. I segreti dovrebbero stare solo in `SecureStore`
+  /// ([SecureKeys]); questo filtro protegge da un package che per errore ne
+  /// salvasse uno tra le impostazioni (il backup viene condiviso via
+  /// share sheet, quindi esce dal dispositivo).
+  static final _secretKey = RegExp(
+    r'(token|secret|password|passwd|api[._-]?key|verifier|credential|'
+    r'bearer)|\.key$',
+    caseSensitive: false,
+  );
+
+  static bool _isSecretSetting(String table, Map<String, Object?> row) {
+    if (table != 'app_settings') return false;
+    final key = row['key'];
+    return key is String &&
+        (_secretKey.hasMatch(key) ||
+            key == SecureKeys.cardTraderToken ||
+            key == SecureKeys.openRouterKey);
+  }
+
   Map<String, TableInfo<Table, dynamic>> get _tables => {
     for (final t in _db.allTables)
       if (userTables.contains(t.actualTableName)) t.actualTableName: t,
@@ -78,7 +98,10 @@ class DriftBackupService implements BackupService {
               readsFrom: {table},
             )
             .get();
-        data[name] = [for (final r in rows) r.data];
+        data[name] = [
+          for (final r in rows)
+            if (!_isSecretSetting(name, r.data)) r.data,
+        ];
       }
     });
     return const JsonEncoder.withIndent('  ').convert({
@@ -102,20 +125,29 @@ class DriftBackupService implements BackupService {
             updateKind: UpdateKind.delete,
           );
         }
-        for (final name in userTables) {
-          final table = byName[name]!;
-          for (final row in tables[name]!) {
-            if (row.isEmpty) continue;
-            final columns = row.keys.toList();
-            await _db.customInsert(
-              'INSERT INTO "$name" (${columns.map((c) => '"$c"').join(', ')}) '
-              'VALUES (${List.filled(columns.length, '?').join(', ')})',
-              variables: [for (final c in columns) Variable<Object>(row[c])],
-              updates: {table},
-            );
+        // Un solo batch: con il database in un isolate in background
+        // (drift_flutter) evita un round-trip per riga (10.000 righe:
+        // ~4,5 s → <1 s).
+        await _db.batch((b) {
+          for (final name in userTables) {
+            for (final row in tables[name]!) {
+              if (row.isEmpty || _isSecretSetting(name, row)) continue;
+              final columns = row.keys.toList();
+              b.customStatement(
+                'INSERT INTO "$name" '
+                '(${columns.map((c) => '"$c"').join(', ')}) '
+                'VALUES (${List.filled(columns.length, '?').join(', ')})',
+                [for (final c in columns) _sqlValue(row[c])],
+              );
+            }
           }
-        }
+        });
         await _verify(byName);
+      });
+      // Il batch di istruzioni SQL libere non notifica gli stream: lo si fa
+      // qui, dopo il commit, per tutte le tabelle ripristinate.
+      _db.notifyUpdates({
+        for (final t in _tables.values) TableUpdate.onTable(t),
       });
     } on FormatException {
       rethrow;
@@ -182,6 +214,13 @@ class DriftBackupService implements BackupService {
     }
     return out;
   }
+
+  /// I booleani JSON diventano 0/1 come li salva Drift.
+  static Object? _sqlValue(Object? v) => switch (v) {
+    true => 1,
+    false => 0,
+    _ => v,
+  };
 
   static bool _isScalar(Object? v) =>
       v == null || v is num || v is String || v is bool;

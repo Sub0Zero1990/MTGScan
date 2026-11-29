@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mtg_scanner/core/contracts/contracts.dart';
 import 'package:mtg_scanner/core/db/app_database.dart';
 import 'package:mtg_scanner/core/domain/domain.dart';
 import 'package:mtg_scanner/core/platform/drift_settings_store.dart';
@@ -283,5 +284,77 @@ void main() {
         expect(await dump(), before, reason: 'transazione annullata');
       });
     }
+  });
+
+  test('segreti mai nel backup: chiavi token/chiavi API escluse da '
+      'app_settings in export e ignorate in import', () async {
+    final settings = DriftSettingsStore(db);
+    await settings.setString(SecureKeys.cardTraderToken, 'ct-segreto');
+    await settings.setString(SecureKeys.openRouterKey, 'sk-or-segreto');
+    await settings.setString('ai.pkceVerifier', 'verifier-segreto');
+    await settings.setString('marketplace.apiToken', 'tok-segreto');
+    await settings.setString(SettingsKeys.userName, 'Davide');
+    final json = await backup.exportJson();
+    expect(json, isNot(contains('segreto')));
+    expect(json, contains('Davide'));
+
+    // Un backup costruito a mano con un segreto: la riga viene scartata.
+    final map = jsonDecode(json) as Map<String, Object?>;
+    ((map['tables']! as Map<String, Object?>)['app_settings']! as List).add({
+      'key': 'cardtrader.token',
+      'value': 'iniettato',
+    });
+    await backup.importJson(jsonEncode(map));
+    expect(await settings.getString('cardtrader.token'), isNull);
+    expect(await settings.getString(SettingsKeys.userName), 'Davide');
+  });
+
+  test('10.000 righe: export e import in tempi ragionevoli', () async {
+    final loc = await repo.addLocation('Scatola');
+    await db.batch((b) {
+      b.insertAll(db.inventoryItems, [
+        for (var i = 0; i < 10000; i++)
+          InventoryItemsCompanion.insert(
+            scryfallId: DemoData.solRing.scryfallId,
+            cardName: DemoData.solRing.oracleName,
+            printJson: jsonEncode(DemoData.solRing.toJson()),
+            language: CardLanguage.en,
+            condition: Condition.nearMint,
+            locationId: Value(loc.id),
+            page: Value(i),
+            status: ItemStatus.bulk,
+            addedAt: DemoData.now,
+            updatedAt: DemoData.now,
+          ),
+      ]);
+    });
+    final sw = Stopwatch()..start();
+    final json = await backup.exportJson();
+    final exportMs = sw.elapsedMilliseconds;
+    sw.reset();
+    await backup.importJson(json);
+    final importMs = sw.elapsedMilliseconds;
+    // ignore: avoid_print
+    print('export $exportMs ms, import $importMs ms, ${json.length} byte');
+    expect((await repo.watchStats().first).count(ItemStatus.bulk), 10000);
+    expect(exportMs + importMs, lessThan(30000));
+  });
+
+  test('booleani JSON (true/false) accettati come 0/1', () async {
+    await seed();
+    final map = jsonDecode(await backup.exportJson()) as Map<String, Object?>;
+    final rows =
+        (map['tables']! as Map<String, Object?>)['inventory_items']!
+            as List<Object?>;
+    for (final r in rows.cast<Map<String, Object?>>()) {
+      r['foil'] = r['foil'] == 1;
+    }
+    await backup.importJson(jsonEncode(map));
+    final bolt = (await repo.getItems(const InventoryFilter(query: 'bolt')))
+        .single;
+    expect(bolt.foil, isTrue);
+    final rift = (await repo.getItems(const InventoryFilter(query: 'rift')))
+        .single;
+    expect(rift.foil, isFalse);
   });
 }

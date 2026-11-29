@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mtg_scanner/core/di/providers.dart';
 import 'package:mtg_scanner/core/domain/domain.dart';
 import 'package:mtg_scanner/core/router/routes.dart';
+import 'package:mtg_scanner/core/theme/app_theme.dart';
 import 'package:mtg_scanner/core/widgets/widgets.dart';
 import 'package:mtg_scanner/features/inventory/data/drift_inventory_repository.dart';
 import 'package:mtg_scanner/features/inventory/presentation/inventory_item_screen.dart';
@@ -173,4 +174,25 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.runAsync(db.close);
   });
+
+  for (final width in [kPhoneSize.width, 360.0]) {
+    testWidgets('i quattro filtri stanno nella larghezza del telefono '
+        '(${width.toInt()} px), senza scorrimento orizzontale', (tester) async {
+      tester.view
+        ..physicalSize = Size(width, kPhoneSize.height)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpTestApp(tester, initialLocation: AppRoutes.inventory);
+      for (final tab in ['all', 'toSell', 'toKeep', 'inDeck']) {
+        final rect = tester.getRect(find.byKey(ValueKey('inventory-tab-$tab')));
+        expect(rect.left, greaterThanOrEqualTo(AppSpacing.screen - 0.5));
+        expect(
+          rect.right,
+          lessThanOrEqualTo(width - AppSpacing.screen + 0.5),
+          reason: 'chip $tab tagliato',
+        );
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

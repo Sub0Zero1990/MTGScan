@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart' hide isNull, isNotNull;
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mtg_scanner/core/db/app_database.dart';
 import 'package:mtg_scanner/core/domain/domain.dart';
@@ -566,4 +569,174 @@ void main() {
     expect(a.addedAt, DateTime(2026, 11, 20, 18, 0, 0, 1));
     expect((await repo.getItems()).map((i) => i.id), [b.id, a.id]);
   });
+
+  group('concorrenza (revisione)', () {
+    test('addItem concorrenti con la stessa chiave: una sola riga', () async {
+      final results = await Future.wait([
+        for (var i = 0; i < 20; i++) repo.addItem(draft(DemoData.solRing)),
+      ]);
+      final rows = await repo.getItems();
+      expect(rows, hasLength(1));
+      expect(rows.single.quantity, 20);
+      expect(results.map((r) => r.id).toSet(), {rows.single.id});
+    });
+
+    test('addItem e addItems concorrenti (Raffica + Lotto)', () async {
+      await Future.wait([
+        repo.addItem(draft(DemoData.shock, status: ItemStatus.bulk)),
+        repo.addItems([
+          draft(DemoData.shock, status: ItemStatus.bulk),
+          draft(DemoData.shock, status: ItemStatus.bulk, quantity: 2),
+        ]),
+        repo.addItem(draft(DemoData.shock, status: ItemStatus.bulk)),
+      ]);
+      final rows = await repo.getItems();
+      expect(rows.single.quantity, 5);
+    });
+
+    test('setStatus concorrente con adjustQuantity: nessun aggiornamento '
+        'perso', () async {
+      final a = await repo.addItem(draft(DemoData.solRing, quantity: 3));
+      await Future.wait([
+        repo.setStatus(a.id, ItemStatus.toKeep),
+        repo.adjustQuantity(a.id, -1),
+      ]);
+      final after = (await repo.getItem(a.id))!;
+      expect(after.status, ItemStatus.toKeep);
+      expect(after.quantity, 2);
+    });
+
+    test('conferme concorrenti di due pendingConfirm identiche', () async {
+      final existing = await repo.addItem(draft(DemoData.rhysticStudy));
+      await insertListing(existing.id);
+      final p1 = await repo.addItem(
+        draft(DemoData.rhysticStudy, status: ItemStatus.pendingConfirm),
+      );
+      // Seconda pendingConfirm in un'altra pagina (chiave diversa).
+      final p2 = await repo.addItem(
+        draft(
+          DemoData.rhysticStudy,
+          status: ItemStatus.pendingConfirm,
+          page: 2,
+        ),
+      );
+      await Future.wait([
+        repo.updateItem(p1.copyWith(status: ItemStatus.toSell)),
+        repo.updateItem(p2.copyWith(status: ItemStatus.toSell, page: null)),
+      ]);
+      final rows = await repo.getItems();
+      expect(rows, hasLength(1));
+      expect(rows.single.quantity, 3);
+      final listings = await db.select(db.listings).get();
+      expect(listings.single.inventoryItemId, rows.single.id);
+    });
+  });
+
+  test('addItem concorrenti su DB in un isolate in background (come '
+      'drift_flutter): una sola riga', () async {
+    final dir = await Directory.systemTemp.createTemp('mtg_inv_');
+    final bg = AppDatabase(
+      NativeDatabase.createInBackground(File('${dir.path}/db.sqlite')),
+    );
+    addTearDown(() async {
+      await bg.close();
+      await dir.delete(recursive: true);
+    });
+    final r = DriftInventoryRepository(bg, clock: () => DemoData.now);
+    await Future.wait([
+      for (var i = 0; i < 20; i++) r.addItem(draft(DemoData.solRing)),
+      r.addItems([draft(DemoData.solRing), draft(DemoData.solRing)]),
+    ]);
+    final rows = await r.getItems();
+    expect(rows, hasLength(1));
+    expect(rows.single.quantity, 22);
+  });
+
+  group('merge con foreign key attive (revisione)', () {
+    test('foreign key attive nel DB di test', () async {
+      final fk = await db.customSelect('PRAGMA foreign_keys').getSingle();
+      expect(fk.data.values.single, 1);
+    });
+
+    test(
+      'setStatus: annunci e vendite della riga assorbita sopravvivono',
+      () async {
+        final kept = await repo.addItem(
+          draft(DemoData.solRing, status: ItemStatus.toKeep),
+        );
+        final listing = await insertListing(kept.id);
+        final sale = await insertSale(kept.id);
+        final b = await repo.addItem(draft(DemoData.solRing));
+        final merged = await repo.setStatus(b.id, ItemStatus.toKeep);
+        expect(merged!.id, b.id);
+        expect(merged.quantity, 2);
+        final l = (await db.select(db.listings).get()).single;
+        expect(l.id, listing);
+        expect(l.inventoryItemId, b.id);
+        final s = (await db.select(db.saleEvents).get()).single;
+        expect(s.id, sale);
+        expect(s.inventoryItemId, b.id);
+      },
+    );
+
+    test('adjustQuantity a 0: annunci eliminati (CASCADE), vendite '
+        'conservate senza riga (SET NULL)', () async {
+      final a = await repo.addItem(draft(DemoData.solRing));
+      await insertListing(a.id);
+      final sale = await insertSale(a.id);
+      await repo.adjustQuantity(a.id, -1);
+      expect(await db.select(db.listings).get(), isEmpty);
+      final s = (await db.select(db.saleEvents).get()).single;
+      expect(s.id, sale);
+      expect(s.inventoryItemId, isNull);
+      expect(s.cardName, 'Rhystic Study');
+    });
+
+    test(
+      'setStatus(sold) conserva la riga, gli annunci e le vendite',
+      () async {
+        final a = await repo.addItem(draft(DemoData.solRing));
+        await insertListing(a.id);
+        await insertSale(a.id);
+        final sold = await repo.setStatus(a.id, ItemStatus.sold);
+        expect(sold!.status, ItemStatus.sold);
+        expect(
+          (await db.select(db.listings).get()).single.inventoryItemId,
+          a.id,
+        );
+        expect(await repo.getItems(), isEmpty);
+        expect(
+          await repo.getItems(
+            const InventoryFilter(statuses: {ItemStatus.sold}),
+          ),
+          hasLength(1),
+        );
+        expect(await repo.ownedCountsByName(), isEmpty);
+      },
+    );
+  });
+
+  test(
+    'quantità non positive rifiutate (il backup non le reimporterebbe)',
+    () async {
+      await expectLater(
+        repo.addItem(draft(DemoData.solRing, quantity: 0)),
+        throwsArgumentError,
+      );
+      await expectLater(
+        repo.addItems([
+          draft(DemoData.shock),
+          draft(DemoData.solRing, quantity: -1),
+        ]),
+        throwsArgumentError,
+      );
+      expect(await repo.getItems(), isEmpty, reason: 'addItems annullato');
+      final a = await repo.addItem(draft(DemoData.solRing));
+      await expectLater(
+        repo.updateItem(a.copyWith(quantity: 0)),
+        throwsArgumentError,
+      );
+      expect((await repo.getItem(a.id))!.quantity, 1);
+    },
+  );
 }

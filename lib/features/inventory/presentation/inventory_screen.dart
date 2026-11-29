@@ -80,23 +80,30 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
               ),
             ),
             const SizedBox(height: AppSpacing.m),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
+            // I quattro filtri stanno sempre su una riga senza scorrimento
+            // (come nel mockup): a 407 px entrano a grandezza naturale, sui
+            // telefoni più stretti la riga si riduce in proporzione.
+            Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.screen,
               ),
-              child: Row(
-                children: [
-                  for (final tab in InventoryTab.values) ...[
-                    if (tab.index > 0) const SizedBox(width: AppSpacing.s),
-                    AppChip(
-                      key: ValueKey('inventory-tab-${tab.name}'),
-                      label: tabLabel(tab),
-                      selected: filter.tab == tab,
-                      onTap: () => notifier.selectTab(tab),
-                    ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final tab in InventoryTab.values) ...[
+                      if (tab.index > 0) const SizedBox(width: AppSpacing.s),
+                      _FilterChip(
+                        key: ValueKey('inventory-tab-${tab.name}'),
+                        label: tabLabel(tab),
+                        selected: filter.tab == tab,
+                        onTap: () => notifier.selectTab(tab),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
             const SizedBox(height: AppSpacing.s),
@@ -157,4 +164,48 @@ class _RowsList extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Chip di filtro: come `AppChip` (pill) ma con padding orizzontale
+/// [AppSpacing.m], come nel mockup, così i quattro filtri entrano nella
+/// larghezza del telefono. Da valutare in WP-H una variante compatta di
+/// `AppChip` (vedi docs/requests/C.md).
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    selected: selected,
+    button: true,
+    child: Material(
+      color: selected ? AppColors.textPrimary : AppColors.surface,
+      borderRadius: AppRadius.pillAll,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadius.pillAll,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: AppSizes.minTouch),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.m),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            maxLines: 1,
+            style: AppTextStyles.label.copyWith(
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              color: selected ? AppColors.background : AppColors.textPrimary,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }

@@ -170,9 +170,19 @@ class DriftInventoryRepository implements InventoryRepository {
         where: _items.scryfallId.equals(scryfallId),
       ).get()).map(_item).toList();
 
+  /// Una riga ha sempre almeno una copia: quantità ≤ 0 sono un errore del
+  /// chiamante (per togliere copie c'è [adjustQuantity]) e renderebbero il
+  /// backup non reimportabile.
+  static void _checkQuantity(int quantity) {
+    if (quantity < 1) {
+      throw ArgumentError.value(quantity, 'quantity', 'deve essere almeno 1');
+    }
+  }
+
   @override
   Future<InventoryItem> addItem(InventoryItemDraft draft) =>
       _db.transaction(() async {
+        _checkQuantity(draft.quantity);
         final locationId = await _validLocationId(draft.locationId);
         final normalized = draft.copyWith(locationId: locationId);
         final existing = (await _sameprint(draft.cardPrint.scryfallId))
@@ -228,6 +238,7 @@ class DriftInventoryRepository implements InventoryRepository {
   @override
   Future<InventoryItem> updateItem(InventoryItem item) =>
       _db.transaction(() async {
+        _checkQuantity(item.quantity);
         final current = await getItem(item.id);
         if (current == null) {
           throw StateError("Riga d'inventario ${item.id} inesistente");
@@ -284,11 +295,15 @@ class DriftInventoryRepository implements InventoryRepository {
       });
 
   @override
-  Future<InventoryItem?> setStatus(int id, ItemStatus status) async {
-    final item = await getItem(id);
-    if (item == null) return null;
-    return updateItem(item.copyWith(status: status));
-  }
+  Future<InventoryItem?> setStatus(int id, ItemStatus status) =>
+      // Lettura e scrittura nella stessa transazione: altrimenti un
+      // `adjustQuantity` concorrente tra le due verrebbe sovrascritto con la
+      // quantità letta prima (aggiornamento perso).
+      _db.transaction(() async {
+        final item = await getItem(id);
+        if (item == null) return null;
+        return updateItem(item.copyWith(status: status));
+      });
 
   @override
   Future<void> adjustQuantity(int id, int delta) => _db.transaction(() async {
