@@ -58,6 +58,21 @@ class PricingL10nIt extends PricingL10n {
   String get priceNoData => 'Prezzi non disponibili';
 
   @override
+  String get priceSaved => 'Prezzo salvato';
+
+  @override
+  String get priceInvalid => 'Inserisci un prezzo valido, es. 38,50';
+
+  @override
+  String get priceItemNotFound => 'Questa carta non è più nell\'inventario.';
+
+  @override
+  String get priceNoMarketplace => 'Non in vendita su nessun sito';
+
+  @override
+  String get priceFieldLabel => 'Prezzo in euro';
+
+  @override
   String get feesTitle => 'Commissioni';
 
   @override
@@ -77,4 +92,44 @@ class PricingL10nIt extends PricingL10n {
 
   @override
   String get feesSaved => 'Commissioni salvate';
+
+  @override
+  String get feesIntro =>
+      'Servono a stimare quanto incassi davvero. Sono tariffe indicative: controlla quelle aggiornate sul sito di ogni marketplace.';
+
+  @override
+  String feesExample(String gross, String net) {
+    return 'Su $gross incassi $net';
+  }
+
+  @override
+  String get feesMultipliersHint =>
+      'Quanto vale una copia rispetto a una Near Mint.';
+
+  @override
+  String get feesStrategies => 'Strategie di prezzo';
+
+  @override
+  String get feesQuickDiscount => 'Rapida: sotto il più basso del';
+
+  @override
+  String get feesMaxMarkup => 'Massimo: sopra il trend del';
+
+  @override
+  String get feesRoundingStep => 'Arrotonda a';
+
+  @override
+  String get feesRoundingHint => 'Sotto 1 € i prezzi restano al centesimo.';
+
+  @override
+  String get feesInvalidValue => 'Valore non valido';
+
+  @override
+  String get feesFixErrors => 'Correggi i valori evidenziati';
+
+  @override
+  String get feesRestoreDefaults => 'Ripristina valori consigliati';
+
+  @override
+  String get feesSave => 'Salva';
 }

@@ -1,0 +1,150 @@
+import 'dart:async';
+
+import '../../../core/db/app_database.dart';
+import '../application/refresh_policy.dart';
+import 'cardmarket_price_guide_client.dart';
+import 'price_guide_entry.dart';
+import 'price_guide_parser.dart';
+import 'pricing_dao.dart';
+import 'pricing_settings.dart';
+
+/// Esito di [PriceGuideUpdater.refresh].
+enum PriceGuideRefreshOutcome {
+  /// Non era il momento (politica di aggiornamento).
+  skipped,
+
+  /// File invariato (HTTP 304 sull'`ETag`).
+  notModified,
+
+  /// Price guide scaricato e importato.
+  updated,
+}
+
+/// Scarica il price guide Cardmarket e lo importa in
+/// `cardmarket_price_guide` in streaming, a blocchi, senza tenere il file in
+/// memoria. Solo i singoli Magic (`idCategory` 1) con almeno un prezzo.
+/// Le righe dei prodotti spariti dal file vengono eliminate a fine import.
+class PriceGuideUpdater {
+  PriceGuideUpdater({
+    required this._dao,
+    required this._settings,
+    required this._client,
+    required this._clock,
+    this.policy = const PriceGuideRefreshPolicy(),
+    this.batchSize = 2000,
+    this.shrinkGuardMinRows = 1000,
+  });
+
+  final PricingDao _dao;
+  final PricingSettings _settings;
+  final CardmarketPriceGuideClient _client;
+  final DateTime Function() _clock;
+  final PriceGuideRefreshPolicy policy;
+  final int batchSize;
+
+  /// Sotto questo numero di righe in tabella il controllo "file troppo
+  /// piccolo" di [ingest] non si applica.
+  final int shrinkGuardMinRows;
+
+  Future<PriceGuideRefreshOutcome>? _running;
+
+  /// Aggiorna se la [policy] lo consente (o se [force]). Chiamate
+  /// concorrenti condividono lo stesso download. Gli errori (rete, file
+  /// troncato) vengono registrati e rilanciati.
+  Future<PriceGuideRefreshOutcome> refresh({bool force = false}) =>
+      _running ??= _refresh(force: force).whenComplete(() => _running = null);
+
+  Future<PriceGuideRefreshOutcome> _refresh({required bool force}) async {
+    final meta = await _settings.priceGuideMeta();
+    final now = _clock();
+    if (!policy.shouldRefresh(
+      now: now,
+      lastSuccess: meta.lastSuccess,
+      lastAttempt: meta.lastAttempt,
+      force: force,
+    )) {
+      return PriceGuideRefreshOutcome.skipped;
+    }
+    try {
+      // Richiesta condizionale solo se la tabella contiene davvero il file.
+      final hasRows = await _dao.guideRowCount() > 0;
+      final download = await _client.download(
+        etag: hasRows && !force ? meta.etag : null,
+      );
+      if (download == null) {
+        await _settings.savePriceGuideMeta(
+          PriceGuideMeta(
+            lastSuccess: now,
+            lastAttempt: now,
+            etag: meta.etag,
+            createdAt: meta.createdAt,
+            rows: meta.rows,
+          ),
+        );
+        return PriceGuideRefreshOutcome.notModified;
+      }
+      final parser = PriceGuideStreamParser();
+      final rows = await ingest(parser.parseBytes(download.bytes), now);
+      await _settings.savePriceGuideMeta(
+        PriceGuideMeta(
+          lastSuccess: now,
+          lastAttempt: now,
+          etag: download.etag,
+          createdAt: parser.createdAtRaw,
+          rows: rows,
+        ),
+      );
+      return PriceGuideRefreshOutcome.updated;
+    } on Object catch (e) {
+      await _settings.savePriceGuideMeta(
+        PriceGuideMeta(
+          lastSuccess: meta.lastSuccess,
+          lastAttempt: now,
+          etag: meta.etag,
+          createdAt: meta.createdAt,
+          rows: meta.rows,
+          lastError: e.toString(),
+        ),
+      );
+      rethrow;
+    }
+  }
+
+  /// Importa i blocchi di prodotti con `updatedAt = now`; a fine stream
+  /// elimina le righe più vecchie, ma solo se il nuovo file ha almeno metà
+  /// dei prodotti già in tabella (con almeno [shrinkGuardMinRows] righe): un
+  /// file valido ma molto più piccolo (risposta parziale o errata) aggiorna
+  /// i prezzi presenti senza cancellare gli altri. Se lo stream fallisce (file troncato) le
+  /// righe vecchie restano: i dati sono comunque prezzi validi del giorno
+  /// prima. Restituisce le righe importate.
+  Future<int> ingest(
+    Stream<List<PriceGuideEntry>> entries,
+    DateTime now,
+  ) async {
+    final previous = await _dao.guideRowCount();
+    var pending = <CardmarketPriceGuideCompanion>[];
+    var total = 0;
+    await for (final chunk in entries) {
+      for (final e in chunk) {
+        if (!e.isMagicSingle || e.isEmpty) continue;
+        pending.add(e.toCompanion(now));
+        if (pending.length >= batchSize) {
+          await _dao.upsertGuideRows(pending);
+          total += pending.length;
+          pending = <CardmarketPriceGuideCompanion>[];
+        }
+      }
+    }
+    if (pending.isNotEmpty) {
+      await _dao.upsertGuideRows(pending);
+      total += pending.length;
+    }
+    // Un file senza prodotti è sicuramente sbagliato: non svuotare la tabella.
+    if (total == 0) {
+      throw const FormatException('Price guide senza prodotti Magic');
+    }
+    final suspicious = previous >= shrinkGuardMinRows && total * 2 < previous;
+    if (!suspicious) await _dao.deleteGuideRowsOlderThan(now);
+    return total;
+  }
+}
