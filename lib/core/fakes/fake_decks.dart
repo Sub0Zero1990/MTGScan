@@ -109,12 +109,25 @@ class FakeDeckRepository implements DeckRepository {
   }
 
   @override
-  Future<Map<String, DeckRequirement>> protectedRequirements() async {
+  Future<Map<String, DeckRequirement>> protectedRequirements() async =>
+      _requirements(_decks.value, _entries.value);
+
+  @override
+  Stream<Map<String, DeckRequirement>> watchProtectedRequirements() =>
+      combineLatestList<Object>([
+        _decks.watch(),
+        _entries.watch(),
+      ]).map((v) => _requirements(v[0] as List<Deck>, v[1] as List<DeckEntry>));
+
+  static Map<String, DeckRequirement> _requirements(
+    List<Deck> decks,
+    List<DeckEntry> entries,
+  ) {
     final out = <String, DeckRequirement>{};
-    for (final deck in _decks.value.where((d) => d.protectCards)) {
+    for (final deck in decks.where((d) => d.protectCards)) {
       final perDeck = <String, int>{};
       final names = <String, String>{};
-      for (final e in _entries.value.where(
+      for (final e in entries.where(
         (e) =>
             e.deckId == deck.id &&
             (e.section == DeckSection.commander ||
@@ -142,23 +155,31 @@ class FakeDeckRepository implements DeckRepository {
 }
 
 /// Completamento calcolato dalle interfacce (inventario, catalogo, prezzi).
+///
+/// Si aggiorna quando cambiano la lista del mazzo **o** l'inventario.
+/// Costo per marketplace = `PriceSnapshot.marketplacePrices` (NM, non foil)
+/// della stampa risolta dal catalogo × copie mancanti.
 class FakeDeckCompletionService implements DeckCompletionService {
   FakeDeckCompletionService({
     required this.decks,
     required this.inventory,
     required this.catalog,
+    required this.prices,
   });
 
   final DeckRepository decks;
   final InventoryRepository inventory;
   final CatalogRepository catalog;
+  final PriceService prices;
 
   @override
-  Stream<DeckCompletion> watchDeckCompletion(int deckId) => decks
-      .watchEntries(deckId)
-      .asyncMap(
-        (entries) async => (await completionFor([
-          for (final e in entries)
+  Stream<DeckCompletion> watchDeckCompletion(int deckId) =>
+      combineLatestList<Object>([
+        decks.watchEntries(deckId),
+        inventory.watchItems(),
+      ]).asyncMap(
+        (v) async => (await completionFor([
+          for (final e in v[0] as List<DeckEntry>)
             DeckEntryDraft(
               cardName: e.cardName,
               quantity: e.quantity,
@@ -196,13 +217,9 @@ class FakeDeckCompletionService implements DeckCompletionService {
       final lacking = need - have;
       if (lacking > 0) {
         final p = prints[names[k]!];
-        final eur = p?.priceEur;
-        final unit = eur == null
+        final unit = p == null
             ? const <Marketplace, Money>{}
-            : {
-                Marketplace.cardmarket: eur,
-                Marketplace.cardtrader: eur.applyBasisPoints(10400),
-              };
+            : (await prices.snapshot(p)).marketplacePrices;
         for (final MapEntry(key: m, value: price) in unit.entries) {
           cost[m] = (cost[m] ?? Money.zero) + price * lacking;
         }

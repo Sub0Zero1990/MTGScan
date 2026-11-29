@@ -129,12 +129,31 @@ class FakeInventoryRepository implements InventoryRepository {
   }
 
   @override
-  Future<void> updateItem(InventoryItem item) async => _replace(item);
+  Future<InventoryItem> updateItem(InventoryItem item) async {
+    if (!_items.value.any((i) => i.id == item.id)) {
+      throw StateError('Riga d\'inventario ${item.id} inesistente');
+    }
+    final normalized = item.copyWith(
+      location: _location(item.location?.id) ?? item.location,
+    );
+    final other = _items.value.firstWhereOrNull(
+      (i) => i.id != item.id && i.mergeKey == normalized.mergeKey,
+    );
+    final survivor = other == null
+        ? normalized
+        : normalized.copyWith(quantity: normalized.quantity + other.quantity);
+    _items.value = [
+      for (final i in _items.value)
+        if (i.id == item.id) survivor else if (i.id != other?.id) i,
+    ];
+    return survivor;
+  }
 
   @override
-  Future<void> setStatus(int id, ItemStatus status) async {
+  Future<InventoryItem?> setStatus(int id, ItemStatus status) async {
     final item = await getItem(id);
-    if (item != null) _replace(item.copyWith(status: status));
+    if (item == null) return null;
+    return updateItem(item.copyWith(status: status));
   }
 
   @override
@@ -248,9 +267,66 @@ class FakeBackupService implements BackupService {
 
   @override
   Future<void> importJson(String json) async {
-    final decoded = jsonDecode(json);
-    if (decoded is! Map<String, Object?> || decoded['inventory'] is! List) {
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(json);
+    } on FormatException {
       throw const FormatException('Backup non valido');
+    }
+    if (decoded is! Map<String, Object?> ||
+        decoded['inventory'] is! List ||
+        decoded['locations'] is! List) {
+      throw const FormatException('Backup non valido');
+    }
+    final List<InventoryItem> items;
+    final List<StorageLocation> locations;
+    try {
+      items = [
+        for (final j in decoded['inventory']! as List<Object?>)
+          InventoryItem.fromJson(j! as Map<String, Object?>),
+      ];
+      locations = [
+        for (final j in decoded['locations']! as List<Object?>)
+          StorageLocation.fromJson(j! as Map<String, Object?>),
+      ];
+    } on Object {
+      throw const FormatException('Backup non valido');
+    }
+    // Sostituisce i dati: svuota e reinserisce (gli id delle posizioni
+    // vengono rimappati).
+    for (final i in await _inventory.getItems(
+      const InventoryFilter(statuses: {...ItemStatus.values}),
+    )) {
+      await _inventory.deleteItem(i.id);
+    }
+    for (final l in await _inventory.getLocations()) {
+      await _inventory.deleteLocation(l.id);
+    }
+    final locationIds = <int, int>{};
+    for (final l in locations) {
+      locationIds[l.id] = (await _inventory.addLocation(
+        l.name,
+        kind: l.kind,
+      )).id;
+    }
+    for (final i in items) {
+      await _inventory.addItem(
+        InventoryItemDraft(
+          cardPrint: i.cardPrint,
+          language: i.language,
+          foil: i.foil,
+          condition: i.condition,
+          locationId: locationIds[i.location?.id],
+          page: i.page,
+          quantity: i.quantity,
+          status: i.status,
+          askingPrice: i.askingPrice,
+          sellOn: i.sellOn,
+          deckId: i.deckId,
+          notes: i.notes,
+          addedAt: i.addedAt,
+        ),
+      );
     }
   }
 }

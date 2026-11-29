@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../contracts/contracts.dart';
 import '../domain/domain.dart';
+import '../router/routes.dart';
 import '../utils/streams.dart';
 
 /// "12 carte da confermare – Dall'ultima scansione a raffica".
@@ -23,7 +24,7 @@ class PendingConfirmTodoSource implements TodoSource {
         kind: TodoKind.confirmScans,
         title: n == 1 ? '1 carta da confermare' : '$n carte da confermare',
         subtitle: "Dall'ultima scansione a raffica",
-        route: '/confirm',
+        route: AppRoutes.confirm(),
         priority: 10,
       ),
     ];
@@ -50,7 +51,7 @@ class SalesTodoSource implements TodoSource {
               kind: TodoKind.removeListing,
               title: '${s.cardName} venduta su ${s.marketplace.displayName}',
               subtitle: 'Rimuovila da ${_other(s.marketplace).displayName}',
-              route: '/listings',
+              route: AppRoutes.listings,
               priority: 20,
               createdAt: s.soldAt,
             ),
@@ -73,7 +74,7 @@ class DeckMissingTodoSource implements TodoSource {
   String get id => 'decks';
 
   @override
-  Stream<List<TodoItem>> watch() => decks.watchDecks().asyncExpand((list) {
+  Stream<List<TodoItem>> watch() => decks.watchDecks().switchMap((list) {
     if (list.isEmpty) return Stream.value(const <TodoItem>[]);
     return combineLatestList([
       for (final d in list)
@@ -89,7 +90,7 @@ class DeckMissingTodoSource implements TodoSource {
                       subtitle: c.missingCount == 1
                           ? '1 carta mancante'
                           : '${c.missingCount} carte mancanti',
-                      route: '/decks/${d.id}',
+                      route: AppRoutes.deck(d.id),
                       priority: 30,
                     ),
             ),

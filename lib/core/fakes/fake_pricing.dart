@@ -6,7 +6,8 @@ import '../utils/streams.dart';
 
 /// Prezzi finti derivati da `CardPrint.priceEur`:
 /// trend = prezzo Scryfall, più basso = 93,5%, media recente = 98,2%
-/// (38,50 → 36,00 / 37,80 come nel mockup).
+/// (38,50 → 36,00 / 37,81 ≈ mockup); per marketplace: Cardmarket = trend,
+/// CardTrader = trend + 4%.
 class FakePriceService implements PriceService {
   FakePriceService({
     ConditionMultipliers? multipliers,
@@ -44,6 +45,13 @@ class FakePriceService implements PriceService {
       low: low,
       trend: trend,
       avgRecent: avg,
+      marketplacePrices: {
+        Marketplace.cardmarket: trend,
+        Marketplace.cardtrader: m.apply(
+          base.applyBasisPoints(10400),
+          condition,
+        ),
+      },
       quotes: [
         PriceQuote(
           source: PriceSource.scryfall,
@@ -70,7 +78,10 @@ class FakePriceService implements PriceService {
       (await snapshot(card, foil: foil)).quotes;
 
   @override
-  Money? suggestedPrice(PriceSnapshot snapshot, PricingStrategy strategy) {
+  Future<Money?> suggestedPrice(
+    PriceSnapshot snapshot,
+    PricingStrategy strategy,
+  ) async {
     final trend = snapshot.trend ?? snapshot.reference;
     if (trend == null) return null;
     return switch (strategy) {

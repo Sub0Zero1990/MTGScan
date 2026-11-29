@@ -70,6 +70,14 @@ _PriceSnapshot _$PriceSnapshotFromJson(Map<String, dynamic> json) =>
       avgRecent: json['avgRecent'] == null
           ? null
           : Money.fromJson((json['avgRecent'] as num).toInt()),
+      marketplacePrices:
+          (json['marketplacePrices'] as Map<String, dynamic>?)?.map(
+            (k, e) => MapEntry(
+              $enumDecode(_$MarketplaceEnumMap, k),
+              Money.fromJson((e as num).toInt()),
+            ),
+          ) ??
+          const <Marketplace, Money>{},
       quotes:
           (json['quotes'] as List<dynamic>?)
               ?.map((e) => PriceQuote.fromJson(e as Map<String, dynamic>))
@@ -86,6 +94,9 @@ Map<String, dynamic> _$PriceSnapshotToJson(_PriceSnapshot instance) =>
       'low': instance.low?.toJson(),
       'trend': instance.trend?.toJson(),
       'avgRecent': instance.avgRecent?.toJson(),
+      'marketplacePrices': instance.marketplacePrices.map(
+        (k, e) => MapEntry(_$MarketplaceEnumMap[k]!, e.toJson()),
+      ),
       'quotes': instance.quotes.map((e) => e.toJson()).toList(),
       'fetchedAt': instance.fetchedAt.toIso8601String(),
     };
@@ -98,6 +109,11 @@ const _$ConditionEnumMap = {
   Condition.lightPlayed: 'LP',
   Condition.played: 'PL',
   Condition.poor: 'PO',
+};
+
+const _$MarketplaceEnumMap = {
+  Marketplace.cardtrader: 'cardtrader',
+  Marketplace.cardmarket: 'cardmarket',
 };
 
 _ConditionMultipliers _$ConditionMultipliersFromJson(
@@ -138,11 +154,6 @@ Map<String, dynamic> _$MarketplaceFeeToJson(_MarketplaceFee instance) =>
       'fixed': instance.fixed.toJson(),
       'minFee': instance.minFee.toJson(),
     };
-
-const _$MarketplaceEnumMap = {
-  Marketplace.cardtrader: 'cardtrader',
-  Marketplace.cardmarket: 'cardmarket',
-};
 
 _FeeTable _$FeeTableFromJson(Map<String, dynamic> json) => _FeeTable(
   fees: (json['fees'] as Map<String, dynamic>).map(

@@ -105,9 +105,17 @@ abstract class SellPlanLine with _$SellPlanLine {
 
     /// Copie effettivamente pubblicabili (al netto della protezione mazzi).
     required int sellableQuantity,
+
+    /// Copie della riga trattenute per i mazzi protetti
+    /// (`item.quantity - sellableQuantity` per le righe `toSell`/`bulk`).
+    @Default(0) int reservedQuantity,
+
+    /// Mazzi che trattengono copie di questa riga (anche se solo in parte).
+    @Default(<String>[]) List<String> reservedForDecks,
     @Default(false) bool customPrice,
 
-    /// Se valorizzato la riga è "Esclusa – Serve ad X".
+    /// Valorizzato solo quando la riga è **interamente** esclusa
+    /// ("Esclusa – Serve ad X"): riga `inDeck` o tutte le copie trattenute.
     String? excludedForDeck,
   }) = _SellPlanLine;
 
@@ -121,6 +129,14 @@ abstract class SellPlanLine with _$SellPlanLine {
 }
 
 /// Piano annunci completo per una strategia.
+///
+/// - [lines]: righe `toSell` sopra soglia + righe `inDeck` (mostrate come
+///   escluse); [bulkLines]: righe `bulk` o con prezzo unitario sotto
+///   [bulkThreshold] (`Lotto bulk – N carte sotto 0,10 €`).
+/// - [total] = somma di `SellPlanLine.total` di righe e bulk non escluse.
+/// - [estimatedNet] = somma, riga per riga, del netto migliore tra i
+///   marketplace abilitati della riga (`item.sellOn`), calcolato con
+///   `FeeCalculator.estimate` sul totale della riga.
 @freezed
 abstract class SellPlan with _$SellPlan {
   const factory SellPlan({

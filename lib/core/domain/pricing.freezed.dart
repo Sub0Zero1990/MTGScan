@@ -192,7 +192,14 @@ mixin _$PriceSnapshot {
  String get scryfallId; bool get foil; Condition get condition;/// "Più basso".
  Money? get low;/// "Trend".
  Money? get trend;/// "Media recente".
- Money? get avgRecent; List<PriceQuote> get quotes; DateTime get fetchedAt;
+ Money? get avgRecent;/// Prezzo unitario di riferimento **per marketplace**, già corretto per
+/// condizione: quanto costa comprarla / a quanto si vende lì.
+/// Convenzione (WP-D): Cardmarket = trend (price guide, poi Scryfall);
+/// CardTrader = prezzo più basso del marketplace CardTrader
+/// ([CardTraderClient.marketQuote]). Un marketplace senza dati è assente.
+/// Usato da WP-F (costo per completare un mazzo per marketplace, p. 9),
+/// WP-G (costo idee) e dalla schermata Prezzo.
+ Map<Marketplace, Money> get marketplacePrices; List<PriceQuote> get quotes; DateTime get fetchedAt;
 /// Create a copy of PriceSnapshot
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -206,20 +213,20 @@ $PriceSnapshotCopyWith<PriceSnapshot> get copyWith => _$PriceSnapshotCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as PriceSnapshot;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PriceSnapshot&&(identical(other.scryfallId, _this.scryfallId) || other.scryfallId == _this.scryfallId)&&(identical(other.foil, _this.foil) || other.foil == _this.foil)&&(identical(other.condition, _this.condition) || other.condition == _this.condition)&&(identical(other.low, _this.low) || other.low == _this.low)&&(identical(other.trend, _this.trend) || other.trend == _this.trend)&&(identical(other.avgRecent, _this.avgRecent) || other.avgRecent == _this.avgRecent)&&const DeepCollectionEquality().equals(other.quotes, _this.quotes)&&(identical(other.fetchedAt, _this.fetchedAt) || other.fetchedAt == _this.fetchedAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PriceSnapshot&&(identical(other.scryfallId, _this.scryfallId) || other.scryfallId == _this.scryfallId)&&(identical(other.foil, _this.foil) || other.foil == _this.foil)&&(identical(other.condition, _this.condition) || other.condition == _this.condition)&&(identical(other.low, _this.low) || other.low == _this.low)&&(identical(other.trend, _this.trend) || other.trend == _this.trend)&&(identical(other.avgRecent, _this.avgRecent) || other.avgRecent == _this.avgRecent)&&const DeepCollectionEquality().equals(other.marketplacePrices, _this.marketplacePrices)&&const DeepCollectionEquality().equals(other.quotes, _this.quotes)&&(identical(other.fetchedAt, _this.fetchedAt) || other.fetchedAt == _this.fetchedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as PriceSnapshot;
-  return Object.hash(runtimeType,_this.scryfallId,_this.foil,_this.condition,_this.low,_this.trend,_this.avgRecent,const DeepCollectionEquality().hash(_this.quotes),_this.fetchedAt);
+  return Object.hash(runtimeType,_this.scryfallId,_this.foil,_this.condition,_this.low,_this.trend,_this.avgRecent,const DeepCollectionEquality().hash(_this.marketplacePrices),const DeepCollectionEquality().hash(_this.quotes),_this.fetchedAt);
 }
 
 @override
 String toString() {
   final _this = this as PriceSnapshot;
-  return 'PriceSnapshot(scryfallId: ${_this.scryfallId}, foil: ${_this.foil}, condition: ${_this.condition}, low: ${_this.low}, trend: ${_this.trend}, avgRecent: ${_this.avgRecent}, quotes: ${_this.quotes}, fetchedAt: ${_this.fetchedAt})';
+  return 'PriceSnapshot(scryfallId: ${_this.scryfallId}, foil: ${_this.foil}, condition: ${_this.condition}, low: ${_this.low}, trend: ${_this.trend}, avgRecent: ${_this.avgRecent}, marketplacePrices: ${_this.marketplacePrices}, quotes: ${_this.quotes}, fetchedAt: ${_this.fetchedAt})';
 }
 
 
@@ -230,7 +237,7 @@ abstract mixin class $PriceSnapshotCopyWith<$Res>  {
   factory $PriceSnapshotCopyWith(PriceSnapshot value, $Res Function(PriceSnapshot) _then) = _$PriceSnapshotCopyWithImpl;
 @useResult
 $Res call({
- String scryfallId, bool foil, Condition condition, Money? low, Money? trend, Money? avgRecent, List<PriceQuote> quotes, DateTime fetchedAt
+ String scryfallId, bool foil, Condition condition, Money? low, Money? trend, Money? avgRecent, Map<Marketplace, Money> marketplacePrices, List<PriceQuote> quotes, DateTime fetchedAt
 });
 
 
@@ -247,7 +254,7 @@ class _$PriceSnapshotCopyWithImpl<$Res>
 
 /// Create a copy of PriceSnapshot
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? scryfallId = null,Object? foil = null,Object? condition = null,Object? low = freezed,Object? trend = freezed,Object? avgRecent = freezed,Object? quotes = null,Object? fetchedAt = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? scryfallId = null,Object? foil = null,Object? condition = null,Object? low = freezed,Object? trend = freezed,Object? avgRecent = freezed,Object? marketplacePrices = null,Object? quotes = null,Object? fetchedAt = null,}) {
   return _then(PriceSnapshot(
 scryfallId: null == scryfallId ? _self.scryfallId : scryfallId // ignore: cast_nullable_to_non_nullable
 as String,foil: null == foil ? _self.foil : foil // ignore: cast_nullable_to_non_nullable
@@ -255,7 +262,8 @@ as bool,condition: null == condition ? _self.condition : condition // ignore: ca
 as Condition,low: freezed == low ? _self.low : low // ignore: cast_nullable_to_non_nullable
 as Money?,trend: freezed == trend ? _self.trend : trend // ignore: cast_nullable_to_non_nullable
 as Money?,avgRecent: freezed == avgRecent ? _self.avgRecent : avgRecent // ignore: cast_nullable_to_non_nullable
-as Money?,quotes: null == quotes ? _self.quotes : quotes // ignore: cast_nullable_to_non_nullable
+as Money?,marketplacePrices: null == marketplacePrices ? _self.marketplacePrices : marketplacePrices // ignore: cast_nullable_to_non_nullable
+as Map<Marketplace, Money>,quotes: null == quotes ? _self.quotes : quotes // ignore: cast_nullable_to_non_nullable
 as List<PriceQuote>,fetchedAt: null == fetchedAt ? _self.fetchedAt : fetchedAt // ignore: cast_nullable_to_non_nullable
 as DateTime,
   ));
@@ -269,7 +277,7 @@ as DateTime,
 @JsonSerializable()
 
 class _PriceSnapshot extends PriceSnapshot {
-  const _PriceSnapshot({required this.scryfallId, this.foil = false, this.condition = Condition.nearMint, this.low, this.trend, this.avgRecent,  List<PriceQuote> quotes = const <PriceQuote>[], required this.fetchedAt}): _quotes = quotes,super._();
+  const _PriceSnapshot({required this.scryfallId, this.foil = false, this.condition = Condition.nearMint, this.low, this.trend, this.avgRecent,  Map<Marketplace, Money> marketplacePrices = const <Marketplace, Money>{},  List<PriceQuote> quotes = const <PriceQuote>[], required this.fetchedAt}): _marketplacePrices = marketplacePrices,_quotes = quotes,super._();
   factory _PriceSnapshot.fromJson(Map<String, dynamic> json) => _$PriceSnapshotFromJson(json);
 
 @override final  String scryfallId;
@@ -281,6 +289,27 @@ class _PriceSnapshot extends PriceSnapshot {
 @override final  Money? trend;
 /// "Media recente".
 @override final  Money? avgRecent;
+/// Prezzo unitario di riferimento **per marketplace**, già corretto per
+/// condizione: quanto costa comprarla / a quanto si vende lì.
+/// Convenzione (WP-D): Cardmarket = trend (price guide, poi Scryfall);
+/// CardTrader = prezzo più basso del marketplace CardTrader
+/// ([CardTraderClient.marketQuote]). Un marketplace senza dati è assente.
+/// Usato da WP-F (costo per completare un mazzo per marketplace, p. 9),
+/// WP-G (costo idee) e dalla schermata Prezzo.
+ final  Map<Marketplace, Money> _marketplacePrices;
+/// Prezzo unitario di riferimento **per marketplace**, già corretto per
+/// condizione: quanto costa comprarla / a quanto si vende lì.
+/// Convenzione (WP-D): Cardmarket = trend (price guide, poi Scryfall);
+/// CardTrader = prezzo più basso del marketplace CardTrader
+/// ([CardTraderClient.marketQuote]). Un marketplace senza dati è assente.
+/// Usato da WP-F (costo per completare un mazzo per marketplace, p. 9),
+/// WP-G (costo idee) e dalla schermata Prezzo.
+@override@JsonKey() Map<Marketplace, Money> get marketplacePrices {
+  if (_marketplacePrices is EqualUnmodifiableMapView) return _marketplacePrices;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableMapView(_marketplacePrices);
+}
+
  final  List<PriceQuote> _quotes;
 @override@JsonKey() List<PriceQuote> get quotes {
   if (_quotes is EqualUnmodifiableListView) return _quotes;
@@ -303,18 +332,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PriceSnapshot&&(identical(other.scryfallId, scryfallId) || other.scryfallId == scryfallId)&&(identical(other.foil, foil) || other.foil == foil)&&(identical(other.condition, condition) || other.condition == condition)&&(identical(other.low, low) || other.low == low)&&(identical(other.trend, trend) || other.trend == trend)&&(identical(other.avgRecent, avgRecent) || other.avgRecent == avgRecent)&&const DeepCollectionEquality().equals(other.quotes, _quotes)&&(identical(other.fetchedAt, fetchedAt) || other.fetchedAt == fetchedAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PriceSnapshot&&(identical(other.scryfallId, scryfallId) || other.scryfallId == scryfallId)&&(identical(other.foil, foil) || other.foil == foil)&&(identical(other.condition, condition) || other.condition == condition)&&(identical(other.low, low) || other.low == low)&&(identical(other.trend, trend) || other.trend == trend)&&(identical(other.avgRecent, avgRecent) || other.avgRecent == avgRecent)&&const DeepCollectionEquality().equals(other.marketplacePrices, _marketplacePrices)&&const DeepCollectionEquality().equals(other.quotes, _quotes)&&(identical(other.fetchedAt, fetchedAt) || other.fetchedAt == fetchedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,scryfallId,foil,condition,low,trend,avgRecent,const DeepCollectionEquality().hash(_quotes),fetchedAt);
+    return Object.hash(runtimeType,scryfallId,foil,condition,low,trend,avgRecent,const DeepCollectionEquality().hash(_marketplacePrices),const DeepCollectionEquality().hash(_quotes),fetchedAt);
 }
 
 @override
 String toString() {
-    return 'PriceSnapshot(scryfallId: $scryfallId, foil: $foil, condition: $condition, low: $low, trend: $trend, avgRecent: $avgRecent, quotes: $quotes, fetchedAt: $fetchedAt)';
+    return 'PriceSnapshot(scryfallId: $scryfallId, foil: $foil, condition: $condition, low: $low, trend: $trend, avgRecent: $avgRecent, marketplacePrices: $marketplacePrices, quotes: $quotes, fetchedAt: $fetchedAt)';
 }
 
 
@@ -325,7 +354,7 @@ abstract mixin class _$PriceSnapshotCopyWith<$Res> implements $PriceSnapshotCopy
   factory _$PriceSnapshotCopyWith(_PriceSnapshot value, $Res Function(_PriceSnapshot) _then) = __$PriceSnapshotCopyWithImpl;
 @override @useResult
 $Res call({
- String scryfallId, bool foil, Condition condition, Money? low, Money? trend, Money? avgRecent, List<PriceQuote> quotes, DateTime fetchedAt
+ String scryfallId, bool foil, Condition condition, Money? low, Money? trend, Money? avgRecent, Map<Marketplace, Money> marketplacePrices, List<PriceQuote> quotes, DateTime fetchedAt
 });
 
 
@@ -342,7 +371,7 @@ class __$PriceSnapshotCopyWithImpl<$Res>
 
 /// Create a copy of PriceSnapshot
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? scryfallId = null,Object? foil = null,Object? condition = null,Object? low = freezed,Object? trend = freezed,Object? avgRecent = freezed,Object? quotes = null,Object? fetchedAt = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? scryfallId = null,Object? foil = null,Object? condition = null,Object? low = freezed,Object? trend = freezed,Object? avgRecent = freezed,Object? marketplacePrices = null,Object? quotes = null,Object? fetchedAt = null,}) {
   return _then(_PriceSnapshot(
 scryfallId: null == scryfallId ? _self.scryfallId : scryfallId // ignore: cast_nullable_to_non_nullable
 as String,foil: null == foil ? _self.foil : foil // ignore: cast_nullable_to_non_nullable
@@ -350,7 +379,8 @@ as bool,condition: null == condition ? _self.condition : condition // ignore: ca
 as Condition,low: freezed == low ? _self.low : low // ignore: cast_nullable_to_non_nullable
 as Money?,trend: freezed == trend ? _self.trend : trend // ignore: cast_nullable_to_non_nullable
 as Money?,avgRecent: freezed == avgRecent ? _self.avgRecent : avgRecent // ignore: cast_nullable_to_non_nullable
-as Money?,quotes: null == quotes ? _self._quotes : quotes // ignore: cast_nullable_to_non_nullable
+as Money?,marketplacePrices: null == marketplacePrices ? _self._marketplacePrices : marketplacePrices // ignore: cast_nullable_to_non_nullable
+as Map<Marketplace, Money>,quotes: null == quotes ? _self._quotes : quotes // ignore: cast_nullable_to_non_nullable
 as List<PriceQuote>,fetchedAt: null == fetchedAt ? _self.fetchedAt : fetchedAt // ignore: cast_nullable_to_non_nullable
 as DateTime,
   ));

@@ -6,13 +6,8 @@ import 'package:mtg_scanner/core/domain/domain.dart';
 
 import '../../fakes/fakes.dart';
 
-ProviderContainer _container([List<Override> overrides = const []]) {
-  final c = ProviderContainer(
-    overrides: [...baseTestOverrides(), ...overrides],
-  );
-  addTearDown(c.dispose);
-  return c;
-}
+ProviderContainer _container([List<Override> overrides = const []]) =>
+    createTestContainer(overrides: overrides);
 
 void main() {
   group('DemoData', () {
@@ -137,11 +132,22 @@ void main() {
       expect(s.low, const Money(3600));
       expect(s.avgRecent, const Money(3781));
       expect(
-        prices.suggestedPrice(s, PricingStrategy.market),
+        await prices.suggestedPrice(s, PricingStrategy.market),
         const Money(3850),
       );
-      expect(prices.suggestedPrice(s, PricingStrategy.quick)! < s.low!, isTrue);
-      expect(prices.suggestedPrice(s, PricingStrategy.max)! > s.trend!, isTrue);
+      expect(
+        (await prices.suggestedPrice(s, PricingStrategy.quick))! < s.low!,
+        isTrue,
+      );
+      expect(
+        (await prices.suggestedPrice(s, PricingStrategy.max))! > s.trend!,
+        isTrue,
+      );
+      expect(s.marketplacePrices, {
+        Marketplace.cardmarket: const Money(3850),
+        Marketplace.cardtrader: const Money(4004),
+      });
+      expect(s.priceOn(Marketplace.cardtrader), const Money(4004));
       final lp = await prices.snapshot(
         DemoData.rhysticStudy,
         condition: Condition.lightPlayed,

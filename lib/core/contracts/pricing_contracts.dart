@@ -17,8 +17,12 @@ abstract interface class PriceService {
   Future<List<PriceQuote>> quotes(CardPrint card, {bool foil = false});
 
   /// Prezzo suggerito per una strategia (Rapida/Mercato/Massimo), con gli
-  /// arrotondamenti configurati. `null` se non ci sono prezzi.
-  Money? suggestedPrice(PriceSnapshot snapshot, PricingStrategy strategy);
+  /// arrotondamenti configurati (letti da `SettingsStore`, quindi asincrono).
+  /// `null` se non ci sono prezzi.
+  Future<Money?> suggestedPrice(
+    PriceSnapshot snapshot,
+    PricingStrategy strategy,
+  );
 
   Stream<ConditionMultipliers> watchConditionMultipliers();
 
@@ -37,5 +41,11 @@ abstract interface class FeeCalculator {
   Future<void> saveTable(FeeTable table);
 
   /// Calcolo puro: commissione e netto per un incasso lordo.
+  ///
+  /// `fee = max(arrotonda(gross × percentBp / 10000) + fixed, minFee)`, con
+  /// arrotondamento half-up **sulla commissione** (non sul netto), poi
+  /// `net = max(gross − fee, 0)`; con `gross = 0` la commissione è 0.
+  /// Riproduce il mockup: 38,50 € → netto 35,40 € (CardTrader) e 36,05 €
+  /// (Cardmarket) con [FeeTable.defaults].
   FeeEstimate estimate(FeeTable table, Marketplace marketplace, Money gross);
 }

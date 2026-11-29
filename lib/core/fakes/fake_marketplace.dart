@@ -151,9 +151,12 @@ class FakeCardmarketExporter implements CardmarketExporter {
 ///
 /// - righe = carte `toSell` (+ righe `inDeck` mostrate come escluse);
 /// - protezione mazzi: le copie richieste e non coperte da copie
-///   `inDeck`/`toKeep` vengono tolte dalle `toSell`;
+///   `inDeck`/`toKeep` vengono tolte dalle `toSell`/`bulk`;
 /// - bulk = stato `bulk` o prezzo unitario sotto [bulkThreshold];
 /// - netto = miglior netto tra i marketplace abilitati della riga.
+///
+/// Reattivo come dovrà esserlo il reale: si ricalcola quando cambiano
+/// inventario, requisiti dei mazzi, tabella commissioni o moltiplicatori.
 class FakeListingPlanner implements ListingPlanner {
   FakeListingPlanner({
     required this.inventory,
@@ -170,26 +173,40 @@ class FakeListingPlanner implements ListingPlanner {
   final Money bulkThreshold;
 
   @override
-  Stream<SellPlan> watchPlan(PricingStrategy strategy) => inventory
-      .watchItems(
-        const InventoryFilter(
-          statuses: {
-            ItemStatus.toSell,
-            ItemStatus.bulk,
-            ItemStatus.inDeck,
-            ItemStatus.toKeep,
-          },
+  Stream<SellPlan> watchPlan(PricingStrategy strategy) =>
+      combineLatestList<Object>([
+        inventory.watchItems(
+          const InventoryFilter(
+            statuses: {
+              ItemStatus.toSell,
+              ItemStatus.bulk,
+              ItemStatus.inDeck,
+              ItemStatus.toKeep,
+            },
+          ),
         ),
-      )
-      .asyncMap((items) => _build(items, strategy));
+        decks.watchProtectedRequirements(),
+        decks.watchDecks(),
+        fees.watchTable(),
+        prices.watchConditionMultipliers(),
+      ]).asyncMap(
+        (v) => _build(
+          v[0] as List<InventoryItem>,
+          v[1] as Map<String, DeckRequirement>,
+          v[2] as List<Deck>,
+          v[3] as FeeTable,
+          strategy,
+        ),
+      );
 
   Future<SellPlan> _build(
     List<InventoryItem> items,
+    Map<String, DeckRequirement> requirements,
+    List<Deck> deckList,
+    FeeTable table,
     PricingStrategy strategy,
   ) async {
-    final requirements = await decks.protectedRequirements();
-    final table = await fees.currentTable();
-    final deckNames = {for (final d in await decks.getDecks()) d.id: d.name};
+    final deckNames = {for (final d in deckList) d.id: d.name};
 
     // Copie già "coperte" da righe inDeck/toKeep, per nome.
     final covered = <String, int>{};
@@ -208,7 +225,11 @@ class FakeListingPlanner implements ListingPlanner {
     final bulk = <SellPlanLine>[];
     var total = Money.zero;
     var net = Money.zero;
-    for (final item in items) {
+    // Ordine stabile: prima le righe aggiunte da più tempo trattengono le
+    // copie per i mazzi.
+    final ordered = [...items]..sort((a, b) => a.addedAt.compareTo(b.addedAt));
+    final built = <int, SellPlanLine>{};
+    for (final item in ordered) {
       final key = cardNameKey(item.cardPrint.oracleName);
       final snapshot = await prices.snapshot(
         item.cardPrint,
@@ -217,19 +238,20 @@ class FakeListingPlanner implements ListingPlanner {
       );
       final unit =
           item.askingPrice ??
-          prices.suggestedPrice(snapshot, strategy) ??
+          await prices.suggestedPrice(snapshot, strategy) ??
           Money.zero;
       if (item.status == ItemStatus.inDeck) {
-        lines.add(
-          SellPlanLine(
-            item: item,
-            unitPrice: unit,
-            sellableQuantity: 0,
-            excludedForDeck:
-                deckNames[item.deckId] ??
-                requirements[key]?.deckNames.firstOrNull ??
-                '',
-          ),
+        final deck =
+            deckNames[item.deckId] ??
+            requirements[key]?.deckNames.firstOrNull ??
+            '';
+        built[item.id] = SellPlanLine(
+          item: item,
+          unitPrice: unit,
+          sellableQuantity: 0,
+          reservedQuantity: item.quantity,
+          reservedForDecks: [if (deck.isNotEmpty) deck],
+          excludedForDeck: deck,
         );
         continue;
       }
@@ -238,16 +260,25 @@ class FakeListingPlanner implements ListingPlanner {
       final reserved = needed.clamp(0, item.quantity);
       if (reserved > 0) stillNeeded[key] = needed - reserved;
       final sellable = item.quantity - reserved;
-      final line = SellPlanLine(
+      final reservedFor = reserved > 0
+          ? requirements[key]?.deckNames ?? const <String>[]
+          : const <String>[];
+      built[item.id] = SellPlanLine(
         item: item,
         unitPrice: unit,
         sellableQuantity: sellable,
+        reservedQuantity: reserved,
+        reservedForDecks: reservedFor,
         customPrice: item.askingPrice != null,
-        excludedForDeck: sellable == 0
-            ? requirements[key]?.deckNames.firstOrNull
-            : null,
+        excludedForDeck: sellable == 0 ? reservedFor.firstOrNull : null,
       );
-      if (item.status == ItemStatus.bulk || unit < bulkThreshold) {
+    }
+    // Output nell'ordine dell'inventario (addedAt decrescente).
+    for (final item in items) {
+      final line = built[item.id];
+      if (line == null) continue;
+      if (item.status != ItemStatus.inDeck &&
+          (item.status == ItemStatus.bulk || line.unitPrice < bulkThreshold)) {
         bulk.add(line);
       } else {
         lines.add(line);

@@ -1,4 +1,5 @@
 import '../domain/domain.dart';
+import '../utils/text.dart' show cardNameKey;
 
 /// Mazzi e liste. Owner: **WP-F**.
 abstract interface class DeckRepository {
@@ -23,10 +24,17 @@ abstract interface class DeckRepository {
 
   Future<void> deleteDeck(int id);
 
-  /// Copie richieste dai mazzi **protetti**, per nome oracle in minuscolo,
-  /// con il nome del primo mazzo che le richiede.
+  /// Copie richieste dai mazzi **protetti** (sezioni commander + mainboard),
+  /// con chiave [cardNameKey] del nome. Se più mazzi chiedono la stessa
+  /// carta vale il **massimo** tra i mazzi (le copie si spostano tra mazzi),
+  /// e [DeckRequirement.deckNames] li elenca tutti.
   /// Base della regola "le copie richieste dai mazzi non si pubblicano".
   Future<Map<String, DeckRequirement>> protectedRequirements();
+
+  /// Come [protectedRequirements], ma reattivo: emette subito e a ogni
+  /// modifica di mazzi **o liste** (anche [replaceEntries]). Usato dal piano
+  /// annunci (WP-E) e dall'info "N carte restano fuori dagli annunci".
+  Stream<Map<String, DeckRequirement>> watchProtectedRequirements();
 }
 
 /// Copie di una carta richieste dai mazzi protetti.

@@ -30,7 +30,9 @@ const Set<Marketplace> kDefaultSellOn = {
 /// Una riga dell'inventario: N copie identiche della stessa stampa.
 ///
 /// Due righe vengono unite (merge delle quantità) quando coincidono
-/// [mergeKey]: stampa, lingua, foil, condizione e posizione (e stato).
+/// [mergeKey]: stampa, lingua, foil, condizione, posizione + pagina, stato e
+/// mazzo. Prezzo, marketplace e note **non** fanno parte della chiave: nel
+/// merge restano quelli della riga che sopravvive.
 @freezed
 abstract class InventoryItem with _$InventoryItem {
   const factory InventoryItem({
@@ -75,6 +77,7 @@ abstract class InventoryItem with _$InventoryItem {
     locationId: location?.id,
     page: page,
     status: status,
+    deckId: deckId,
   );
 }
 
@@ -112,6 +115,7 @@ abstract class InventoryItemDraft with _$InventoryItemDraft {
     locationId: locationId,
     page: page,
     status: status,
+    deckId: deckId,
   );
 }
 
@@ -124,9 +128,10 @@ String inventoryMergeKey({
   required int? locationId,
   required int? page,
   required ItemStatus status,
+  required int? deckId,
 }) =>
     '$scryfallId|${language.code}|${foil ? 'F' : 'N'}|${condition.code}|'
-    '${locationId ?? '-'}|${page ?? '-'}|${status.name}';
+    '${locationId ?? '-'}|${page ?? '-'}|${status.name}|${deckId ?? '-'}';
 
 /// Filtro per le query d'inventario.
 @freezed

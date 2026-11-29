@@ -151,6 +151,12 @@ _SellPlanLine _$SellPlanLineFromJson(Map<String, dynamic> json) =>
       item: InventoryItem.fromJson(json['item'] as Map<String, dynamic>),
       unitPrice: Money.fromJson((json['unitPrice'] as num).toInt()),
       sellableQuantity: (json['sellableQuantity'] as num).toInt(),
+      reservedQuantity: (json['reservedQuantity'] as num?)?.toInt() ?? 0,
+      reservedForDecks:
+          (json['reservedForDecks'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          const <String>[],
       customPrice: json['customPrice'] as bool? ?? false,
       excludedForDeck: json['excludedForDeck'] as String?,
     );
@@ -160,6 +166,8 @@ Map<String, dynamic> _$SellPlanLineToJson(_SellPlanLine instance) =>
       'item': instance.item.toJson(),
       'unitPrice': instance.unitPrice.toJson(),
       'sellableQuantity': instance.sellableQuantity,
+      'reservedQuantity': instance.reservedQuantity,
+      'reservedForDecks': instance.reservedForDecks,
       'customPrice': instance.customPrice,
       'excludedForDeck': instance.excludedForDeck,
     };

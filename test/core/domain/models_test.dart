@@ -42,6 +42,83 @@ void main() {
     );
   });
 
+  test('mergeKey: ogni campo della chiave conta, gli altri no', () {
+    final base = InventoryItemDraft(
+      cardPrint: DemoData.rhysticStudy,
+      language: CardLanguage.en,
+      locationId: 2,
+      page: 14,
+      status: ItemStatus.inDeck,
+      deckId: 1,
+    );
+    final variants = <String, InventoryItemDraft>{
+      'stampa': base.copyWith(cardPrint: DemoData.rhysticStudyJ22),
+      'lingua': base.copyWith(language: CardLanguage.it),
+      'foil': base.copyWith(foil: true),
+      'condizione': base.copyWith(condition: Condition.excellent),
+      'posizione': base.copyWith(locationId: 3),
+      'senza posizione': base.copyWith(locationId: null),
+      'pagina': base.copyWith(page: 15),
+      'stato': base.copyWith(status: ItemStatus.toSell),
+      // Copie in mazzi diversi non devono fondersi (si perderebbe deckId).
+      'mazzo': base.copyWith(deckId: 2),
+      'senza mazzo': base.copyWith(deckId: null),
+    };
+    final keys = {base.mergeKey};
+    for (final MapEntry(key: what, value: v) in variants.entries) {
+      expect(v.mergeKey, isNot(base.mergeKey), reason: what);
+      keys.add(v.mergeKey);
+    }
+    expect(keys, hasLength(variants.length + 1));
+    // Prezzo, marketplace, note, quantità e data non fanno parte della chiave.
+    expect(
+      base
+          .copyWith(
+            askingPrice: const Money(1),
+            sellOn: {Marketplace.cardmarket},
+            notes: 'x',
+            quantity: 7,
+            addedAt: DateTime(2000),
+          )
+          .mergeKey,
+      base.mergeKey,
+    );
+    final item = InventoryItem(
+      id: 99,
+      cardPrint: DemoData.rhysticStudy,
+      language: CardLanguage.en,
+      location: const StorageLocation(id: 2, name: 'Binder 2'),
+      page: 14,
+      status: ItemStatus.inDeck,
+      deckId: 1,
+      addedAt: DemoData.now,
+    );
+    expect(item.mergeKey, base.mergeKey);
+  });
+
+  test('PriceSnapshot: prezzi per marketplace e JSON', () {
+    final s = PriceSnapshot(
+      scryfallId: 'x',
+      trend: const Money(3850),
+      low: const Money(3600),
+      marketplacePrices: const {Marketplace.cardtrader: Money(3700)},
+      fetchedAt: DemoData.now,
+    );
+    expect(s.priceOn(Marketplace.cardtrader), const Money(3700));
+    expect(s.priceOn(Marketplace.cardmarket), const Money(3850));
+    final back = PriceSnapshot.fromJson(
+      jsonDecode(jsonEncode(s.toJson())) as Map<String, dynamic>,
+    );
+    expect(back, s);
+    expect(
+      PriceSnapshot(
+        scryfallId: 'y',
+        fetchedAt: DemoData.now,
+      ).priceOn(Marketplace.cardmarket),
+      isNull,
+    );
+  });
+
   test('DeckCompletion: progresso, mancanti e marketplace più economico', () {
     const c = DeckCompletion(
       requiredCount: 100,

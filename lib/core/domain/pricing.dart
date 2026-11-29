@@ -46,6 +46,15 @@ abstract class PriceSnapshot with _$PriceSnapshot {
 
     /// "Media recente".
     Money? avgRecent,
+
+    /// Prezzo unitario di riferimento **per marketplace**, già corretto per
+    /// condizione: quanto costa comprarla / a quanto si vende lì.
+    /// Convenzione (WP-D): Cardmarket = trend (price guide, poi Scryfall);
+    /// CardTrader = prezzo più basso del marketplace CardTrader
+    /// ([CardTraderClient.marketQuote]). Un marketplace senza dati è assente.
+    /// Usato da WP-F (costo per completare un mazzo per marketplace, p. 9),
+    /// WP-G (costo idee) e dalla schermata Prezzo.
+    @Default(<Marketplace, Money>{}) Map<Marketplace, Money> marketplacePrices,
     @Default(<PriceQuote>[]) List<PriceQuote> quotes,
     required DateTime fetchedAt,
   }) = _PriceSnapshot;
@@ -57,6 +66,10 @@ abstract class PriceSnapshot with _$PriceSnapshot {
 
   /// Prezzo di riferimento: trend, poi media, poi minimo.
   Money? get reference => trend ?? avgRecent ?? low;
+
+  /// Prezzo per [m], con fallback su [reference] se il marketplace non ha
+  /// dati propri.
+  Money? priceOn(Marketplace m) => marketplacePrices[m] ?? reference;
 }
 
 /// Moltiplicatori per condizione in basis point (10000 = 100%).

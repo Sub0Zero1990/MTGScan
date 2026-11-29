@@ -851,7 +851,11 @@ mixin _$SellPlanLine {
 
  InventoryItem get item;/// Prezzo unitario proposto (strategia o prezzo personalizzato).
  Money get unitPrice;/// Copie effettivamente pubblicabili (al netto della protezione mazzi).
- int get sellableQuantity; bool get customPrice;/// Se valorizzato la riga è "Esclusa – Serve ad X".
+ int get sellableQuantity;/// Copie della riga trattenute per i mazzi protetti
+/// (`item.quantity - sellableQuantity` per le righe `toSell`/`bulk`).
+ int get reservedQuantity;/// Mazzi che trattengono copie di questa riga (anche se solo in parte).
+ List<String> get reservedForDecks; bool get customPrice;/// Valorizzato solo quando la riga è **interamente** esclusa
+/// ("Esclusa – Serve ad X"): riga `inDeck` o tutte le copie trattenute.
  String? get excludedForDeck;
 /// Create a copy of SellPlanLine
 /// with the given fields replaced by the non-null parameter values.
@@ -866,20 +870,20 @@ $SellPlanLineCopyWith<SellPlanLine> get copyWith => _$SellPlanLineCopyWithImpl<S
 @override
 bool operator ==(Object other) {
   final _this = this as SellPlanLine;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SellPlanLine&&(identical(other.item, _this.item) || other.item == _this.item)&&(identical(other.unitPrice, _this.unitPrice) || other.unitPrice == _this.unitPrice)&&(identical(other.sellableQuantity, _this.sellableQuantity) || other.sellableQuantity == _this.sellableQuantity)&&(identical(other.customPrice, _this.customPrice) || other.customPrice == _this.customPrice)&&(identical(other.excludedForDeck, _this.excludedForDeck) || other.excludedForDeck == _this.excludedForDeck));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SellPlanLine&&(identical(other.item, _this.item) || other.item == _this.item)&&(identical(other.unitPrice, _this.unitPrice) || other.unitPrice == _this.unitPrice)&&(identical(other.sellableQuantity, _this.sellableQuantity) || other.sellableQuantity == _this.sellableQuantity)&&(identical(other.reservedQuantity, _this.reservedQuantity) || other.reservedQuantity == _this.reservedQuantity)&&const DeepCollectionEquality().equals(other.reservedForDecks, _this.reservedForDecks)&&(identical(other.customPrice, _this.customPrice) || other.customPrice == _this.customPrice)&&(identical(other.excludedForDeck, _this.excludedForDeck) || other.excludedForDeck == _this.excludedForDeck));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SellPlanLine;
-  return Object.hash(runtimeType,_this.item,_this.unitPrice,_this.sellableQuantity,_this.customPrice,_this.excludedForDeck);
+  return Object.hash(runtimeType,_this.item,_this.unitPrice,_this.sellableQuantity,_this.reservedQuantity,const DeepCollectionEquality().hash(_this.reservedForDecks),_this.customPrice,_this.excludedForDeck);
 }
 
 @override
 String toString() {
   final _this = this as SellPlanLine;
-  return 'SellPlanLine(item: ${_this.item}, unitPrice: ${_this.unitPrice}, sellableQuantity: ${_this.sellableQuantity}, customPrice: ${_this.customPrice}, excludedForDeck: ${_this.excludedForDeck})';
+  return 'SellPlanLine(item: ${_this.item}, unitPrice: ${_this.unitPrice}, sellableQuantity: ${_this.sellableQuantity}, reservedQuantity: ${_this.reservedQuantity}, reservedForDecks: ${_this.reservedForDecks}, customPrice: ${_this.customPrice}, excludedForDeck: ${_this.excludedForDeck})';
 }
 
 
@@ -890,7 +894,7 @@ abstract mixin class $SellPlanLineCopyWith<$Res>  {
   factory $SellPlanLineCopyWith(SellPlanLine value, $Res Function(SellPlanLine) _then) = _$SellPlanLineCopyWithImpl;
 @useResult
 $Res call({
- InventoryItem item, Money unitPrice, int sellableQuantity, bool customPrice, String? excludedForDeck
+ InventoryItem item, Money unitPrice, int sellableQuantity, int reservedQuantity, List<String> reservedForDecks, bool customPrice, String? excludedForDeck
 });
 
 
@@ -907,12 +911,14 @@ class _$SellPlanLineCopyWithImpl<$Res>
 
 /// Create a copy of SellPlanLine
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? item = null,Object? unitPrice = null,Object? sellableQuantity = null,Object? customPrice = null,Object? excludedForDeck = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? item = null,Object? unitPrice = null,Object? sellableQuantity = null,Object? reservedQuantity = null,Object? reservedForDecks = null,Object? customPrice = null,Object? excludedForDeck = freezed,}) {
   return _then(SellPlanLine(
 item: null == item ? _self.item : item // ignore: cast_nullable_to_non_nullable
 as InventoryItem,unitPrice: null == unitPrice ? _self.unitPrice : unitPrice // ignore: cast_nullable_to_non_nullable
 as Money,sellableQuantity: null == sellableQuantity ? _self.sellableQuantity : sellableQuantity // ignore: cast_nullable_to_non_nullable
-as int,customPrice: null == customPrice ? _self.customPrice : customPrice // ignore: cast_nullable_to_non_nullable
+as int,reservedQuantity: null == reservedQuantity ? _self.reservedQuantity : reservedQuantity // ignore: cast_nullable_to_non_nullable
+as int,reservedForDecks: null == reservedForDecks ? _self.reservedForDecks : reservedForDecks // ignore: cast_nullable_to_non_nullable
+as List<String>,customPrice: null == customPrice ? _self.customPrice : customPrice // ignore: cast_nullable_to_non_nullable
 as bool,excludedForDeck: freezed == excludedForDeck ? _self.excludedForDeck : excludedForDeck // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
@@ -935,7 +941,7 @@ $InventoryItemCopyWith<$Res> get item {
 @JsonSerializable()
 
 class _SellPlanLine extends SellPlanLine {
-  const _SellPlanLine({required this.item, required this.unitPrice, required this.sellableQuantity, this.customPrice = false, this.excludedForDeck}): super._();
+  const _SellPlanLine({required this.item, required this.unitPrice, required this.sellableQuantity, this.reservedQuantity = 0,  List<String> reservedForDecks = const <String>[], this.customPrice = false, this.excludedForDeck}): _reservedForDecks = reservedForDecks,super._();
   factory _SellPlanLine.fromJson(Map<String, dynamic> json) => _$SellPlanLineFromJson(json);
 
 @override final  InventoryItem item;
@@ -943,8 +949,21 @@ class _SellPlanLine extends SellPlanLine {
 @override final  Money unitPrice;
 /// Copie effettivamente pubblicabili (al netto della protezione mazzi).
 @override final  int sellableQuantity;
+/// Copie della riga trattenute per i mazzi protetti
+/// (`item.quantity - sellableQuantity` per le righe `toSell`/`bulk`).
+@override@JsonKey() final  int reservedQuantity;
+/// Mazzi che trattengono copie di questa riga (anche se solo in parte).
+ final  List<String> _reservedForDecks;
+/// Mazzi che trattengono copie di questa riga (anche se solo in parte).
+@override@JsonKey() List<String> get reservedForDecks {
+  if (_reservedForDecks is EqualUnmodifiableListView) return _reservedForDecks;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_reservedForDecks);
+}
+
 @override@JsonKey() final  bool customPrice;
-/// Se valorizzato la riga è "Esclusa – Serve ad X".
+/// Valorizzato solo quando la riga è **interamente** esclusa
+/// ("Esclusa – Serve ad X"): riga `inDeck` o tutte le copie trattenute.
 @override final  String? excludedForDeck;
 
 /// Create a copy of SellPlanLine
@@ -960,18 +979,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SellPlanLine&&(identical(other.item, item) || other.item == item)&&(identical(other.unitPrice, unitPrice) || other.unitPrice == unitPrice)&&(identical(other.sellableQuantity, sellableQuantity) || other.sellableQuantity == sellableQuantity)&&(identical(other.customPrice, customPrice) || other.customPrice == customPrice)&&(identical(other.excludedForDeck, excludedForDeck) || other.excludedForDeck == excludedForDeck));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SellPlanLine&&(identical(other.item, item) || other.item == item)&&(identical(other.unitPrice, unitPrice) || other.unitPrice == unitPrice)&&(identical(other.sellableQuantity, sellableQuantity) || other.sellableQuantity == sellableQuantity)&&(identical(other.reservedQuantity, reservedQuantity) || other.reservedQuantity == reservedQuantity)&&const DeepCollectionEquality().equals(other.reservedForDecks, _reservedForDecks)&&(identical(other.customPrice, customPrice) || other.customPrice == customPrice)&&(identical(other.excludedForDeck, excludedForDeck) || other.excludedForDeck == excludedForDeck));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,item,unitPrice,sellableQuantity,customPrice,excludedForDeck);
+    return Object.hash(runtimeType,item,unitPrice,sellableQuantity,reservedQuantity,const DeepCollectionEquality().hash(_reservedForDecks),customPrice,excludedForDeck);
 }
 
 @override
 String toString() {
-    return 'SellPlanLine(item: $item, unitPrice: $unitPrice, sellableQuantity: $sellableQuantity, customPrice: $customPrice, excludedForDeck: $excludedForDeck)';
+    return 'SellPlanLine(item: $item, unitPrice: $unitPrice, sellableQuantity: $sellableQuantity, reservedQuantity: $reservedQuantity, reservedForDecks: $reservedForDecks, customPrice: $customPrice, excludedForDeck: $excludedForDeck)';
 }
 
 
@@ -982,7 +1001,7 @@ abstract mixin class _$SellPlanLineCopyWith<$Res> implements $SellPlanLineCopyWi
   factory _$SellPlanLineCopyWith(_SellPlanLine value, $Res Function(_SellPlanLine) _then) = __$SellPlanLineCopyWithImpl;
 @override @useResult
 $Res call({
- InventoryItem item, Money unitPrice, int sellableQuantity, bool customPrice, String? excludedForDeck
+ InventoryItem item, Money unitPrice, int sellableQuantity, int reservedQuantity, List<String> reservedForDecks, bool customPrice, String? excludedForDeck
 });
 
 
@@ -999,12 +1018,14 @@ class __$SellPlanLineCopyWithImpl<$Res>
 
 /// Create a copy of SellPlanLine
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? item = null,Object? unitPrice = null,Object? sellableQuantity = null,Object? customPrice = null,Object? excludedForDeck = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? item = null,Object? unitPrice = null,Object? sellableQuantity = null,Object? reservedQuantity = null,Object? reservedForDecks = null,Object? customPrice = null,Object? excludedForDeck = freezed,}) {
   return _then(_SellPlanLine(
 item: null == item ? _self.item : item // ignore: cast_nullable_to_non_nullable
 as InventoryItem,unitPrice: null == unitPrice ? _self.unitPrice : unitPrice // ignore: cast_nullable_to_non_nullable
 as Money,sellableQuantity: null == sellableQuantity ? _self.sellableQuantity : sellableQuantity // ignore: cast_nullable_to_non_nullable
-as int,customPrice: null == customPrice ? _self.customPrice : customPrice // ignore: cast_nullable_to_non_nullable
+as int,reservedQuantity: null == reservedQuantity ? _self.reservedQuantity : reservedQuantity // ignore: cast_nullable_to_non_nullable
+as int,reservedForDecks: null == reservedForDecks ? _self._reservedForDecks : reservedForDecks // ignore: cast_nullable_to_non_nullable
+as List<String>,customPrice: null == customPrice ? _self.customPrice : customPrice // ignore: cast_nullable_to_non_nullable
 as bool,excludedForDeck: freezed == excludedForDeck ? _self.excludedForDeck : excludedForDeck // ignore: cast_nullable_to_non_nullable
 as String?,
   ));

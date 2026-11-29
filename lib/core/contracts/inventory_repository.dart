@@ -23,12 +23,28 @@ abstract interface class InventoryRepository {
   /// Inserimento in blocco (lotto bulk), con merge.
   Future<List<InventoryItem>> addItems(List<InventoryItemDraft> drafts);
 
-  /// Sostituisce i campi modificabili della riga con id `item.id`.
-  Future<void> updateItem(InventoryItem item);
+  /// Sostituisce i campi modificabili della riga con id `item.id` e
+  /// restituisce la riga risultante.
+  ///
+  /// **Merge**: se dopo la modifica un'altra riga ha la stessa
+  /// [InventoryItem.mergeKey] (es. Conferma carta che porta una
+  /// `pendingConfirm` su una `toSell` identica già presente), l'altra riga
+  /// viene assorbita: la riga `item.id` sopravvive (stesso id), con quantità
+  /// sommata; gli annunci/vendite dell'altra riga vengono spostati sulla
+  /// sopravvissuta prima di eliminarla. Lancia [StateError] se la riga non
+  /// esiste.
+  Future<InventoryItem> updateItem(InventoryItem item);
 
-  Future<void> setStatus(int id, ItemStatus status);
+  /// Cambia lo stato (con lo stesso merge di [updateItem]). Restituisce la
+  /// riga risultante, `null` se non esiste. Per lo stato `inDeck` usare
+  /// [updateItem] impostando anche `deckId`.
+  Future<InventoryItem?> setStatus(int id, ItemStatus status);
 
   /// Somma [delta] alla quantità; a 0 la riga viene eliminata.
+  ///
+  /// Per spostare **parte** delle copie (vendita di 1 copia su 3, 1 copia
+  /// assegnata a un mazzo): `adjustQuantity(id, -n)` e poi [addItem] con la
+  /// bozza della parte spostata (che fa merge se la destinazione esiste).
   Future<void> adjustQuantity(int id, int delta);
 
   Future<void> deleteItem(int id);
