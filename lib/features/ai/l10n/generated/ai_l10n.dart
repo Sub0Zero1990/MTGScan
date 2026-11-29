@@ -147,6 +147,18 @@ abstract class AiL10n {
   /// **'Completarlo {cost}'**
   String aiCompleteCost(String cost);
 
+  /// No description provided for @aiCompleteCostUnknown.
+  ///
+  /// In it, this message translates to:
+  /// **'Costo non disponibile'**
+  String get aiCompleteCostUnknown;
+
+  /// No description provided for @aiAlreadyComplete.
+  ///
+  /// In it, this message translates to:
+  /// **'Hai già tutto'**
+  String get aiAlreadyComplete;
+
   /// No description provided for @aiAskHint.
   ///
   /// In it, this message translates to:
@@ -170,6 +182,132 @@ abstract class AiL10n {
   /// In it, this message translates to:
   /// **'L\'IA non ha risposto. Riprova.'**
   String get aiError;
+
+  /// No description provided for @aiRetry.
+  ///
+  /// In it, this message translates to:
+  /// **'Riprova'**
+  String get aiRetry;
+
+  /// No description provided for @aiNewIdeas.
+  ///
+  /// In it, this message translates to:
+  /// **'Nuove idee'**
+  String get aiNewIdeas;
+
+  /// No description provided for @aiQuestionResults.
+  ///
+  /// In it, this message translates to:
+  /// **'Idee per: {question}'**
+  String aiQuestionResults(String question);
+
+  /// No description provided for @aiClearQuestion.
+  ///
+  /// In it, this message translates to:
+  /// **'Torna alle idee'**
+  String get aiClearQuestion;
+
+  /// No description provided for @aiEmptyTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessuna idea adatta'**
+  String get aiEmptyTitle;
+
+  /// No description provided for @aiEmptyBody.
+  ///
+  /// In it, this message translates to:
+  /// **'L\'IA non ha proposto mazzi validi con questi filtri. Prova a cambiarli o a chiedere qualcosa di diverso.'**
+  String get aiEmptyBody;
+
+  /// No description provided for @aiNotConnectedTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Collega OpenRouter'**
+  String get aiNotConnectedTitle;
+
+  /// No description provided for @aiNotConnectedBody.
+  ///
+  /// In it, this message translates to:
+  /// **'Le idee di mazzo le prepara un modello di IA tramite il tuo account OpenRouter.'**
+  String get aiNotConnectedBody;
+
+  /// No description provided for @aiNoteOwned.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{Hai già 1 carta.} other{Hai già {count} carte.}}'**
+  String aiNoteOwned(int count);
+
+  /// No description provided for @aiNoteListedHighlight.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 è negli annunci:} other{{count} sono negli annunci:}}'**
+  String aiNoteListedHighlight(int count);
+
+  /// No description provided for @aiNoteListedAdvice.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{conviene tenerla.} other{conviene tenerle.}}'**
+  String aiNoteListedAdvice(int count);
+
+  /// No description provided for @aiErrorNotConnected.
+  ///
+  /// In it, this message translates to:
+  /// **'OpenRouter non è collegato.'**
+  String get aiErrorNotConnected;
+
+  /// No description provided for @aiErrorUnauthorized.
+  ///
+  /// In it, this message translates to:
+  /// **'La chiave di OpenRouter non è più valida (forse l\'hai revocata). Collegati di nuovo.'**
+  String get aiErrorUnauthorized;
+
+  /// No description provided for @aiErrorNoCredit.
+  ///
+  /// In it, this message translates to:
+  /// **'Il credito OpenRouter è esaurito. Ricaricalo su openrouter.ai e riprova.'**
+  String get aiErrorNoCredit;
+
+  /// No description provided for @aiErrorRateLimited.
+  ///
+  /// In it, this message translates to:
+  /// **'Troppe richieste a OpenRouter. Aspetta un momento e riprova.'**
+  String get aiErrorRateLimited;
+
+  /// No description provided for @aiErrorTimeout.
+  ///
+  /// In it, this message translates to:
+  /// **'OpenRouter non ha risposto in tempo. Riprova.'**
+  String get aiErrorTimeout;
+
+  /// No description provided for @aiErrorNetwork.
+  ///
+  /// In it, this message translates to:
+  /// **'Non riesco a raggiungere OpenRouter. Controlla la connessione e riprova.'**
+  String get aiErrorNetwork;
+
+  /// No description provided for @aiErrorAuthFailed.
+  ///
+  /// In it, this message translates to:
+  /// **'Collegamento non riuscito. Riprova da capo.'**
+  String get aiErrorAuthFailed;
+
+  /// No description provided for @aiErrorModelUnavailable.
+  ///
+  /// In it, this message translates to:
+  /// **'Il modello scelto non è disponibile ora. Scegline un altro o torna a quello consigliato.'**
+  String get aiErrorModelUnavailable;
+
+  /// No description provided for @aiErrorInvalidResponse.
+  ///
+  /// In it, this message translates to:
+  /// **'L\'IA ha risposto in un formato non valido. Riprova o scegli un altro modello.'**
+  String get aiErrorInvalidResponse;
+
+  /// No description provided for @aiErrorServer.
+  ///
+  /// In it, this message translates to:
+  /// **'OpenRouter ha un problema temporaneo. Riprova tra poco.'**
+  String get aiErrorServer;
 
   /// No description provided for @aiConnectTitle.
   ///
@@ -201,6 +339,12 @@ abstract class AiL10n {
   /// **'Torni qui con l\'IA già collegata.'**
   String get aiConnectStep3;
 
+  /// No description provided for @aiConnectedIntro.
+  ///
+  /// In it, this message translates to:
+  /// **'OpenRouter è collegato: le idee di mazzo usano il modello scelto qui sotto e il tuo credito.'**
+  String get aiConnectedIntro;
+
   /// No description provided for @aiModel.
   ///
   /// In it, this message translates to:
@@ -212,6 +356,30 @@ abstract class AiL10n {
   /// In it, this message translates to:
   /// **'Consigliato'**
   String get aiModelRecommended;
+
+  /// No description provided for @aiModelSheetTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Scegli il modello'**
+  String get aiModelSheetTitle;
+
+  /// No description provided for @aiModelSearchHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Cerca un modello'**
+  String get aiModelSearchHint;
+
+  /// No description provided for @aiModelRecommendedSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'{name} · economico, risposte in JSON affidabili'**
+  String aiModelRecommendedSubtitle(String name);
+
+  /// No description provided for @aiModelsError.
+  ///
+  /// In it, this message translates to:
+  /// **'Non riesco a caricare i modelli di OpenRouter.'**
+  String get aiModelsError;
 
   /// No description provided for @aiPrivacy.
   ///
@@ -236,6 +404,84 @@ abstract class AiL10n {
   /// In it, this message translates to:
   /// **'Scollega OpenRouter'**
   String get aiDisconnect;
+
+  /// No description provided for @aiDisconnected.
+  ///
+  /// In it, this message translates to:
+  /// **'OpenRouter scollegato. La chiave è stata cancellata dal telefono.'**
+  String get aiDisconnected;
+
+  /// No description provided for @aiManageKeys.
+  ///
+  /// In it, this message translates to:
+  /// **'Revoca la chiave su OpenRouter'**
+  String get aiManageKeys;
+
+  /// No description provided for @aiGoToIdeas.
+  ///
+  /// In it, this message translates to:
+  /// **'Vai alle idee di mazzo'**
+  String get aiGoToIdeas;
+
+  /// No description provided for @aiDetailNotFound.
+  ///
+  /// In it, this message translates to:
+  /// **'Questa idea non è più disponibile.'**
+  String get aiDetailNotFound;
+
+  /// No description provided for @aiDetailCostTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Per completarlo'**
+  String get aiDetailCostTitle;
+
+  /// No description provided for @aiDetailMissing.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{Manca 1 carta} other{Mancano {count} carte}}'**
+  String aiDetailMissing(int count);
+
+  /// No description provided for @aiDetailList.
+  ///
+  /// In it, this message translates to:
+  /// **'Lista completa · {count}'**
+  String aiDetailList(int count);
+
+  /// No description provided for @aiDetailCommander.
+  ///
+  /// In it, this message translates to:
+  /// **'Comandante'**
+  String get aiDetailCommander;
+
+  /// No description provided for @aiDetailOwned.
+  ///
+  /// In it, this message translates to:
+  /// **'tua'**
+  String get aiDetailOwned;
+
+  /// No description provided for @aiDetailNoPrice.
+  ///
+  /// In it, this message translates to:
+  /// **'n.d.'**
+  String get aiDetailNoPrice;
+
+  /// No description provided for @aiDetailSave.
+  ///
+  /// In it, this message translates to:
+  /// **'Salva come mazzo'**
+  String get aiDetailSave;
+
+  /// No description provided for @aiDetailSaved.
+  ///
+  /// In it, this message translates to:
+  /// **'Mazzo salvato in Mazzi.'**
+  String get aiDetailSaved;
+
+  /// No description provided for @aiDetailNoList.
+  ///
+  /// In it, this message translates to:
+  /// **'L\'IA non ha fornito la lista di questa idea.'**
+  String get aiDetailNoList;
 }
 
 class _AiL10nDelegate extends LocalizationsDelegate<AiL10n> {
