@@ -106,6 +106,100 @@ void main() {
     });
   });
 
+  group('cancel (onCancel sincrono)', () {
+    test('ValueStore: dopo il cancel i cambi non arrivano né lanciano; '
+        'gli altri osservatori continuano', () async {
+      final store = ValueStore(1);
+      final a = <int>[];
+      final b = <int>[];
+      final subA = store.watch().listen(a.add);
+      final subB = store.watch().listen(b.add);
+      await pumpEventQueue();
+      await subA.cancel();
+      store.value = 2;
+      await pumpEventQueue();
+      expect(a, [1]);
+      expect(b, [1, 2]);
+      // Un nuovo watch dopo il cancel riparte dal valore corrente.
+      expect(await store.watch().first, 2);
+      await subB.cancel();
+      store.value = 3;
+      await store.close();
+    });
+
+    test(
+      'ValueStore: nessun cambio perso tra valore iniziale e ascolto',
+      () async {
+        final store = ValueStore(0);
+        final values = <int>[];
+        final sub = store.watch().listen(values.add);
+        // Cambi sincroni subito dopo listen (prima di qualsiasi microtask).
+        store.value = 1;
+        store.value = 2;
+        await pumpEventQueue();
+        expect(values, [0, 1, 2]);
+        await sub.cancel();
+        await store.close();
+      },
+    );
+
+    test('combineLatestList: cancel cancella tutte le sorgenti; eventi '
+        'successivi ignorati', () async {
+      final cancelled = <String>[];
+      final a = StreamController<int>(onCancel: () => cancelled.add('a'));
+      final b = StreamController<int>(onCancel: () => cancelled.add('b'));
+      final out = <List<int>>[];
+      final sub = combineLatestList([a.stream, b.stream]).listen(out.add);
+      a.add(1);
+      b.add(2);
+      await pumpEventQueue();
+      await sub.cancel();
+      expect(cancelled, ['a', 'b']);
+      expect(a.hasListener || b.hasListener, isFalse);
+      expect(out, [
+        [1, 2],
+      ]);
+      await a.close();
+      await b.close();
+    });
+
+    test('combineLatestList: chiude quando tutte le sorgenti finiscono e '
+        'inoltra gli errori', () async {
+      final a = StreamController<int>();
+      final b = StreamController<int>();
+      final errors = <Object>[];
+      final done = Completer<void>();
+      combineLatestList([a.stream, b.stream])
+          .listen((_) {}, onError: errors.add, onDone: done.complete);
+      a.add(1);
+      b.addError(StateError('x'));
+      await a.close();
+      await pumpEventQueue();
+      expect(done.isCompleted, isFalse);
+      await b.close();
+      await done.future;
+      expect(errors.single, isA<StateError>());
+    });
+
+    test('combineLatestList su ValueStore: cancel e nuovo ascolto', () async {
+      final x = ValueStore(1);
+      final y = ValueStore('a');
+      Stream<List<Object>> combined() =>
+          combineLatestList<Object>([x.watch(), y.watch()]);
+      final first = <List<Object>>[];
+      final sub = combined().listen(first.add);
+      await pumpEventQueue();
+      await sub.cancel();
+      x.value = 2;
+      expect(await combined().first, [2, 'a']);
+      expect(first, [
+        [1, 'a'],
+      ]);
+      await x.close();
+      await y.close();
+    });
+  });
+
   // Regressione (docs/requests/D.md §3, E.md §4): nella zona FakeAsync dei
   // widget test `.first` non completava perché gli `onCancel` erano
   // asincroni. (Attenzione: nei `testWidgets` non attendere
