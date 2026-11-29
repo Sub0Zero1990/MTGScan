@@ -4,6 +4,7 @@ import 'package:mtg_scanner/core/contracts/contracts.dart';
 import 'package:mtg_scanner/core/di/providers.dart';
 import 'package:mtg_scanner/core/domain/domain.dart';
 import 'package:mtg_scanner/core/router/routes.dart';
+import 'package:mtg_scanner/features/marketplace/application/listing_publisher.dart';
 import 'package:mtg_scanner/features/marketplace/presentation/bulk_lot_screen.dart';
 import 'package:mtg_scanner/features/marketplace/presentation/cardtrader_connect_screen.dart';
 import 'package:mtg_scanner/features/marketplace/presentation/publish_preview_screen.dart';
@@ -240,4 +241,101 @@ void main() {
     );
     expect(find.textContaining('Prezzi sopra il trend'), findsOneWidget);
   });
+
+  testWidgets('anteprima: doppio tocco su Pubblica → una sola pubblicazione', (
+    tester,
+  ) async {
+    final client = _CountingClient();
+    await open(
+      tester,
+      overrides: [cardTraderClientProvider.overrideWith((ref) => client)],
+    );
+    await tester.tap(find.text('Pubblica su CardTrader'));
+    await tester.pumpAndSettle();
+    // Nessuna creazione prima della conferma esplicita.
+    expect(client.publishCalls, 0);
+    final button = find.text('Pubblica');
+    await tester.tap(button);
+    await tester.tap(button, warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(client.publishCalls, 1);
+  });
+
+  testWidgets('esito incerto: carte "da verificare", non fallite', (
+    tester,
+  ) async {
+    final listings = FakeListingRepository();
+    await open(
+      tester,
+      overrides: [
+        listingRepositoryProvider.overrideWith((ref) => listings),
+        cardTraderClientProvider.overrideWith((ref) => _UncertainClient()),
+      ],
+    );
+    await tester.tap(find.text('Pubblica su CardTrader'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pubblica'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 carte da verificare'), findsOneWidget);
+    expect(find.textContaining('annunci non pubblicati'), findsNothing);
+    expect(find.byIcon(Icons.help_outline), findsNWidgets(3));
+    expect(
+      listings.watchListings(status: ListingStatus.draft),
+      emits(hasLength(3)),
+    );
+  });
+
+  testWidgets('export Cardmarket: condivisione fallita → nessun annuncio '
+      'registrato', (tester) async {
+    final listings = FakeListingRepository();
+    await open(
+      tester,
+      overrides: [
+        listingRepositoryProvider.overrideWith((ref) => listings),
+        fileSharerProvider.overrideWithValue(_FailingSharer()),
+      ],
+    );
+    await tester.tap(find.text('Esporta file per Cardmarket'));
+    await tester.pumpAndSettle();
+    expect(find.text('Impossibile condividere il file'), findsOneWidget);
+    expect(await listings.listingsForItem(1), isEmpty);
+  });
+}
+
+class _CountingClient extends FakeCardTraderClient {
+  _CountingClient() : super(orders: const []);
+
+  int publishCalls = 0;
+
+  @override
+  Future<List<ListingResult>> publishListings(
+    List<ListingRequest> requests,
+  ) async {
+    publishCalls++;
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    return super.publishListings(requests);
+  }
+}
+
+class _UncertainClient extends FakeCardTraderClient {
+  _UncertainClient() : super(orders: const []);
+
+  @override
+  Future<List<ListingResult>> publishListings(
+    List<ListingRequest> requests,
+  ) async => [
+    for (final r in requests)
+      ListingResult(
+        request: r,
+        success: false,
+        externalId: 'pending:job-1',
+        errorMessage: 'Da verificare',
+      ),
+  ];
+}
+
+class _FailingSharer implements FileSharer {
+  @override
+  Future<void> share(ExportFile file, {String? subject}) async =>
+      throw StateError('share');
 }

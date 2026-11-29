@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../core/contracts/contracts.dart';
 import '../../../core/domain/domain.dart';
+import '../data/cardtrader_mapping.dart';
 import 'stream_first.dart';
 
 /// Carte di un piano pronte per un marketplace, con il conteggio di quelle
@@ -37,9 +38,16 @@ class PublishDraft {
 
 /// File per Cardmarket pronto da condividere.
 class CardmarketExport {
-  const CardmarketExport({required this.file, required this.skipped});
+  const CardmarketExport({
+    required this.file,
+    required this.skipped,
+    this.exported = const [],
+  });
 
   final ExportFile file;
+
+  /// Richieste scritte nel file (da registrare dopo la condivisione).
+  final List<ListingRequest> exported;
 
   /// Richieste senza `idProduct` (non esportabili).
   final int skipped;
@@ -87,6 +95,11 @@ class ListingPublisher {
   final CardmarketExporter exporter;
   final ListingRepository listings;
   final DateTime Function() _clock;
+
+  /// Coda delle pubblicazioni: una alla volta, così un doppio tocco o una
+  /// seconda schermata non creano due volte la stessa carta (la seconda
+  /// trova i product della prima e li collega soltanto).
+  Future<void> _publishQueue = Future<void>.value();
 
   /// Richieste del piano per [marketplace]: righe non escluse, non bulk,
   /// con il marketplace attivo e (salvo [includePublished]) non già
@@ -140,15 +153,23 @@ class ListingPublisher {
   Future<ListingPreview> preview(List<ListingRequest> requests) =>
       client.previewListings(requests);
 
-  /// Pubblica su CardTrader e salva un [Listing] per ogni richiesta
-  /// (`published` con l'id del product, oppure `failed` con l'errore).
-  Future<List<ListingResult>> publish(List<ListingRequest> requests) async {
+  /// Pubblica su CardTrader e salva un [Listing] per ogni richiesta:
+  /// `published` con l'id del product, `draft` (da verificare, con
+  /// `pending:<uuid>`) se l'esito è incerto, `failed` con l'errore.
+  /// Le chiamate concorrenti vengono eseguite una dopo l'altra.
+  Future<List<ListingResult>> publish(List<ListingRequest> requests) {
+    final run = _publishQueue.then((_) => _publish(requests));
+    _publishQueue = run.then((_) {}, onError: (_) {});
+    return run;
+  }
+
+  Future<List<ListingResult>> _publish(List<ListingRequest> requests) async {
     final results = await client.publishListings(requests);
     for (final r in results) {
       await _save(
         r.request,
         Marketplace.cardtrader,
-        status: r.success ? ListingStatus.published : ListingStatus.failed,
+        status: statusFor(r),
         externalId: r.externalId,
         errorMessage: r.success ? null : r.errorMessage,
       );
@@ -156,8 +177,15 @@ class ListingPublisher {
     return results;
   }
 
-  /// Genera il CSV per Cardmarket e registra le righe esportate come
-  /// annunci Cardmarket (`externalId` = nome del file).
+  /// Stato dell'annuncio per un esito di pubblicazione.
+  static ListingStatus statusFor(ListingResult r) => r.success
+      ? ListingStatus.published
+      : CardTraderMapping.isPending(r.externalId)
+      ? ListingStatus.draft
+      : ListingStatus.failed;
+
+  /// Genera il CSV per Cardmarket. Le righe esportate si registrano come
+  /// annunci con [recordCardmarketExport], dopo la condivisione del file.
   Future<CardmarketExport> exportCardmarket(SellPlan plan) async {
     // Il file contiene sempre tutto lo stock in vendita su Cardmarket,
     // anche le righe già esportate in precedenza.
@@ -167,20 +195,34 @@ class ListingPublisher {
       includePublished: true,
     )).requests;
     final file = exporter.exportStock(all);
-    final exportable = all.where((r) => r.cardPrint.cardmarketId != null);
-    for (final r in exportable) {
+    return CardmarketExport(
+      file: file,
+      skipped: all.length - file.rowCount,
+      exported: [
+        for (final r in all)
+          if (r.cardPrint.cardmarketId != null && r.quantity > 0) r,
+      ],
+    );
+  }
+
+  /// Registra le righe di [export] come annunci Cardmarket `published`
+  /// (`externalId` = nome del file). Da chiamare solo dopo aver condiviso il
+  /// file: altrimenti una vendita su CardTrader chiederebbe di rimuovere da
+  /// Cardmarket carte mai caricate.
+  Future<void> recordCardmarketExport(CardmarketExport export) async {
+    for (final r in export.exported) {
       await _save(
         r,
         Marketplace.cardmarket,
         status: ListingStatus.published,
-        externalId: file.fileName,
+        externalId: export.file.fileName,
       );
     }
-    return CardmarketExport(file: file, skipped: all.length - file.rowCount);
   }
 
-  /// Aggiorna l'annuncio esistente della riga su quel marketplace (non
-  /// venduto né rimosso) oppure ne crea uno nuovo.
+  /// Aggiorna l'annuncio esistente della riga su quel marketplace (fallito,
+  /// da verificare, o già pubblicato con lo stesso product) oppure ne crea
+  /// uno nuovo.
   Future<Listing> _save(
     ListingRequest r,
     Marketplace marketplace, {
@@ -195,8 +237,9 @@ class ListingPublisher {
               l.marketplace == marketplace &&
               (l.status == ListingStatus.failed ||
                   l.status == ListingStatus.draft ||
-                  (marketplace == Marketplace.cardmarket &&
-                      l.status == ListingStatus.published)),
+                  (l.status == ListingStatus.published &&
+                      (marketplace == Marketplace.cardmarket ||
+                          (externalId != null && l.externalId == externalId)))),
         )
         .sortedBy<num>((l) => l.id)
         .lastOrNull;

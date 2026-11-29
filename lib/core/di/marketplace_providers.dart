@@ -66,6 +66,9 @@ final orderSyncServiceProvider = Provider<OrderSyncService>(
     sales: ref.watch(salesRepositoryProvider),
     settings: ref.watch(settingsStoreProvider),
     clock: ref.watch(clockProvider),
+    blueprintOf: (scryfallId) async =>
+        (await ref.read(marketplaceDaoProvider).blueprintFor(scryfallId))
+            ?.blueprintId,
   ),
 );
 

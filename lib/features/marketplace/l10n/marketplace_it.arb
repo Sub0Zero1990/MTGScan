@@ -277,6 +277,36 @@
       }
     }
   },
-  "ctErrorJobTimeout": "CardTrader sta ancora elaborando gli annunci: controlla più tardi sul sito",
-  "ctErrorProductNotFound": "Annuncio non trovato su CardTrader dopo la pubblicazione"
+  "ctErrorJobTimeout": "CardTrader sta ancora elaborando gli annunci: da verificare. Ripubblicando, l'app controlla prima che la carta non sia già online",
+  "ctErrorProductNotFound": "Annuncio non trovato su CardTrader dopo la pubblicazione",
+  "ctErrorUncertain": "Esito non confermato da CardTrader ({message}): da verificare. Ripubblicando, l'app controlla prima che la carta non sia già online",
+  "@ctErrorUncertain": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "ctErrorStillProcessing": "CardTrader sta ancora elaborando la pubblicazione precedente: riprova tra qualche minuto",
+  "ctErrorExistingUnchecked": "Impossibile leggere i tuoi annunci su CardTrader per evitare doppioni: nessuna carta pubblicata, riprova",
+  "ctErrorNotConnected": "CardTrader non è collegato",
+  "ctInfoAlreadyOnCardTrader": "Già presente su CardTrader: non ripubblicata",
+  "ctWarningAlreadyOnCardTrader": "{card}: già presente su CardTrader, non verrà ripubblicata",
+  "@ctWarningAlreadyOnCardTrader": {
+    "placeholders": {
+      "card": {
+        "type": "String"
+      }
+    }
+  },
+  "ctWarningExistingUnchecked": "Impossibile leggere ora i tuoi annunci su CardTrader: prima di pubblicare l'app ricontrollerà che le carte non siano già online",
+  "listingsPublishFailed": "Pubblicazione non riuscita: riprova",
+  "listingsPublishPending": "{count, plural, =1{1 carta da verificare} other{{count} carte da verificare}}",
+  "@listingsPublishPending": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -88,6 +88,29 @@ abstract final class CardTraderMapping {
     return int.tryParse(userData.substring(userDataPrefix.length));
   }
 
+  /// Prefisso di `ListingResult.externalId` (e `Listing.externalId`) per un
+  /// esito **incerto**: `bulk_create` potrebbe aver creato il product ma la
+  /// conferma non è arrivata (timeout, rete, job ancora in corso). Segue
+  /// l'uuid del job, se noto (`pending:<uuid>` oppure `pending:`).
+  ///
+  /// Un annuncio in questo stato si salva come `draft` (da verificare) e
+  /// non viene mai ricreato alla cieca: alla pubblicazione successiva il
+  /// client controlla il job e i propri product prima di ricrearlo.
+  static const String pendingPrefix = 'pending:';
+
+  static String pendingExternalId(String? jobUuid) =>
+      '$pendingPrefix${jobUuid ?? ''}';
+
+  static bool isPending(String? externalId) =>
+      externalId != null && externalId.startsWith(pendingPrefix);
+
+  /// Uuid del job di un id `pending:<uuid>`, `null` se non noto.
+  static String? pendingJob(String? externalId) {
+    if (!isPending(externalId)) return null;
+    final uuid = externalId!.substring(pendingPrefix.length);
+    return uuid.isEmpty ? null : uuid;
+  }
+
   /// Importo in centesimi → numero in euro per i payload (`price`).
   ///
   /// L'API accetta il prezzo come numero decimale in euro (`"price":

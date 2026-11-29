@@ -30,7 +30,11 @@ class OrderSyncResult {
 /// ordine + nome carta, già presente in `sale_events` = saltata):
 /// 1. trova la riga d'inventario: annuncio con `externalId` = id del product
 ///    venduto, altrimenti una riga `toSell`/`bulk` della stessa stampa
-///    (`scryfallId`) o dello stesso nome;
+///    (`scryfallId`, oppure stesso blueprint CardTrader per le stampe non
+///    inglesi). Per il solo nome solo se la riga d'ordine non ha id e c'è
+///    una sola stampa candidata: nel dubbio **nessuna** copia viene segnata
+///    venduta e la vendita resta da risolvere (to-do), meglio che segnare
+///    la copia sbagliata;
 /// 2. la segna venduta: tutta (`setStatus(sold)`) o in parte
 ///    (`adjustQuantity(-n)` + `addItem(sold)`);
 /// 3. aggiorna l'annuncio (`sold`, oppure quantità ridotta se venduto in
@@ -48,6 +52,7 @@ class OrderSyncService {
     DateTime Function()? clock,
     this.initialLookback = const Duration(days: 7),
     this.overlap = const Duration(hours: 1),
+    this.blueprintOf,
   }) : _clock = clock ?? DateTime.now;
 
   final CardTraderClient client;
@@ -64,21 +69,21 @@ class OrderSyncService {
   /// ritardo); i duplicati sono scartati dalla chiave d'idempotenza.
   final Duration overlap;
 
-  Future<void>? _running;
+  /// Blueprint CardTrader in cache per un id Scryfall (tabella
+  /// `card_trader_blueprints`): abbina le righe d'ordine alle stampe non
+  /// inglesi, che hanno un id Scryfall diverso da quello del blueprint.
+  final Future<int?> Function(String scryfallId)? blueprintOf;
 
-  /// Esegue un polling (le chiamate concorrenti attendono quello in corso).
-  Future<OrderSyncResult> poll() async {
-    final running = _running;
-    if (running != null) {
-      await running;
-    }
-    final future = _poll();
-    _running = future.then((_) {}, onError: (_) {});
-    try {
-      return await future;
-    } finally {
-      _running = null;
-    }
+  Future<void> _queue = Future<void>.value();
+
+  /// Esegue un polling. Le chiamate concorrenti (polling periodico,
+  /// apertura della schermata, pull-to-refresh) vengono eseguite **una dopo
+  /// l'altra**: due polling in parallelo leggerebbero lo stesso ordine come
+  /// nuovo e segnerebbero venduta una seconda copia.
+  Future<OrderSyncResult> poll() {
+    final run = _queue.then((_) => _poll());
+    _queue = run.then((_) {}, onError: (_) {});
+    return run;
   }
 
   Future<OrderSyncResult> _poll() async {
@@ -221,8 +226,10 @@ class OrderSyncService {
     );
   }
 
-  /// Riga in vendita della stessa stampa o, in mancanza, dello stesso nome
-  /// (prima le `toSell`, poi le `bulk`; a parità la più vecchia).
+  /// Riga in vendita della stessa stampa (stesso id Scryfall o stesso
+  /// blueprint) o, se la riga d'ordine non ha id, dello stesso nome purché
+  /// tutte le candidate siano la stessa stampa (prima le `toSell`, poi le
+  /// `bulk`; a parità la più vecchia). `null` nel dubbio.
   Future<InventoryItem?> _fallbackItem(OrderLine line) async {
     final candidates = await inventory.getItems(
       const InventoryFilter(statuses: {ItemStatus.toSell, ItemStatus.bulk}),
@@ -241,8 +248,20 @@ class OrderSyncService {
       if (byPrint != null) return byPrint;
     }
     final key = cardNameKey(line.cardName);
-    return sorted.firstWhereOrNull(
-      (i) => cardNameKey(i.cardPrint.oracleName) == key,
-    );
+    final sameName = sorted
+        .where((i) => cardNameKey(i.cardPrint.oracleName) == key)
+        .toList();
+    final blueprintId = line.blueprintId;
+    final lookup = blueprintOf;
+    if (blueprintId != null && lookup != null) {
+      for (final i in sameName) {
+        if (await lookup(i.cardPrint.scryfallId) == blueprintId) return i;
+      }
+    }
+    // Con un id di stampa che non corrisponde a nessuna riga, la copia
+    // venduta non è tra quelle in inventario (o non sappiamo quale sia).
+    if (scryfallId != null || blueprintId != null) return null;
+    final prints = {for (final i in sameName) i.cardPrint.scryfallId};
+    return prints.length == 1 ? sameName.first : null;
   }
 }

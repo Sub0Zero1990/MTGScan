@@ -67,3 +67,22 @@ permetterebbe.
 ## 8. Commissioni e moltiplicatori
 Nessuna richiesta: il piano usa `FeeCalculator.estimate` e i
 moltiplicatori di WP-D tramite i contratti.
+
+## 9. (Revisione) Stato "da verificare" per gli annunci
+`ListingStatus` non ha uno stato per gli esiti incerti (bulk_create forse
+eseguito ma non confermato: timeout, rete, job ancora in corso). WP-E usa
+`ListingStatus.draft` con `externalId = pending:<uuid job>`
+(`CardTraderMapping.pendingPrefix`) e il client non ricrea queste carte
+finché il job è in corso. Proposta (schema v2): un valore esplicito
+`ListingStatus.pending` e una colonna per l'uuid del job, così la UI di
+altre aree (es. dettaglio carta) può mostrare "da verificare".
+
+## 10. (Revisione) `OrderLine` senza `user_data_field`
+Le righe d'ordine CardTrader riportano `user_data_field` (il client Java
+`nicho92/cardtrader-api-java` lo legge in `OrderItem`), che per i product
+creati dall'app vale `mtgscanner:item:<id riga>`: identificherebbe la riga
+d'inventario venduta anche senza l'annuncio salvato. `OrderLine` (contratto
+congelato) non ha un campo per passarlo. Proposta: `String? externalRef` (o
+`int? inventoryItemId`) in `OrderLine`. Oggi l'abbinamento usa l'id del
+product (annuncio salvato), poi stampa/blueprint, e nel dubbio non segna
+nessuna copia.

@@ -354,12 +354,11 @@ class CtOrder {
   /// Data della vendita: pagamento, poi creazione, poi aggiornamento.
   DateTime? get soldAt => paidAt ?? createdAt ?? updatedAt;
 
-  /// Stati in cui la merce non è (più) venduta.
-  static const Set<String> notSoldStates = {
-    'canceled',
-    'cancelled',
-    'request_for_cancel',
-  };
+  /// Stati in cui la merce non è (più) venduta. `request_for_cancel` conta
+  /// come vendita: la copia resta impegnata finché l'annullamento non è
+  /// confermato, e un ordine escluso ora non verrebbe più riletto se la
+  /// richiesta venisse respinta (la finestra del polling va avanti).
+  static const Set<String> notSoldStates = {'canceled', 'cancelled'};
 
   bool get isSale => !notSoldStates.contains(state);
 }

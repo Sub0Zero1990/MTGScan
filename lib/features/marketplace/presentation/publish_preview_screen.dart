@@ -56,7 +56,12 @@ class _PublishPreviewScreenState extends ConsumerState<PublishPreviewScreen> {
     return _PreviewData(draft, preview);
   }
 
+  /// Unico punto che crea annunci su CardTrader: solo dopo il tocco
+  /// esplicito su "Pubblica"; un secondo tocco mentre è in corso (o dopo)
+  /// viene ignorato.
   Future<void> _publish(List<ListingRequest> requests) async {
+    if (_publishing || _results != null) return;
+    final l10n = MarketplaceL10n.of(context);
     setState(() {
       _publishing = true;
       _error = null;
@@ -66,8 +71,8 @@ class _PublishPreviewScreenState extends ConsumerState<PublishPreviewScreen> {
           .read(listingPublisherProvider)
           .publish(requests);
       if (mounted) setState(() => _results = results);
-    } on Object catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+    } on Object {
+      if (mounted) setState(() => _error = l10n.listingsPublishFailed);
     } finally {
       if (mounted) setState(() => _publishing = false);
     }
@@ -240,7 +245,10 @@ class _PublishPreviewScreenState extends ConsumerState<PublishPreviewScreen> {
   Widget _buildResults(BuildContext context, List<ListingResult> results) {
     final l10n = MarketplaceL10n.of(context);
     final ok = results.where((r) => r.success).length;
-    final failed = results.length - ok;
+    final pending = results
+        .where((r) => ListingPublisher.statusFor(r) == ListingStatus.draft)
+        .length;
+    final failed = results.length - ok - pending;
     return Column(
       children: [
         DetailHeader(title: l10n.listingsPreviewTitle, showBack: false),
@@ -253,6 +261,15 @@ class _PublishPreviewScreenState extends ConsumerState<PublishPreviewScreen> {
                   l10n.listingsPublished(ok),
                   style: AppTextStyles.titleLarge,
                 ),
+              if (pending > 0) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  l10n.listingsPublishPending(pending),
+                  style: AppTextStyles.sectionTitle.copyWith(
+                    color: AppColors.warning,
+                  ),
+                ),
+              ],
               if (failed > 0) ...[
                 const SizedBox(height: AppSpacing.xs),
                 Text(
@@ -268,32 +285,9 @@ class _PublishPreviewScreenState extends ConsumerState<PublishPreviewScreen> {
                 child: Column(
                   children: [
                     for (var i = 0; i < results.length; i++)
-                      AppListRow(
-                        leading: Icon(
-                          results[i].success
-                              ? Icons.check_circle_outline
-                              : Icons.error_outline,
-                          color: results[i].success
-                              ? AppColors.success
-                              : AppColors.error,
-                        ),
-                        title: results[i].request.cardPrint.oracleName,
-                        titleSuffix: results[i].request.quantity > 1
-                            ? context.l10n.quantityTimes(
-                                results[i].request.quantity,
-                              )
-                            : null,
-                        subtitle: results[i].success
-                            ? l10n.listingsResultOk
-                            : results[i].errorMessage,
-                        subtitleColor: results[i].success
-                            ? null
-                            : AppColors.error,
+                      _ResultRow(
+                        result: results[i],
                         divider: i < results.length - 1,
-                        trailing: Text(
-                          results[i].request.price.format(),
-                          style: AppTextStyles.label,
-                        ),
                       ),
                   ],
                 ),
@@ -314,6 +308,42 @@ class _PublishPreviewScreenState extends ConsumerState<PublishPreviewScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Esito di una carta: pubblicata (o già online), da verificare, fallita.
+class _ResultRow extends StatelessWidget {
+  const _ResultRow({required this.result, required this.divider});
+
+  final ListingResult result;
+  final bool divider;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = MarketplaceL10n.of(context);
+    final status = ListingPublisher.statusFor(result);
+    final (icon, color) = switch (status) {
+      ListingStatus.published => (
+        Icons.check_circle_outline,
+        AppColors.success,
+      ),
+      ListingStatus.draft => (Icons.help_outline, AppColors.warning),
+      _ => (Icons.error_outline, AppColors.error),
+    };
+    final request = result.request;
+    return AppListRow(
+      leading: Icon(icon, color: color),
+      title: request.cardPrint.oracleName,
+      titleSuffix: request.quantity > 1
+          ? context.l10n.quantityTimes(request.quantity)
+          : null,
+      subtitle: result.success
+          ? result.errorMessage ?? l10n.listingsResultOk
+          : result.errorMessage,
+      subtitleColor: result.success ? null : color,
+      divider: divider,
+      trailing: Text(request.price.format(), style: AppTextStyles.label),
     );
   }
 }

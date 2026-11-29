@@ -147,12 +147,61 @@ void main() {
     },
   );
 
+  test('esito incerto (pending): annuncio draft da verificare, riusato '
+      'dopo e incluso nella bozza successiva', () async {
+    final uncertain = ListingPublisher(
+      client: _UncertainClient(),
+      exporter: CardmarketCsvExporter(),
+      listings: listings,
+      clock: () => now,
+    );
+    final request = (await uncertain.draft(
+      plan,
+      Marketplace.cardtrader,
+    )).requests.first;
+    await uncertain.publish([request]);
+    await uncertain.publish([request]);
+    final rows = await listings.listingsForItem(1);
+    expect(rows, hasLength(1));
+    expect(rows.single.status, ListingStatus.draft);
+    expect(rows.single.externalId, 'pending:job-1');
+    final again = await uncertain.draft(plan, Marketplace.cardtrader);
+    expect(again.requests.map((r) => r.inventoryItemId), contains(1));
+  });
+
+  test('pubblicazioni concorrenti: eseguite una dopo l\'altra', () async {
+    final client = _SlowClient();
+    final serial = ListingPublisher(
+      client: client,
+      exporter: CardmarketCsvExporter(),
+      listings: listings,
+      clock: () => now,
+    );
+    final request = (await serial.draft(
+      plan,
+      Marketplace.cardtrader,
+    )).requests.first;
+    await Future.wait([
+      serial.publish([request]),
+      serial.publish([request]),
+    ]);
+    expect(client.maxConcurrent, 1);
+    expect(client.calls, 2);
+  });
+
   test('export Cardmarket: file con tutte le carte in vendita lì', () async {
     final export = await publisher.exportCardmarket(plan);
     // 1 Rhystic, 2 Bolt, 4 Tithe, 6 Sol Ring (5 è solo CardTrader).
     expect(export.file.rowCount, 4);
     expect(export.skipped, 0);
     expect(export.file.content, contains('900006;2;1.20;5;2;'));
+    // Nessun annuncio registrato prima della condivisione del file.
+    expect(
+      (await firstValue(listings.watchListings()))
+          .where((l) => l.marketplace == Marketplace.cardmarket),
+      isEmpty,
+    );
+    await publisher.recordCardmarketExport(export);
     final cm = (await firstValue(listings.watchListings()))
         .where((l) => l.marketplace == Marketplace.cardmarket)
         .toList();
@@ -160,7 +209,9 @@ void main() {
     expect(cm.first.externalId, export.file.fileName);
 
     // Riesportare aggiorna gli stessi annunci.
-    await publisher.exportCardmarket(plan);
+    await publisher.recordCardmarketExport(
+      await publisher.exportCardmarket(plan),
+    );
     expect(
       (await firstValue(listings.watchListings()))
           .where((l) => l.marketplace == Marketplace.cardmarket),
@@ -176,6 +227,7 @@ void main() {
     final export = await publisher.exportCardmarket(onlyMissing);
     expect(export.file.rowCount, 0);
     expect(export.skipped, 1);
+    await publisher.recordCardmarketExport(export);
     expect(await listings.listingsForItem(9), isEmpty);
   });
 }
@@ -188,4 +240,37 @@ class _FailingClient extends FakeCardTraderClient {
     for (final r in requests)
       ListingResult(request: r, success: false, errorMessage: 'no'),
   ];
+}
+
+class _UncertainClient extends FakeCardTraderClient {
+  @override
+  Future<List<ListingResult>> publishListings(
+    List<ListingRequest> requests,
+  ) async => [
+    for (final r in requests)
+      ListingResult(
+        request: r,
+        success: false,
+        externalId: 'pending:job-1',
+        errorMessage: 'da verificare',
+      ),
+  ];
+}
+
+class _SlowClient extends FakeCardTraderClient {
+  int _running = 0;
+  int maxConcurrent = 0;
+  int calls = 0;
+
+  @override
+  Future<List<ListingResult>> publishListings(
+    List<ListingRequest> requests,
+  ) async {
+    calls++;
+    _running++;
+    if (_running > maxConcurrent) maxConcurrent = _running;
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    _running--;
+    return super.publishListings(requests);
+  }
 }

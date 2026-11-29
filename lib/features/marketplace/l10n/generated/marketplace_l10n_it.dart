@@ -367,9 +367,52 @@ class MarketplaceL10nIt extends MarketplaceL10n {
 
   @override
   String get ctErrorJobTimeout =>
-      'CardTrader sta ancora elaborando gli annunci: controlla più tardi sul sito';
+      'CardTrader sta ancora elaborando gli annunci: da verificare. Ripubblicando, l\'app controlla prima che la carta non sia già online';
 
   @override
   String get ctErrorProductNotFound =>
       'Annuncio non trovato su CardTrader dopo la pubblicazione';
+
+  @override
+  String ctErrorUncertain(String message) {
+    return 'Esito non confermato da CardTrader ($message): da verificare. Ripubblicando, l\'app controlla prima che la carta non sia già online';
+  }
+
+  @override
+  String get ctErrorStillProcessing =>
+      'CardTrader sta ancora elaborando la pubblicazione precedente: riprova tra qualche minuto';
+
+  @override
+  String get ctErrorExistingUnchecked =>
+      'Impossibile leggere i tuoi annunci su CardTrader per evitare doppioni: nessuna carta pubblicata, riprova';
+
+  @override
+  String get ctErrorNotConnected => 'CardTrader non è collegato';
+
+  @override
+  String get ctInfoAlreadyOnCardTrader =>
+      'Già presente su CardTrader: non ripubblicata';
+
+  @override
+  String ctWarningAlreadyOnCardTrader(String card) {
+    return '$card: già presente su CardTrader, non verrà ripubblicata';
+  }
+
+  @override
+  String get ctWarningExistingUnchecked =>
+      'Impossibile leggere ora i tuoi annunci su CardTrader: prima di pubblicare l\'app ricontrollerà che le carte non siano già online';
+
+  @override
+  String get listingsPublishFailed => 'Pubblicazione non riuscita: riprova';
+
+  @override
+  String listingsPublishPending(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count carte da verificare',
+      one: '1 carta da verificare',
+    );
+    return '$_temp0';
+  }
 }

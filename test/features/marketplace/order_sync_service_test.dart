@@ -261,4 +261,116 @@ void main() {
       ItemStatus.toSell,
     );
   });
+
+  group('revisione: niente copie sbagliate o vendute due volte', () {
+    test(
+      'polling concorrenti: lo stesso ordine elaborato una sola volta',
+      () async {
+        final client = _LateOrdersClient([
+          order('733001', [boltLine]),
+        ]);
+        final s = OrderSyncService(
+          client: client,
+          inventory: inventory,
+          listings: listings,
+          sales: sales,
+          settings: settings,
+          clock: () => now,
+        );
+        // Il primo polling non vede ancora l'ordine; il secondo e il terzo,
+        // in coda, lo vedono entrambi.
+        await Future.wait([s.poll(), s.poll(), s.poll()]);
+        final bolts = inventory.items.where(
+          (i) => i.cardPrint.scryfallId == ctBoltIt.scryfallId,
+        );
+        expect(
+          {for (final b in bolts) b.status: b.quantity},
+          {ItemStatus.toSell: 2, ItemStatus.sold: 1},
+        );
+        expect(await firstValue(sales.watchSales()), hasLength(1));
+      },
+    );
+
+    test(
+      'stampa diversa con lo stesso nome: nessuna copia segnata, to-do',
+      () async {
+        final before = inventory.items;
+        await service([
+          order('802', const [
+            OrderLine(
+              cardName: 'Lightning Bolt',
+              scryfallId: 'another-print-of-bolt',
+              externalProductId: '999',
+            ),
+          ]),
+        ]).poll();
+        expect(inventory.items, before);
+        final sale = (await firstValue(sales.watchSales())).single;
+        expect(sale.inventoryItemId, isNull);
+        expect(sale.resolved, isFalse);
+      },
+    );
+
+    test('solo nome ma più stampe in vendita: nessuna copia segnata', () async {
+      inventory = FakeInventoryRepository(
+        items: [
+          row(4, ctBoltIt, quantity: 3),
+          row(6, DemoData.lightningBoltIt.copyWith(scryfallId: 'bolt-2')),
+        ],
+        clock: () => now,
+      );
+      final before = inventory.items;
+      await service([
+        order('803', const [OrderLine(cardName: 'Lightning Bolt')]),
+      ]).poll();
+      expect(inventory.items, before);
+    });
+
+    test(
+      'product non dell\'app: abbinato per blueprint (stampe non inglesi)',
+      () async {
+        final s = OrderSyncService(
+          client: FakeCardTraderClient(
+            orders: [
+              order('804', const [
+                OrderLine(
+                  cardName: 'Lightning Bolt',
+                  scryfallId: 'english-bolt-id',
+                  blueprintId: 210187,
+                  externalProductId: '999',
+                ),
+              ]),
+            ],
+          ),
+          inventory: inventory,
+          listings: listings,
+          sales: sales,
+          settings: settings,
+          clock: () => now,
+          blueprintOf: (scryfallId) async =>
+              scryfallId == ctBoltIt.scryfallId ? 210187 : null,
+        );
+        await s.poll();
+        final bolts = inventory.items.where(
+          (i) => i.cardPrint.scryfallId == ctBoltIt.scryfallId,
+        );
+        expect(
+          {for (final b in bolts) b.status: b.quantity},
+          {ItemStatus.toSell: 2, ItemStatus.sold: 1},
+        );
+      },
+    );
+  });
+}
+
+/// Client che restituisce gli ordini solo dalla seconda lettura in poi.
+class _LateOrdersClient extends FakeCardTraderClient {
+  _LateOrdersClient(this._late) : super(orders: const []);
+
+  final List<MarketplaceOrder> _late;
+  int _reads = 0;
+
+  @override
+  Future<List<MarketplaceOrder>> ordersSince(DateTime since) async =>
+      _reads++ == 0 ? const [] : _late;
 }

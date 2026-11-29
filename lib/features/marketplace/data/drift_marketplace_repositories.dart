@@ -131,8 +131,13 @@ class DriftSalesRepository implements SalesRepository {
     return row == null ? null : _fromRow(row);
   }
 
+  /// Controllo e inserimento nella stessa transazione: due chiamate
+  /// concorrenti per la stessa vendita non creano due righe.
   @override
-  Future<SaleEvent> recordSale(SaleEvent sale) async {
+  Future<SaleEvent> recordSale(SaleEvent sale) =>
+      _dao.transaction(() => _recordSale(sale));
+
+  Future<SaleEvent> _recordSale(SaleEvent sale) async {
     final orderId = sale.externalOrderId;
     if (orderId != null) {
       final existing = await findSale(sale.marketplace, orderId, sale.cardName);

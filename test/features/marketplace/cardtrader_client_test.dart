@@ -210,6 +210,12 @@ void main() {
   });
 
   group('anteprima (dry-run)', () {
+    // Nessun product già online.
+    setUp(
+      () =>
+          h.adapter.onGet('/products/export', (s) => s.reply(200, <Object>[])),
+    );
+
     test('payload esatto di bulk_create, nessuna scrittura', () async {
       h.mockCatalog();
       final preview = await h.client.previewListings([
@@ -305,12 +311,28 @@ void main() {
   });
 
   group('pubblicazione', () {
+    var created = false;
+    setUp(() {
+      created = false;
+      // Prima del bulk_create nessun product dell'app è online.
+      h.adapter.onGet(
+        '/products/export',
+        (s) => s.replyCallback(
+          200,
+          (_) => created ? ctFixture('products_export') : <Object>[],
+        ),
+      );
+    });
+
     void mockJob(List<String> states) {
       var call = 0;
       h.adapter
         ..onPost(
           '/products/bulk_create',
-          (s) => s.reply(200, ctFixture('bulk_create')),
+          (s) => s.replyCallback(200, (_) {
+            created = true;
+            return ctFixture('bulk_create');
+          }),
           data: Matchers.any,
         )
         ..onGet(
@@ -329,10 +351,6 @@ void main() {
     test('bulk_create → job → export: id dei product per richiesta', () async {
       h.mockCatalog();
       mockJob(['pending', 'running', 'completed']);
-      h.adapter.onGet(
-        '/products/export',
-        (s) => s.reply(200, ctFixture('products_export')),
-      );
       final results = await h.client.publishListings([
         ctRequest(ctRhystic, itemId: 1),
         ctRequest(ctBoltIt, itemId: 4, quantity: 2, price: const Money(120)),
@@ -365,10 +383,11 @@ void main() {
         results.single.errorMessage,
         startsWith('Pubblicazione non riuscita'),
       );
-      expect(h.paths, isNot(contains('/products/export')));
+      // Solo la lettura di controllo prima della creazione.
+      expect(h.paths.where((p) => p == '/products/export'), hasLength(1));
     });
 
-    test('job che non finisce → timeout per tutte', () async {
+    test('job che non finisce → esito incerto (da verificare)', () async {
       h.mockCatalog();
       mockJob(['running']);
       final results = await h.client.publishListings([
@@ -376,6 +395,7 @@ void main() {
       ]);
       expect(results.single.success, isFalse);
       expect(results.single.errorMessage, contains('ancora elaborando'));
+      expect(results.single.externalId, startsWith('pending:'));
       expect(h.paths.where((p) => p.startsWith('/jobs/')), hasLength(5));
     });
 

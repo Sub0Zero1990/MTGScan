@@ -124,6 +124,25 @@ void main() {
     );
   });
 
+  test('vendite: idempotenti anche con chiamate concorrenti', () async {
+    final itemId = await insertItem();
+    final sale = SaleEvent(
+      id: 0,
+      marketplace: Marketplace.cardtrader,
+      externalOrderId: '733009',
+      inventoryItemId: itemId,
+      cardName: 'Rhystic Study',
+      soldAt: now,
+    );
+    final saved = await Future.wait([
+      sales.recordSale(sale),
+      sales.recordSale(sale),
+      sales.recordSale(sale),
+    ]);
+    expect(saved.map((s) => s.id).toSet(), hasLength(1));
+    expect(await firstValue(sales.watchSales()), hasLength(1));
+  });
+
   test('vendite: non risolte, ordinamento e markResolved', () async {
     final unresolved = <List<SaleEvent>>[];
     final sub = sales.watchSales(unresolvedOnly: true).listen(unresolved.add);

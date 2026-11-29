@@ -110,10 +110,14 @@ void main() {
         'user': {'id': 9, 'username': 'davide'},
       });
       expect((info.userId, info.username), (9, 'davide'));
+      // Richiesta di annullamento ancora aperta: la copia è impegnata.
+      // Escluderla farebbe perdere la vendita se la richiesta viene
+      // respinta (la finestra del polling nel frattempo è andata avanti).
       expect(
         CtOrder.fromJson({'id': 1, 'state': 'request_for_cancel'}).isSale,
-        isFalse,
+        isTrue,
       );
+      expect(CtOrder.fromJson({'id': 1, 'state': 'canceled'}).isSale, isFalse);
     });
   });
 

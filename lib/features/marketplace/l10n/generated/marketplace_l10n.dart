@@ -547,7 +547,7 @@ abstract class MarketplaceL10n {
   /// No description provided for @ctErrorJobTimeout.
   ///
   /// In it, this message translates to:
-  /// **'CardTrader sta ancora elaborando gli annunci: controlla più tardi sul sito'**
+  /// **'CardTrader sta ancora elaborando gli annunci: da verificare. Ripubblicando, l\'app controlla prima che la carta non sia già online'**
   String get ctErrorJobTimeout;
 
   /// No description provided for @ctErrorProductNotFound.
@@ -555,6 +555,60 @@ abstract class MarketplaceL10n {
   /// In it, this message translates to:
   /// **'Annuncio non trovato su CardTrader dopo la pubblicazione'**
   String get ctErrorProductNotFound;
+
+  /// No description provided for @ctErrorUncertain.
+  ///
+  /// In it, this message translates to:
+  /// **'Esito non confermato da CardTrader ({message}): da verificare. Ripubblicando, l\'app controlla prima che la carta non sia già online'**
+  String ctErrorUncertain(String message);
+
+  /// No description provided for @ctErrorStillProcessing.
+  ///
+  /// In it, this message translates to:
+  /// **'CardTrader sta ancora elaborando la pubblicazione precedente: riprova tra qualche minuto'**
+  String get ctErrorStillProcessing;
+
+  /// No description provided for @ctErrorExistingUnchecked.
+  ///
+  /// In it, this message translates to:
+  /// **'Impossibile leggere i tuoi annunci su CardTrader per evitare doppioni: nessuna carta pubblicata, riprova'**
+  String get ctErrorExistingUnchecked;
+
+  /// No description provided for @ctErrorNotConnected.
+  ///
+  /// In it, this message translates to:
+  /// **'CardTrader non è collegato'**
+  String get ctErrorNotConnected;
+
+  /// No description provided for @ctInfoAlreadyOnCardTrader.
+  ///
+  /// In it, this message translates to:
+  /// **'Già presente su CardTrader: non ripubblicata'**
+  String get ctInfoAlreadyOnCardTrader;
+
+  /// No description provided for @ctWarningAlreadyOnCardTrader.
+  ///
+  /// In it, this message translates to:
+  /// **'{card}: già presente su CardTrader, non verrà ripubblicata'**
+  String ctWarningAlreadyOnCardTrader(String card);
+
+  /// No description provided for @ctWarningExistingUnchecked.
+  ///
+  /// In it, this message translates to:
+  /// **'Impossibile leggere ora i tuoi annunci su CardTrader: prima di pubblicare l\'app ricontrollerà che le carte non siano già online'**
+  String get ctWarningExistingUnchecked;
+
+  /// No description provided for @listingsPublishFailed.
+  ///
+  /// In it, this message translates to:
+  /// **'Pubblicazione non riuscita: riprova'**
+  String get listingsPublishFailed;
+
+  /// No description provided for @listingsPublishPending.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 carta da verificare} other{{count} carte da verificare}}'**
+  String listingsPublishPending(int count);
 }
 
 class _MarketplaceL10nDelegate extends LocalizationsDelegate<MarketplaceL10n> {

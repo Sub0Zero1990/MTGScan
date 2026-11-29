@@ -98,6 +98,7 @@ class _ListingsScreenState extends ConsumerState<ListingsScreen> {
       await ref
           .read(fileSharerProvider)
           .share(export.file, subject: l10n.listingsExportSubject);
+      await ref.read(listingPublisherProvider).recordCardmarketExport(export);
       messenger.showSnackBar(
         SnackBar(content: Text('${l10n.listingsExportDone}.$skipped')),
       );

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:collection/collection.dart';
@@ -20,11 +21,17 @@ import 'marketplace_dao.dart';
 /// - Mappatura stampa → blueprint: cache `card_trader_blueprints` per
 ///   `scryfall_id`; se manca, `/expansions` (codice set Scryfall = `code`
 ///   CardTrader, poi nome) e `/blueprints/export?expansion_id=`; le stampe
-///   non inglesi (id Scryfall diverso dal blueprint) si abbinano per numero
-///   da collezione + nome.
+///   non inglesi (id Scryfall diverso dal blueprint) si abbinano per nome +
+///   id Cardmarket o numero da collezione, **mai** per il solo nome; più
+///   blueprint candidati = nessun abbinamento (meglio fallire che pubblicare
+///   la carta sbagliata).
 /// - Pubblicazione: `POST /products/bulk_create` (asincrono) → `GET
 ///   /jobs/:uuid` → `GET /products/export` per leggere gli id creati,
 ///   riconosciuti da `user_data_field` (`mtgscanner:item:<id riga>`).
+/// - **Niente doppioni**: prima di creare si leggono i propri product e le
+///   righe con un product già taggato vengono solo collegate; gli esiti
+///   incerti (timeout, rete) diventano `pending:<uuid job>` (annuncio
+///   `draft`, da verificare) e non si ricreano finché il job è in corso.
 class CardTraderApiClient implements CardTraderClient {
   CardTraderApiClient({
     required this.secureStore,
@@ -35,6 +42,7 @@ class CardTraderApiClient implements CardTraderClient {
     this.jobPollInterval = const Duration(seconds: 2),
     this.maxJobPolls = 60,
     this.maxOrderPages = 20,
+    this.pendingHold = const Duration(minutes: 10),
   }) : _clock = clock ?? DateTime.now,
        _sleep = sleep ?? Future<void>.delayed {
     this.api =
@@ -50,10 +58,14 @@ class CardTraderApiClient implements CardTraderClient {
   final int maxJobPolls;
   final int maxOrderPages;
 
+  /// Dopo un esito incerto senza uuid del job (rete caduta durante
+  /// `bulk_create`), attesa prima di permettere una nuova creazione.
+  final Duration pendingHold;
+
   static const int _ordersPageSize = 100;
 
-  List<CtExpansion>? _expansions;
-  final Map<int, List<CtBlueprint>> _blueprintsByExpansion = {};
+  Future<List<CtExpansion>>? _expansions;
+  final Map<int, Future<List<CtBlueprint>>> _blueprintsByExpansion = {};
   final Map<int, CtBlueprint> _blueprintsById = {};
 
   MarketplaceL10n get _l10n => lookupMarketplaceL10n(kAppLocale);
@@ -103,8 +115,10 @@ class CardTraderApiClient implements CardTraderClient {
 
   /// Prezzi del marketplace per una stampa: offerte NM (o Mint) nella
   /// lingua della stampa e con lo stesso foil, escluse firmate, alterate e
-  /// gradate. `low` = più economica, `trend` = media delle offerte trovate
-  /// (le ≤ 25 più economiche restituite dall'API). [condition] è ignorata:
+  /// gradate. `low` = più economica, `trend` = **mediana** delle offerte
+  /// valide tra le ≤ 25 più economiche restituite dall'API (non è un trend
+  /// storico: è il prezzo "tipico" delle offerte correnti; la mediana non si
+  /// fa spostare da una singola offerta fuori scala). [condition] è ignorata:
   /// le quotazioni sono NM e il moltiplicatore lo applica `PriceService`.
   @override
   Future<PriceQuote?> marketQuote(
@@ -128,14 +142,17 @@ class CardTraderApiClient implements CardTraderClient {
             o.priceCents,
       ]..sort();
       if (prices.isEmpty) return null;
-      final sum = prices.fold(0, (s, p) => s + p);
+      final mid = prices.length ~/ 2;
+      final median = prices.length.isOdd
+          ? Money(prices[mid])
+          : Money(prices[mid - 1] + prices[mid]).multiplyRatio(1, 2);
       return PriceQuote(
         source: PriceSource.cardtrader,
         scryfallId: card.scryfallId,
         cardmarketId: card.cardmarketId,
         foil: foil,
         low: Money(prices.first),
-        trend: Money(sum).multiplyRatio(1, prices.length),
+        trend: median,
         fetchedAt: _clock(),
       );
     } on CardTraderException {
@@ -191,7 +208,14 @@ class CardTraderApiClient implements CardTraderClient {
   }
 
   Future<CtExpansion?> _expansionFor(CardPrint card) async {
-    final all = _expansions ??= await api.expansions();
+    final List<CtExpansion> all;
+    try {
+      // Una sola richiesta anche con più ricerche in parallelo.
+      all = await (_expansions ??= api.expansions());
+    } on Object {
+      _expansions = null;
+      rethrow;
+    }
     final code = card.setCode.toLowerCase();
     return all.firstWhereOrNull((e) => e.code.toLowerCase() == code) ??
         all.firstWhereOrNull(
@@ -199,18 +223,37 @@ class CardTraderApiClient implements CardTraderClient {
         );
   }
 
+  /// Blueprint di un'espansione: un solo download anche con più ricerche
+  /// in parallelo (es. `marketQuote` per molte carte insieme).
   Future<List<CtBlueprint>> _blueprintsOf(int expansionId) async {
-    final cached = _blueprintsByExpansion[expansionId];
-    if (cached != null) return cached;
+    final future = _blueprintsByExpansion[expansionId] ??= _downloadBlueprints(
+      expansionId,
+    );
+    try {
+      return await future;
+    } on Object {
+      if (identical(_blueprintsByExpansion[expansionId], future)) {
+        unawaited(_blueprintsByExpansion.remove(expansionId));
+      }
+      rethrow;
+    }
+  }
+
+  Future<List<CtBlueprint>> _downloadBlueprints(int expansionId) async {
     final list = await api.blueprints(expansionId);
-    _blueprintsByExpansion[expansionId] = list;
     for (final b in list) {
       _blueprintsById[b.id] = b;
+    }
+    // In cache solo gli scryfall_id che identificano un solo blueprint.
+    final counts = <String, int>{};
+    for (final b in list) {
+      final id = b.scryfallId;
+      if (id != null && id.isNotEmpty) counts[id] = (counts[id] ?? 0) + 1;
     }
     final now = _clock();
     await dao.upsertBlueprints([
       for (final b in list)
-        if (b.scryfallId case final String id when id.isNotEmpty)
+        if (b.scryfallId case final String id when counts[id] == 1)
           CardTraderBlueprintsCompanion.insert(
             scryfallId: id,
             blueprintId: b.id,
@@ -227,32 +270,80 @@ class CardTraderApiClient implements CardTraderClient {
     return stripped;
   }
 
+  /// Blueprint della stampa, o `null` se non c'è un abbinamento **certo**:
+  /// pubblicare la carta sbagliata è peggio che non pubblicarla.
+  ///
+  /// 1. stesso `scryfall_id` (un solo blueprint; più di uno = ambiguo);
+  /// 2. stampe non inglesi (id Scryfall proprio): stesso nome **e** stesso
+  ///    id Cardmarket (`card_market_ids`, condiviso tra le lingue della
+  ///    stampa) senza numero da collezione in conflitto;
+  /// 3. altrimenti stesso nome **e** stesso numero da collezione, se unico
+  ///    e senza id Cardmarket in conflitto.
+  ///
+  /// Mai per il solo nome: una variante (showcase, borderless…) con numero
+  /// diverso finirebbe online come la versione base.
   static CtBlueprint? _match(CardPrint card, List<CtBlueprint> blueprints) {
-    final exact = blueprints.firstWhereOrNull(
-      (b) => b.scryfallId == card.scryfallId,
-    );
-    if (exact != null) return exact;
+    final exact = blueprints
+        .where((b) => b.scryfallId == card.scryfallId)
+        .toList();
+    if (exact.isNotEmpty) return exact.length == 1 ? exact.single : null;
     final name = cardNameKey(card.oracleName);
     final sameName = blueprints
         .where((b) => cardNameKey(b.name) == name)
         .toList();
     final number = _number(card.collectorNumber);
+    bool numberAgrees(CtBlueprint b) {
+      final n = _number(b.collectorNumber);
+      return n.isEmpty || number.isEmpty || n == number;
+    }
+
+    final cardmarketId = card.cardmarketId;
+    if (cardmarketId != null) {
+      final byCardmarket = sameName
+          .where((b) => b.cardMarketIds.contains(cardmarketId))
+          .toList();
+      if (byCardmarket.isNotEmpty) {
+        return byCardmarket.length == 1 && numberAgrees(byCardmarket.single)
+            ? byCardmarket.single
+            : null;
+      }
+    }
+    if (number.isEmpty) return null;
+    // Un blueprint con id Cardmarket diversi da quello della stampa è
+    // un'altra stampa (es. stesso numero in un set con lo stesso codice).
+    bool cardmarketAgrees(CtBlueprint b) =>
+        cardmarketId == null ||
+        b.cardMarketIds.isEmpty ||
+        b.cardMarketIds.contains(cardmarketId);
     final byNumber = sameName
-        .where((b) => _number(b.collectorNumber) == number)
+        .where(
+          (b) => _number(b.collectorNumber) == number && cardmarketAgrees(b),
+        )
         .toList();
-    if (byNumber.length == 1) return byNumber.single;
-    // Solo nome: accettabile se non ci sono varianti ambigue.
-    if (byNumber.isEmpty && sameName.length == 1) return sameName.single;
-    return null;
+    return byNumber.length == 1 ? byNumber.single : null;
   }
 
   // -------------------------------------------------------- pubblicazione
 
+  /// Dry-run: solo richieste GET (blueprint e propri product), nessuna
+  /// scrittura su CardTrader. Il payload è quello che [publishListings]
+  /// invierebbe ora: senza le carte già online (stesso `user_data_field`).
   @override
   Future<ListingPreview> previewListings(List<ListingRequest> requests) async {
-    final prepared = await _prepare(requests);
+    final connected = await isConnected();
+    Map<int, CtProduct>? existing;
+    var existingUnchecked = false;
+    if (connected && requests.isNotEmpty) {
+      try {
+        existing = await _ownProductsByItem();
+      } on CardTraderException {
+        existingUnchecked = true;
+      }
+    }
+    final prepared = await _prepare(requests, existing: existing);
     final warnings = <String>[
-      if (!await isConnected()) _l10n.ctWarningNotConnected,
+      if (!connected) _l10n.ctWarningNotConnected,
+      if (existingUnchecked) _l10n.ctWarningExistingUnchecked,
       for (final p in prepared) ...p.warnings,
     ];
     return ListingPreview(
@@ -270,29 +361,155 @@ class CardTraderApiClient implements CardTraderClient {
   static String _encode(List<Json> products) =>
       const JsonEncoder.withIndent('  ').convert({'products': products});
 
+  /// Pubblica con `bulk_create`, senza mai creare doppioni:
+  /// 1. righe con una pubblicazione precedente dall'esito incerto
+  ///    (annuncio `draft` con `pending:<uuid>`): se il job è ancora in corso
+  ///    (o, senza uuid, entro [pendingHold]) non si ricreano;
+  /// 2. si leggono i propri product (`/products/export`): le righe che ne
+  ///    hanno già uno con il proprio tag vengono solo collegate; se la
+  ///    lettura fallisce non si crea nulla;
+  /// 3. `bulk_create` per le restanti, poi job ed export per gli id.
+  ///
+  /// Esiti: `success` con l'id del product; fallita (nulla creato) con
+  /// `externalId` `null`; **incerta** (forse creata) con `externalId`
+  /// `pending:<uuid>` ([CardTraderMapping.isPending]).
   @override
   Future<List<ListingResult>> publishListings(
     List<ListingRequest> requests,
   ) async {
-    final prepared = await _prepare(requests);
-    final results = <_Prepared, ListingResult>{};
-    final valid = <_Prepared>[];
-    for (final p in prepared) {
-      if (p.payload == null) {
-        results[p] = ListingResult(
-          request: p.request,
-          success: false,
-          errorMessage: p.error ?? _l10n.ctErrorBlueprintNotFound,
-        );
+    if (requests.isEmpty) return const [];
+    if (!await isConnected()) {
+      return [
+        for (final r in requests)
+          ListingResult(
+            request: r,
+            success: false,
+            errorMessage: _l10n.ctErrorNotConnected,
+          ),
+      ];
+    }
+    final results = <ListingRequest, ListingResult>{};
+
+    // 1. Pubblicazioni precedenti non confermate.
+    final jobStates = <String, bool>{};
+    final open = <ListingRequest>[];
+    for (final r in requests) {
+      final blocked = await _blockedByPending(r, jobStates);
+      if (blocked != null) {
+        results[r] = blocked;
       } else {
-        valid.add(p);
+        open.add(r);
       }
     }
-    if (valid.isNotEmpty) {
-      final outcome = await _bulkCreate(valid);
-      results.addAll(outcome);
+
+    // 2. Product già online con il tag della riga.
+    if (open.isNotEmpty) {
+      Map<int, CtProduct>? existing;
+      try {
+        existing = await _ownProductsByItem();
+      } on CardTraderException {
+        for (final r in open) {
+          results[r] = ListingResult(
+            request: r,
+            success: false,
+            errorMessage: _l10n.ctErrorExistingUnchecked,
+          );
+        }
+      }
+      if (existing != null) {
+        final prepared = await _prepare(open, existing: existing);
+        final valid = <_Prepared>[];
+        for (final p in prepared) {
+          final product = p.existing;
+          if (product != null) {
+            results[p.request] = ListingResult(
+              request: p.request.copyWith(
+                price: product.priceCents == null
+                    ? p.request.price
+                    : Money(product.priceCents!),
+                quantity: product.quantity > 0
+                    ? product.quantity
+                    : p.request.quantity,
+              ),
+              success: true,
+              externalId: product.id.toString(),
+              errorMessage: _l10n.ctInfoAlreadyOnCardTrader,
+            );
+          } else if (p.payload == null) {
+            results[p.request] = ListingResult(
+              request: p.request,
+              success: false,
+              errorMessage: p.error ?? _l10n.ctErrorBlueprintNotFound,
+            );
+          } else {
+            valid.add(p);
+          }
+        }
+        // 3. Creazione.
+        if (valid.isNotEmpty) {
+          final outcome = await _bulkCreate(valid);
+          for (final e in outcome.entries) {
+            results[e.key.request] = e.value;
+          }
+        }
+      }
     }
-    return [for (final p in prepared) results[p]!];
+    return [for (final r in requests) results[r]!];
+  }
+
+  /// Propri product creati dall'app, per riga d'inventario (a parità di
+  /// tag vince l'id più alto).
+  Future<Map<int, CtProduct>> _ownProductsByItem() async {
+    final out = <int, CtProduct>{};
+    for (final p in await api.exportProducts()) {
+      final itemId = CardTraderMapping.inventoryItemIdFrom(p.userDataField);
+      if (itemId == null || p.quantity <= 0) continue;
+      final current = out[itemId];
+      if (current == null || p.id > current.id) out[itemId] = p;
+    }
+    return out;
+  }
+
+  /// Esito "ancora incerto" se la riga ha una pubblicazione precedente non
+  /// confermata il cui job non è finito (o, senza uuid, è troppo recente).
+  /// `null` = si può procedere (il controllo dei propri product evita i
+  /// doppioni).
+  Future<ListingResult?> _blockedByPending(
+    ListingRequest r,
+    Map<String, bool> jobStates,
+  ) async {
+    final pending = (await dao.listingsForItem(r.inventoryItemId))
+        .where(
+          (l) =>
+              l.marketplace == Marketplace.cardtrader &&
+              l.status == ListingStatus.draft &&
+              CardTraderMapping.isPending(l.externalId),
+        )
+        .lastOrNull;
+    if (pending == null) return null;
+    final uuid = CardTraderMapping.pendingJob(pending.externalId);
+    final bool running;
+    if (uuid == null) {
+      running = _clock().difference(pending.updatedAt) < pendingHold;
+    } else {
+      running = await (() async {
+        final known = jobStates[uuid];
+        if (known != null) return known;
+        try {
+          return jobStates[uuid] = !(await api.job(uuid)).isFinished;
+        } on CardTraderException catch (e) {
+          // Job scaduto/sconosciuto: si verifica con i propri product.
+          return jobStates[uuid] = e.kind != CardTraderErrorKind.notFound;
+        }
+      })();
+    }
+    if (!running) return null;
+    return ListingResult(
+      request: r,
+      success: false,
+      externalId: pending.externalId,
+      errorMessage: _l10n.ctErrorStillProcessing,
+    );
   }
 
   Future<Map<_Prepared, ListingResult>> _bulkCreate(
@@ -306,10 +523,34 @@ class CardTraderApiClient implements CardTraderClient {
     Map<_Prepared, ListingResult> failAll(String message) => {
       for (final p in valid) p: fail(p, message),
     };
+    // Forse creati: da verificare, mai da ricreare alla cieca.
+    Map<_Prepared, ListingResult> uncertainAll(String? uuid, String message) =>
+        {
+          for (final p in valid)
+            p: ListingResult(
+              request: p.request,
+              success: false,
+              externalId: CardTraderMapping.pendingExternalId(uuid),
+              errorMessage: message,
+            ),
+        };
+    String reason(CardTraderException e) => e.message ?? e.kind.name;
+
+    final String uuid;
+    try {
+      uuid = await api.bulkCreate([for (final p in valid) p.payload!]);
+    } on CardTraderException catch (e) {
+      // Nessuna risposta o errore del server: la richiesta potrebbe essere
+      // stata accettata. Un 4xx invece è un rifiuto certo.
+      return switch (e.kind) {
+        CardTraderErrorKind.network || CardTraderErrorKind.server =>
+          uncertainAll(null, _l10n.ctErrorUncertain(reason(e))),
+        _ => failAll(_l10n.ctErrorPublish(reason(e))),
+      };
+    }
 
     final CtJob job;
     try {
-      final uuid = await api.bulkCreate([for (final p in valid) p.payload!]);
       var current = await api.job(uuid);
       var polls = 1;
       while (!current.isFinished && polls < maxJobPolls) {
@@ -319,18 +560,18 @@ class CardTraderApiClient implements CardTraderClient {
       }
       job = current;
     } on CardTraderException catch (e) {
-      return failAll(_l10n.ctErrorPublish(e.message ?? e.kind.name));
+      return uncertainAll(uuid, _l10n.ctErrorUncertain(reason(e)));
     }
     if (job.isFailed) {
       return failAll(_l10n.ctErrorPublish(job.message ?? job.state));
     }
-    if (!job.isCompleted) return failAll(_l10n.ctErrorJobTimeout);
+    if (!job.isCompleted) return uncertainAll(uuid, _l10n.ctErrorJobTimeout);
 
     final List<CtProduct> own;
     try {
       own = await api.exportProducts();
     } on CardTraderException catch (e) {
-      return failAll(_l10n.ctErrorPublish(e.message ?? e.kind.name));
+      return uncertainAll(uuid, _l10n.ctErrorUncertain(reason(e)));
     }
     final used = <int>{};
     final out = <_Prepared, ListingResult>{};
@@ -367,7 +608,12 @@ class CardTraderApiClient implements CardTraderClient {
     return out;
   }
 
-  Future<List<_Prepared>> _prepare(List<ListingRequest> requests) async {
+  /// Payload per ogni richiesta. Con [existing] (propri product per riga)
+  /// le righe già online non hanno payload ma `existing`.
+  Future<List<_Prepared>> _prepare(
+    List<ListingRequest> requests, {
+    Map<int, CtProduct>? existing,
+  }) async {
     final connected = await isConnected();
     final out = <_Prepared>[];
     for (final r in requests) {
@@ -375,6 +621,17 @@ class CardTraderApiClient implements CardTraderClient {
       if (!connected) {
         out.add(
           _Prepared(r, payload: _payload(r, null, r.condition.cardTraderName)),
+        );
+        continue;
+      }
+      final online = existing?[r.inventoryItemId];
+      if (online != null) {
+        out.add(
+          _Prepared(
+            r,
+            existing: online,
+            warnings: [_l10n.ctWarningAlreadyOnCardTrader(card)],
+          ),
         );
         continue;
       }
@@ -507,6 +764,7 @@ class _Prepared {
     this.request, {
     this.payload,
     this.blueprintId,
+    this.existing,
     this.error,
     this.warnings = const [],
   });
@@ -514,6 +772,9 @@ class _Prepared {
   final ListingRequest request;
   final Json? payload;
   final int? blueprintId;
+
+  /// Product già online con il tag della riga (nessun payload).
+  final CtProduct? existing;
 
   /// Motivo per cui la richiesta non è pubblicabile.
   final String? error;

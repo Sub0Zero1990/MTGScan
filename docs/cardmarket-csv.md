@@ -47,14 +47,19 @@ quelle già esportate in precedenza. Ne restano fuori:
 Le righe senza `idProduct` non si possono importare: vengono saltate e
 l'utente vede quante sono ("N carte senza id Cardmarket non esportate").
 Ogni riga esportata è registrata come `Listing` Cardmarket `published`, con
-`externalId` uguale al nome del file.
+`externalId` uguale al nome del file, **solo dopo** che la condivisione del
+file è andata a buon fine (`ListingPublisher.recordCardmarketExport`).
 
 ### Verificato
-- **Colonne, ordine e separatore** coincidono con l'export reale di "Manage
-  Stock" di cardmarket.com: un file reale di 113 righe è usato come fixture
-  dal progetto open source `StepKie/MtgCsvHelper`
-  (`MtgCsvHelper/Resources/SampleCsvs/Tests/cardmarket-real-export.csv`,
-  `SITE_BEHAVIOR.md`).
+- **Colonne, ordine e separatore** coincidono con l'export di "Manage
+  Stock" di cardmarket.com secondo il progetto open source
+  `StepKie/MtgCsvHelper` (`SITE_BEHAVIOR.md`, sezione Cardmarket: schema a
+  14 colonne "from cardmarket.com's Manage Stock export", validato dagli
+  autori su un export reale di 113 righe). Nota (revisione): la fixture
+  `cardmarket-real-export.csv` di quel progetto (40 righe) è **generata**
+  dal loro tool a partire da un'altra fixture, non è il file reale; la
+  mappatura lingue/condizioni/foil del loro `appsettings.json` coincide
+  con la nostra.
 - **`idLanguage` 1–11**: documentazione MKM API 2.0 (`API_2.0:Stock`) e
   wrapper `andli/pymkm`.
 - **`condition` come intero 1–7**: osservato nell'export reale citato sopra
@@ -109,6 +114,22 @@ already set"). Nell'app sta **solo** in `SecureStore`
 `POST /products` (creazione singola, risposta `{"resource": {"id"}}`) non è
 usato: si pubblica sempre con `bulk_create`.
 
+### Abbinamento stampa → blueprint (revisione)
+
+Meglio non pubblicare che pubblicare la carta sbagliata:
+1. stesso `scryfall_id` (se più blueprint condividono lo stesso id:
+   ambiguo, nessun abbinamento e nessuna cache);
+2. stampe non inglesi (id Scryfall proprio): stesso nome e stesso id
+   Cardmarket (`card_market_ids`, condiviso tra le lingue di una stampa),
+   senza numero da collezione in conflitto;
+3. altrimenti stesso nome e stesso numero da collezione, se unico e senza
+   id Cardmarket in conflitto.
+
+Mai per il solo nome (una variante con numero diverso finirebbe online come
+la versione base). L'espansione si cerca per codice set e poi per nome: un
+codice uguale ma di un set diverso non basta da solo, perché anche dentro
+l'espansione serve uno dei tre abbinamenti sopra.
+
 ### Payload di pubblicazione (dry-run = payload esatto)
 
 ```json
@@ -141,6 +162,34 @@ usato: si pubblica sempre con `bulk_create`.
 - `user_data_field` = `mtgscanner:item:<id riga>` (campo documentato). Dopo
   il job serve a ritrovare l'id del product: a parità di tag vince il
   product con prezzo e quantità uguali, poi quello con l'id più alto.
+
+### Niente doppioni (revisione)
+
+La pubblicazione crea annunci reali, quindi `publishListings` non ricrea mai
+alla cieca una carta che potrebbe essere già online:
+
+1. **Esiti incerti.** Se `bulk_create` non risponde (rete, timeout, 5xx), se
+   il polling del job fallisce o non finisce entro ~2 minuti, o se
+   `/products/export` fallisce dopo il job, il risultato non è "fallito" ma
+   **da verificare**: `externalId = pending:<uuid job>` (`pending:` se l'uuid
+   non è noto) e l'annuncio viene salvato come `draft`. Un 4xx su
+   `bulk_create` o un job `unprocessable` sono invece rifiuti certi
+   (`failed`).
+2. **Prima di creare**, per ogni riga con un annuncio `draft` `pending:`:
+   se il job è ancora in corso (o, senza uuid, sono passati meno di 10
+   minuti) la riga **non** viene ripubblicata e resta da verificare.
+3. Poi si leggono i propri product (`GET /products/export`): le righe che
+   hanno già un product con il proprio tag vengono solo **collegate**
+   (annuncio `published` con quell'id, prezzo e quantità di CardTrader) e
+   non vanno in `bulk_create`. Se la lettura fallisce non si crea nulla.
+   L'anteprima fa lo stesso controllo (solo GET), così il payload mostrato
+   è quello che verrà inviato.
+4. `ListingPublisher.publish` esegue le pubblicazioni una alla volta e la
+   schermata ignora un secondo tocco su "Pubblica".
+
+Limite residuo: dopo un riavvio dell'app un job `pending:<uuid>` viene
+ricontrollato (l'uuid è salvato nell'annuncio); senza uuid si attende 10
+minuti e poi ci si affida al controllo dei propri product.
 
 ### Condizioni
 
@@ -193,8 +242,12 @@ L'app considera le offerte del blueprint che hanno:
 
 Da queste offerte si ricavano due prezzi:
 - **`low`** = l'offerta più economica;
-- **`trend`** = la media, arrotondata half-up, delle offerte valide tra le
-  ≤ 25 più economiche restituite.
+- **`trend`** = la **mediana** delle offerte valide tra le ≤ 25 più
+  economiche restituite (media half-up delle due centrali se sono pari).
+  Non è un trend storico (CardTrader non lo espone): è il prezzo tipico
+  delle offerte correnti più basse, quindi tende a stare sotto il trend
+  Cardmarket. La mediana (al posto della media scelta in origine) non si fa
+  spostare da una singola offerta fuori scala.
 
 La condizione passata è ignorata: le quotazioni in cache sono NM e il
 moltiplicatore lo applica `PriceService`. Senza token o in caso di errore il
@@ -202,9 +255,14 @@ risultato è `null`.
 
 ### Ordini → vendite
 
-L'app conta come vendite tutti gli stati tranne `canceled`,
-`request_for_cancel` e `cancelled`: quindi `hub_pending`, `paid`, `sent`,
-`arrived`, `done` e `lost`. Gli ordini CardTrader Zero in `hub_pending` sono
+L'app conta come vendite tutti gli stati tranne `canceled` e `cancelled`:
+quindi `hub_pending`, `paid`, `sent`, `arrived`, `done`, `lost` e anche
+`request_for_cancel` (revisione: la copia resta impegnata finché
+l'annullamento non è confermato; escludendolo, se la richiesta venisse
+respinta l'ordine non sarebbe più riletto perché la finestra del polling è
+andata avanti, e la carta resterebbe in vendita su Cardmarket). Un ordine
+annullato **dopo** essere stato registrato non viene stornato: va
+sistemato a mano. Gli ordini CardTrader Zero in `hub_pending` sono
 già venduti (la documentazione indica di scalare lo stock in quel momento).
 L'ora della vendita è `paid_at`, oppure `created_at`, oppure `updated_at`.
 
@@ -218,7 +276,14 @@ Funzionamento del polling (`OrderSyncService`):
   diventano una sola vendita, con quantità sommata.
 - **Riga d'inventario**: si cerca l'annuncio con `externalId` uguale al
   `product_id`. In mancanza si cerca una riga `toSell`/`bulk` della stessa
-  stampa (`scryfall_id`), poi una dello stesso nome.
+  stampa (`scryfall_id`) o dello stesso blueprint (cache
+  `card_trader_blueprints`, per le stampe non inglesi). Il solo nome si usa
+  solo se la riga d'ordine non ha id di stampa e tutte le candidate sono la
+  stessa stampa. Nel dubbio nessuna copia viene segnata venduta: la vendita
+  resta da risolvere e compare il to-do.
+- **Concorrenza**: i polling (periodico, apertura della schermata,
+  pull-to-refresh) vengono eseguiti uno alla volta; `recordSale` controlla e
+  inserisce nella stessa transazione.
 - **Venduta**: tutta la riga, oppure solo una parte
   (`adjustQuantity` + `addItem(sold)`).
 - **Annuncio**: diventa `sold`, oppure scende di quantità.
