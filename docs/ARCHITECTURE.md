@@ -247,7 +247,10 @@ descrive i comportamenti che il reale deve replicare.
   `Condition.defaultScanned`). Correggi → `await
   context.push<CardPrint>(AppRoutes.catalogSearch(query:, select: true))`
   oppure aggiunta come `pendingConfirm` e apertura di
-  `AppRoutes.confirm(itemIds: [id])`.
+  `AppRoutes.confirm(itemIds: [id])`. Più carte riconosciute insieme (o
+  mentre il risultato è in attesa) → "N carte riconosciute" → Rivedi N
+  carte: tutte `pendingConfirm` e `AppRoutes.confirm(itemIds: ids)` ("1 di
+  N").
 - **Raffica (B).** Ogni carta riconosciuta → `addItem(pendingConfirm)`; la
   coda e il totale ("14 carte · 96,40 €") sono gli id aggiunti in questa
   sessione (stato del controller di B). "Rivedi N carte" →
