@@ -1,0 +1,133 @@
+{
+  "id": "fixture-internal-id",
+  "name": "Atraxa Superfriends",
+  "description": "",
+  "format": "commander",
+  "visibility": "public",
+  "publicUrl": "https://moxfield.com/decks/AbCdEf123_-x",
+  "publicId": "AbCdEf123_-x",
+  "likeCount": 0,
+  "viewCount": 0,
+  "commentCount": 0,
+  "createdByUser": {"userName": "fixture"},
+  "authors": [],
+  "main": {"id": "x", "name": "Atraxa, Praetors' Voice"},
+  "boards": {
+    "mainboard": {
+      "count": 4,
+      "cards": {
+        "aaa111": {
+          "quantity": 1,
+          "boardType": "mainboard",
+          "finish": "nonFoil",
+          "isFoil": false,
+          "isAlter": false,
+          "isProxy": false,
+          "card": {
+            "id": "mox-1",
+            "scryfall_id": "demo-cyclonic-rift-cmm-81",
+            "set": "cmm",
+            "set_name": "Commander Masters",
+            "name": "Cyclonic Rift",
+            "cn": "81",
+            "layout": "normal",
+            "cmc": 2,
+            "type_line": "Instant",
+            "mana_cost": "{1}{U}",
+            "colors": ["U"],
+            "color_identity": ["U"],
+            "legalities": {"commander": "legal"},
+            "rarity": "mythic",
+            "lang": "en"
+          }
+        },
+        "bbb222": {
+          "quantity": 1,
+          "boardType": "mainboard",
+          "finish": "foil",
+          "isFoil": true,
+          "card": {
+            "scryfall_id": "demo-toxic-deluge-cmm-189",
+            "set": "CMM",
+            "name": "Toxic Deluge",
+            "cn": "189"
+          }
+        },
+        "ccc333": {
+          "quantity": 1,
+          "boardType": "mainboard",
+          "finish": "etched",
+          "card": {
+            "scryfall_id": "demo-the-chain-veil-m15-215",
+            "set": "m15",
+            "name": "The Chain Veil",
+            "cn": "215"
+          }
+        },
+        "ddd444": {
+          "quantity": 2,
+          "boardType": "mainboard",
+          "finish": "nonFoil",
+          "card": {
+            "scryfall_id": "demo-liliana-dreadhorde-general-war-97",
+            "set": "war",
+            "name": "Liliana, Dreadhorde General",
+            "cn": "97"
+          }
+        }
+      }
+    },
+    "sideboard": {"count": 0, "cards": {}},
+    "maybeboard": {
+      "count": 1,
+      "cards": {
+        "eee555": {
+          "quantity": 1,
+          "boardType": "maybeboard",
+          "finish": "nonFoil",
+          "card": {"scryfall_id": "demo-sol-ring-cmm-410", "set": "cmm", "name": "Sol Ring", "cn": "410"}
+        }
+      }
+    },
+    "commanders": {
+      "count": 1,
+      "cards": {
+        "fff666": {
+          "quantity": 1,
+          "boardType": "commanders",
+          "finish": "nonFoil",
+          "card": {
+            "scryfall_id": "demo-atraxa-praetors-voice-cmm-1",
+            "set": "cmm",
+            "name": "Atraxa, Praetors' Voice",
+            "cn": "1"
+          }
+        }
+      }
+    },
+    "companions": {
+      "count": 1,
+      "cards": {
+        "ggg777": {
+          "quantity": 1,
+          "boardType": "companions",
+          "finish": "nonFoil",
+          "card": {"scryfall_id": "lurrus-id", "set": "iko", "name": "Lurrus of the Dream-Den", "cn": "226"}
+        }
+      }
+    },
+    "signatureSpells": {"count": 0, "cards": {}},
+    "attractions": {"count": 0, "cards": {}},
+    "stickers": {"count": 0, "cards": {}},
+    "tokens": {
+      "count": 1,
+      "cards": {
+        "hhh888": {"quantity": 1, "boardType": "tokens", "card": {"name": "Zombie Army", "set": "twar", "cn": "8"}}
+      }
+    }
+  },
+  "version": 1,
+  "hubs": [],
+  "createdAtUtc": "2025-01-01T00:00:00.000Z",
+  "lastUpdatedAtUtc": "2025-01-02T00:00:00.000Z"
+}

@@ -98,7 +98,7 @@ class _DeckDetailScreenState extends ConsumerState<DeckDetailScreen> {
 
     return Column(
       children: [
-        DetailHeader(
+        _Header(
           title: deckMetaLine(context, deck, analysis: analysis, detail: true),
           trailing: _DeckMenu(deck: deck),
         ),
@@ -189,6 +189,43 @@ class _DeckDetailScreenState extends ConsumerState<DeckDetailScreen> {
   }
 }
 
+/// Barra superiore del mockup p. 9: indietro, "Commander · Bracket 3 ·
+/// Legale" centrato in grigio, menu a destra.
+class _Header extends StatelessWidget {
+  const _Header({required this.title, required this.trailing});
+
+  final String title;
+  final Widget trailing;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 56,
+    child: Row(
+      children: [
+        IconButton(
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+          icon: const Icon(Icons.arrow_back_ios_new, size: 20),
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
+        Expanded(
+          child: Text(
+            title,
+            key: const ValueKey('deck-meta'),
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.caption.copyWith(fontSize: 14),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(right: AppSpacing.xs),
+          child: trailing,
+        ),
+      ],
+    ),
+  );
+}
+
 /// Menu: protezione delle carte ed eliminazione.
 class _DeckMenu extends ConsumerWidget {
   const _DeckMenu({required this.deck});
@@ -233,6 +270,7 @@ class _DeckMenu extends ConsumerWidget {
       },
       itemBuilder: (_) => [
         CheckedPopupMenuItem(
+          key: const ValueKey('deck-menu-protect'),
           value: 'protect',
           checked: deck.protectCards,
           child: Text(l10n.deckMenuProtect),
