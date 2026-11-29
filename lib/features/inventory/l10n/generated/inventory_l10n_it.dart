@@ -42,6 +42,10 @@ class InventoryL10nIt extends InventoryL10n {
   String get inventoryEmpty => 'Nessuna carta trovata';
 
   @override
+  String get inventoryEmptyCollection =>
+      'L\'inventario è vuoto. Tocca Scansiona per aggiungere le prime carte.';
+
+  @override
   String get inventoryItemTitle => 'Dettaglio carta';
 
   @override
@@ -70,10 +74,81 @@ class InventoryL10nIt extends InventoryL10n {
       'Eliminare questa carta dall\'inventario?';
 
   @override
+  String get inventoryItemNotFound =>
+      'Questa carta non è più nell\'inventario.';
+
+  @override
+  String get inventoryItemPage => 'Pagina';
+
+  @override
+  String get inventoryItemPageHint => 'Nessuna';
+
+  @override
+  String get inventoryItemDeck => 'Mazzo';
+
+  @override
+  String get inventoryItemChooseDeck => 'In quale mazzo?';
+
+  @override
+  String get inventoryItemNoDecks =>
+      'Nessun mazzo: importane uno dalla sezione Mazzi.';
+
+  @override
+  String get inventoryItemNotes => 'Note';
+
+  @override
+  String get inventoryItemNotesHint => 'Es. angolo rovinato';
+
+  @override
+  String get inventoryItemPriceCustom => 'Prezzo personalizzato';
+
+  @override
+  String get inventoryItemPriceTrend => 'Trend di mercato';
+
+  @override
+  String get inventoryItemPriceNone => 'Prezzo non disponibile';
+
+  @override
+  String inventoryItemPrintLine(String set, String setName, String number) {
+    return '$set · $setName · n. $number';
+  }
+
+  @override
+  String get inventoryItemSaved => 'Modifiche salvate';
+
+  @override
+  String get inventoryItemDeleted => 'Carta eliminata';
+
+  @override
+  String get inventoryItemDecrease => 'Diminuisci';
+
+  @override
+  String get inventoryItemIncrease => 'Aumenta';
+
+  @override
   String get locationsTitle => 'Posizioni';
 
   @override
+  String get locationsSelectTitle => 'Scegli la posizione';
+
+  @override
   String get locationsAdd => 'Aggiungi posizione';
+
+  @override
+  String get locationsEdit => 'Modifica posizione';
+
+  @override
+  String get locationsEmpty =>
+      'Nessuna posizione. Aggiungi un binder o una scatola per ritrovare le tue carte.';
+
+  @override
+  String get locationsName => 'Nome';
+
+  @override
+  String get locationsNameHint => 'Es. Binder 3';
+
+  @override
+  String get locationsKind => 'Tipo';
 
   @override
   String get locationsKindBinder => 'Binder';
@@ -88,13 +163,33 @@ class InventoryL10nIt extends InventoryL10n {
   String get locationsKindOther => 'Altro';
 
   @override
+  String locationsDeleteConfirm(String name) {
+    return 'Eliminare «$name»? Le carte che contiene resteranno senza posizione.';
+  }
+
+  @override
+  String locationsSubtitle(String kind, String cards) {
+    return '$kind · $cards';
+  }
+
+  @override
   String get backupTitle => 'Backup';
+
+  @override
+  String get backupDescription =>
+      'Il backup è un file JSON con inventario, posizioni, mazzi, annunci, vendite e impostazioni. Catalogo e prezzi non sono inclusi: si riscaricano da soli. I token di CardTrader e OpenRouter non vengono mai esportati.';
 
   @override
   String get backupExport => 'Esporta backup';
 
   @override
+  String get backupExportSubtitle => 'Condividi o salva il file JSON';
+
+  @override
   String get backupImport => 'Importa backup';
+
+  @override
+  String get backupImportSubtitle => 'Sostituisce i dati attuali';
 
   @override
   String get backupImportConfirm =>
@@ -108,4 +203,10 @@ class InventoryL10nIt extends InventoryL10n {
 
   @override
   String get backupInvalidFile => 'Il file non è un backup valido';
+
+  @override
+  String get backupFailed => 'Operazione non riuscita. Riprova.';
+
+  @override
+  String get backupShareSubject => 'Backup MTG Scanner';
 }
