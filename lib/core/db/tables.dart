@@ -59,24 +59,31 @@ class CachedCards extends Table {
 }
 
 /// Indice locale dei nomi (`catalog/card-names`) per la ricerca fuzzy.
+///
+/// Chiave (`name`, `lang`): lo stesso nome stampato può esistere in più
+/// lingue, e un nome stampato può coincidere con un nome oracle.
 @DataClassName('CardNameRow')
 @TableIndex(name: 'idx_card_names_normalized', columns: {#normalized})
+@TableIndex(name: 'idx_card_names_oracle', columns: {#oracleName})
 class CardNames extends Table {
-  /// Nome oracle esatto.
+  /// Nome come appare sulla carta (oracle inglese o `printed_name`).
   TextColumn get name => text()();
 
-  /// Nome normalizzato (minuscolo, senza accenti/punteggiatura).
+  /// Nome normalizzato (minuscolo, senza accenti/punteggiatura,
+  /// `normalizeCardName`).
   TextColumn get normalized => text()();
 
-  /// Lingua se è un nome stampato non inglese (`printed_name`), altrimenti
-  /// `null`.
-  TextColumn get lang => textEnum<CardLanguage>().nullable()();
+  /// Lingua del nome: `en` per i nomi oracle (default), la lingua della
+  /// stampa per i nomi stampati non inglesi.
+  TextColumn get lang =>
+      textEnum<CardLanguage>().withDefault(const Constant('en'))();
 
-  /// Per i nomi stampati: il nome oracle corrispondente.
+  /// Per i nomi stampati: il nome oracle corrispondente; `null` se [name] è
+  /// già il nome oracle.
   TextColumn get oracleName => text().nullable()();
 
   @override
-  Set<Column<Object>> get primaryKey => {name};
+  Set<Column<Object>> get primaryKey => {name, lang};
 }
 
 @DataClassName('CardSetRow')
@@ -109,6 +116,8 @@ class StorageLocations extends Table {
 @TableIndex(name: 'idx_inventory_status', columns: {#status})
 @TableIndex(name: 'idx_inventory_card_name', columns: {#cardName})
 @TableIndex(name: 'idx_inventory_scryfall', columns: {#scryfallId})
+@TableIndex(name: 'idx_inventory_location', columns: {#locationId})
+@TableIndex(name: 'idx_inventory_deck', columns: {#deckId})
 class InventoryItems extends Table {
   IntColumn get id => integer().autoIncrement()();
 
@@ -116,7 +125,8 @@ class InventoryItems extends Table {
   /// essere invalidata, l'inventario no. Lo snapshot è in [printJson].
   TextColumn get scryfallId => text()();
 
-  /// Nome oracle denormalizzato (ricerca e matching mazzi).
+  /// Nome oracle denormalizzato (ricerca e matching mazzi): salvare
+  /// `CardPrint.oracleName`; il matching usa `cardNameKey` in Dart.
   TextColumn get cardName => text()();
 
   /// `CardPrint.toJson()` al momento dell'inserimento/ultimo refresh.
@@ -188,7 +198,9 @@ class DeckEntries extends Table {
 // Prezzi e commissioni (scrive WP-D)
 // ---------------------------------------------------------------------------
 
-/// Cache delle quotazioni per fonte.
+/// Cache delle quotazioni per fonte. Le quotazioni sono sempre **NM**: il
+/// moltiplicatore di condizione si applica dopo, nel `PriceSnapshot`
+/// (per questo la condizione non è nella chiave unica).
 @DataClassName('PriceQuoteRow')
 class PriceQuotes extends Table {
   IntColumn get id => integer().autoIncrement()();
@@ -254,6 +266,7 @@ class MarketplaceFees extends Table {
 
 @DataClassName('ListingRow')
 @TableIndex(name: 'idx_listings_item', columns: {#inventoryItemId})
+@TableIndex(name: 'idx_listings_external', columns: {#marketplace, #externalId})
 class Listings extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get inventoryItemId =>
@@ -271,7 +284,14 @@ class Listings extends Table {
   DateTimeColumn get updatedAt => dateTime()();
 }
 
+/// Vendite registrate. Idempotenza del polling ordini (WP-E): prima di
+/// inserire verificare (`marketplace`, `external_order_id`, `card_name`).
 @DataClassName('SaleEventRow')
+@TableIndex(
+  name: 'idx_sale_events_order',
+  columns: {#marketplace, #externalOrderId},
+)
+@TableIndex(name: 'idx_sale_events_resolved', columns: {#resolved})
 class SaleEvents extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get marketplace => textEnum<Marketplace>()();

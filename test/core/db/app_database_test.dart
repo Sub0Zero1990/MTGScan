@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mtg_scanner/core/db/app_database.dart';
+import 'package:mtg_scanner/core/db/converters.dart';
 import 'package:mtg_scanner/core/domain/domain.dart';
 import 'package:mtg_scanner/core/fakes/demo_data.dart';
 import 'package:mtg_scanner/core/platform/drift_settings_store.dart';
@@ -43,8 +44,193 @@ void main() {
         .get();
     expect(
       indexes,
-      containsAll(['idx_inventory_status', 'idx_card_names_normalized']),
+      containsAll([
+        'idx_cached_cards_name',
+        'idx_cached_cards_set_number',
+        'idx_card_names_normalized',
+        'idx_card_names_oracle',
+        'idx_inventory_status',
+        'idx_inventory_card_name',
+        'idx_inventory_scryfall',
+        'idx_inventory_location',
+        'idx_inventory_deck',
+        'idx_deck_entries_deck',
+        'idx_listings_item',
+        'idx_listings_external',
+        'idx_sale_events_order',
+        'idx_sale_events_resolved',
+      ]),
     );
+  });
+
+  test(
+    'PRAGMA foreign_keys attivo: FK verso righe inesistenti rifiutate',
+    () async {
+      final fk = await db.customSelect('PRAGMA foreign_keys').getSingle();
+      expect(fk.read<int>('foreign_keys'), 1);
+      expect(
+        () => db
+            .into(db.deckEntries)
+            .insert(
+              DeckEntriesCompanion.insert(
+                deckId: 999,
+                cardName: 'Sol Ring',
+                section: DeckSection.mainboard,
+              ),
+            ),
+        throwsA(isA<SqliteException>()),
+      );
+      expect(
+        () => db
+            .into(db.listings)
+            .insert(
+              ListingsCompanion.insert(
+                inventoryItemId: 999,
+                marketplace: Marketplace.cardtrader,
+                price: const Money(1),
+                status: ListingStatus.draft,
+                createdAt: now,
+                updatedAt: now,
+              ),
+            ),
+        throwsA(isA<SqliteException>()),
+      );
+    },
+  );
+
+  test('card_names: chiave (nome, lingua), lingua di default en', () async {
+    await db
+        .into(db.cardNames)
+        .insert(
+          CardNamesCompanion.insert(name: 'Sol Ring', normalized: 'sol ring'),
+        );
+    // Lo stesso nome stampato in due lingue e un nome stampato uguale a un
+    // nome oracle non collidono.
+    for (final lang in [CardLanguage.it, CardLanguage.es]) {
+      await db
+          .into(db.cardNames)
+          .insert(
+            CardNamesCompanion.insert(
+              name: 'Sol Ring',
+              normalized: 'sol ring',
+              lang: Value(lang),
+              oracleName: const Value('Sol Ring'),
+            ),
+          );
+    }
+    final rows = await db.select(db.cardNames).get();
+    expect(rows, hasLength(3));
+    expect(
+      rows.where((r) => r.oracleName == null).single.lang,
+      CardLanguage.en,
+    );
+    expect(
+      () => db
+          .into(db.cardNames)
+          .insert(
+            CardNamesCompanion.insert(
+              name: 'Sol Ring',
+              normalized: 'sol ring',
+              lang: const Value(CardLanguage.it),
+            ),
+          ),
+      throwsA(isA<SqliteException>()),
+    );
+  });
+
+  test(
+    'seed commissioni idempotente e coerente con FeeTable.defaults',
+    () async {
+      await db.seedDefaults();
+      final fees = await db.select(db.marketplaceFees).get();
+      expect(fees, hasLength(Marketplace.values.length));
+      for (final f in fees) {
+        final def = FeeTable.defaults.of(f.marketplace);
+        expect(f.percentBp, def.percentBp);
+        expect(f.fixedFee, def.fixed);
+        expect(f.minFee, def.minFee);
+      }
+    },
+  );
+
+  test(
+    'chiavi primarie testuali: cache carte, blueprint, impostazioni',
+    () async {
+      Future<void> blueprint(int id) => db
+          .into(db.cardTraderBlueprints)
+          .insert(
+            CardTraderBlueprintsCompanion.insert(
+              scryfallId: 'demo-x',
+              blueprintId: id,
+              fetchedAt: now,
+            ),
+          );
+      await blueprint(1);
+      expect(() => blueprint(2), throwsA(isA<SqliteException>()));
+      await db
+          .into(db.cardTraderBlueprints)
+          .insertOnConflictUpdate(
+            CardTraderBlueprintsCompanion.insert(
+              scryfallId: 'demo-x',
+              blueprintId: 3,
+              fetchedAt: now,
+            ),
+          );
+      expect(
+        (await db.select(db.cardTraderBlueprints).getSingle()).blueprintId,
+        3,
+      );
+    },
+  );
+
+  test('DateTime salvati come testo ISO: millisecondi preservati', () async {
+    // build.yaml: store_date_time_values_as_text: true. In modalità
+    // "secondi" due scansioni a raffica nello stesso secondo avrebbero lo
+    // stesso addedAt e un ordinamento instabile.
+    final t1 = DateTime(2026, 11, 20, 18, 0, 0, 123);
+    final t2 = t1.add(const Duration(milliseconds: 1));
+    for (final t in [t1, t2]) {
+      await db
+          .into(db.inventoryItems)
+          .insert(
+            InventoryItemsCompanion.insert(
+              scryfallId: 'demo-x',
+              cardName: 'X',
+              printJson: '{}',
+              language: CardLanguage.en,
+              condition: Condition.nearMint,
+              status: ItemStatus.pendingConfirm,
+              addedAt: t,
+              updatedAt: t,
+            ),
+          );
+    }
+    final rows = await (db.select(
+      db.inventoryItems,
+    )..orderBy([(t) => OrderingTerm.desc(t.addedAt)])).get();
+    expect(rows.map((r) => r.addedAt), [t2, t1]);
+    final utc = DateTime.utc(2026, 1, 2, 3, 4, 5, 6);
+    await db
+        .into(db.cardSets)
+        .insert(CardSetsCompanion.insert(code: 'x', name: 'X', fetchedAt: utc));
+    final set = await db.select(db.cardSets).getSingle();
+    expect(set.fetchedAt.isAtSameMomentAs(utc), isTrue);
+  });
+
+  test('converter: set di marketplace vuoto e ordinato, colori', () async {
+    const conv = MarketplaceSetConverter();
+    expect(conv.toSql({}), '');
+    expect(conv.fromSql(''), isEmpty);
+    expect(
+      conv.toSql({Marketplace.cardmarket, Marketplace.cardtrader}),
+      'cardmarket,cardtrader',
+    );
+    expect(conv.fromSql(conv.toSql({Marketplace.cardtrader})), {
+      Marketplace.cardtrader,
+    });
+    const colors = MtgColorsConverter();
+    expect(colors.toSql([MtgColor.green, MtgColor.white]), 'WG');
+    expect(colors.fromSql(''), isEmpty);
   });
 
   test('seed della tabella commissioni', () async {

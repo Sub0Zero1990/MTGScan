@@ -4,7 +4,7 @@
     "version": "1.3.0"
   },
   "options": {
-    "store_date_time_values_as_text": false
+    "store_date_time_values_as_text": true
   },
   "entities": [
     {
@@ -366,9 +366,9 @@
             "name": "lang",
             "getter_name": "lang",
             "moor_type": "string",
-            "nullable": true,
+            "nullable": false,
             "customConstraints": null,
-            "default_dart": null,
+            "default_dart": "const CustomExpression('\\'en\\'')",
             "default_client_dart": null,
             "dsl_features": [],
             "type_converter": {
@@ -391,7 +391,8 @@
         "without_rowid": false,
         "constraints": [],
         "explicit_pk": [
-          "name"
+          "name",
+          "lang"
         ]
       }
     },
@@ -2113,6 +2114,25 @@
     {
       "id": 19,
       "references": [
+        1
+      ],
+      "type": "index",
+      "data": {
+        "on": 1,
+        "name": "idx_card_names_oracle",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "oracle_name",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 20,
+      "references": [
         5
       ],
       "type": "index",
@@ -2130,7 +2150,7 @@
       }
     },
     {
-      "id": 20,
+      "id": 21,
       "references": [
         5
       ],
@@ -2149,7 +2169,7 @@
       }
     },
     {
-      "id": 21,
+      "id": 22,
       "references": [
         5
       ],
@@ -2168,7 +2188,45 @@
       }
     },
     {
-      "id": 22,
+      "id": 23,
+      "references": [
+        5
+      ],
+      "type": "index",
+      "data": {
+        "on": 5,
+        "name": "idx_inventory_location",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "location_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 24,
+      "references": [
+        5
+      ],
+      "type": "index",
+      "data": {
+        "on": 5,
+        "name": "idx_inventory_deck",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "deck_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 25,
       "references": [
         6
       ],
@@ -2187,7 +2245,7 @@
       }
     },
     {
-      "id": 23,
+      "id": 26,
       "references": [
         10
       ],
@@ -2204,6 +2262,71 @@
           }
         ]
       }
+    },
+    {
+      "id": 27,
+      "references": [
+        10
+      ],
+      "type": "index",
+      "data": {
+        "on": 10,
+        "name": "idx_listings_external",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "marketplace",
+            "order_by": null
+          },
+          {
+            "column": "external_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 28,
+      "references": [
+        11
+      ],
+      "type": "index",
+      "data": {
+        "on": 11,
+        "name": "idx_sale_events_order",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "marketplace",
+            "order_by": null
+          },
+          {
+            "column": "external_order_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 29,
+      "references": [
+        11
+      ],
+      "type": "index",
+      "data": {
+        "on": 11,
+        "name": "idx_sale_events_resolved",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "resolved",
+            "order_by": null
+          }
+        ]
+      }
     }
   ],
   "fixed_sql": [
@@ -2212,7 +2335,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"cached_cards\" (\"scryfall_id\" TEXT NOT NULL, \"oracle_id\" TEXT NULL, \"oracle_name\" TEXT NOT NULL, \"printed_name\" TEXT NULL, \"set_code\" TEXT NOT NULL, \"set_name\" TEXT NOT NULL, \"collector_number\" TEXT NOT NULL, \"lang\" TEXT NOT NULL, \"rarity\" TEXT NOT NULL, \"colors\" TEXT NOT NULL DEFAULT '', \"color_identity\" TEXT NOT NULL DEFAULT '', \"type_line\" TEXT NULL, \"mana_cost\" TEXT NULL, \"cmc\" REAL NOT NULL DEFAULT 0.0, \"cardmarket_id\" INTEGER NULL, \"game_changer\" INTEGER NOT NULL DEFAULT 0 CHECK (\"game_changer\" IN (0, 1)), \"image_small\" TEXT NULL, \"image_normal\" TEXT NULL, \"image_art_crop\" TEXT NULL, \"price_eur\" INTEGER NULL, \"price_eur_foil\" INTEGER NULL, \"has_non_foil\" INTEGER NOT NULL DEFAULT 1 CHECK (\"has_non_foil\" IN (0, 1)), \"has_foil\" INTEGER NOT NULL DEFAULT 0 CHECK (\"has_foil\" IN (0, 1)), \"legalities\" TEXT NOT NULL DEFAULT '{}', \"released_at\" INTEGER NULL, \"raw_json\" TEXT NULL, \"fetched_at\" INTEGER NOT NULL, PRIMARY KEY (\"scryfall_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"cached_cards\" (\"scryfall_id\" TEXT NOT NULL, \"oracle_id\" TEXT NULL, \"oracle_name\" TEXT NOT NULL, \"printed_name\" TEXT NULL, \"set_code\" TEXT NOT NULL, \"set_name\" TEXT NOT NULL, \"collector_number\" TEXT NOT NULL, \"lang\" TEXT NOT NULL, \"rarity\" TEXT NOT NULL, \"colors\" TEXT NOT NULL DEFAULT '', \"color_identity\" TEXT NOT NULL DEFAULT '', \"type_line\" TEXT NULL, \"mana_cost\" TEXT NULL, \"cmc\" REAL NOT NULL DEFAULT 0.0, \"cardmarket_id\" INTEGER NULL, \"game_changer\" INTEGER NOT NULL DEFAULT 0 CHECK (\"game_changer\" IN (0, 1)), \"image_small\" TEXT NULL, \"image_normal\" TEXT NULL, \"image_art_crop\" TEXT NULL, \"price_eur\" INTEGER NULL, \"price_eur_foil\" INTEGER NULL, \"has_non_foil\" INTEGER NOT NULL DEFAULT 1 CHECK (\"has_non_foil\" IN (0, 1)), \"has_foil\" INTEGER NOT NULL DEFAULT 0 CHECK (\"has_foil\" IN (0, 1)), \"legalities\" TEXT NOT NULL DEFAULT '{}', \"released_at\" TEXT NULL, \"raw_json\" TEXT NULL, \"fetched_at\" TEXT NOT NULL, PRIMARY KEY (\"scryfall_id\"));"
         }
       ]
     },
@@ -2221,7 +2344,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"card_names\" (\"name\" TEXT NOT NULL, \"normalized\" TEXT NOT NULL, \"lang\" TEXT NULL, \"oracle_name\" TEXT NULL, PRIMARY KEY (\"name\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"card_names\" (\"name\" TEXT NOT NULL, \"normalized\" TEXT NOT NULL, \"lang\" TEXT NOT NULL DEFAULT 'en', \"oracle_name\" TEXT NULL, PRIMARY KEY (\"name\", \"lang\"));"
         }
       ]
     },
@@ -2230,7 +2353,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"card_sets\" (\"code\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"released_at\" INTEGER NULL, \"icon_svg_uri\" TEXT NULL, \"card_count\" INTEGER NOT NULL DEFAULT 0, \"fetched_at\" INTEGER NOT NULL, PRIMARY KEY (\"code\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"card_sets\" (\"code\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"released_at\" TEXT NULL, \"icon_svg_uri\" TEXT NULL, \"card_count\" INTEGER NOT NULL DEFAULT 0, \"fetched_at\" TEXT NOT NULL, PRIMARY KEY (\"code\"));"
         }
       ]
     },
@@ -2239,7 +2362,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"storage_locations\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"name\" TEXT NOT NULL, \"kind\" TEXT NOT NULL, \"sort_order\" INTEGER NOT NULL DEFAULT 0, \"created_at\" INTEGER NOT NULL);"
+          "sql": "CREATE TABLE IF NOT EXISTS \"storage_locations\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"name\" TEXT NOT NULL, \"kind\" TEXT NOT NULL, \"sort_order\" INTEGER NOT NULL DEFAULT 0, \"created_at\" TEXT NOT NULL);"
         }
       ]
     },
@@ -2248,7 +2371,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"decks\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"name\" TEXT NOT NULL, \"format\" TEXT NOT NULL, \"colors\" TEXT NOT NULL DEFAULT '', \"commander_names\" TEXT NOT NULL DEFAULT '[]', \"source\" TEXT NOT NULL, \"source_url\" TEXT NULL, \"bracket\" INTEGER NULL, \"protect_cards\" INTEGER NOT NULL DEFAULT 1 CHECK (\"protect_cards\" IN (0, 1)), \"created_at\" INTEGER NOT NULL, \"updated_at\" INTEGER NOT NULL);"
+          "sql": "CREATE TABLE IF NOT EXISTS \"decks\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"name\" TEXT NOT NULL, \"format\" TEXT NOT NULL, \"colors\" TEXT NOT NULL DEFAULT '', \"commander_names\" TEXT NOT NULL DEFAULT '[]', \"source\" TEXT NOT NULL, \"source_url\" TEXT NULL, \"bracket\" INTEGER NULL, \"protect_cards\" INTEGER NOT NULL DEFAULT 1 CHECK (\"protect_cards\" IN (0, 1)), \"created_at\" TEXT NOT NULL, \"updated_at\" TEXT NOT NULL);"
         }
       ]
     },
@@ -2257,7 +2380,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"inventory_items\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"scryfall_id\" TEXT NOT NULL, \"card_name\" TEXT NOT NULL, \"print_json\" TEXT NOT NULL, \"language\" TEXT NOT NULL, \"foil\" INTEGER NOT NULL DEFAULT 0 CHECK (\"foil\" IN (0, 1)), \"condition\" TEXT NOT NULL, \"location_id\" INTEGER NULL REFERENCES storage_locations (id) ON DELETE SET NULL, \"page\" INTEGER NULL, \"quantity\" INTEGER NOT NULL DEFAULT 1, \"status\" TEXT NOT NULL, \"asking_price\" INTEGER NULL, \"sell_on\" TEXT NOT NULL DEFAULT 'cardmarket,cardtrader', \"deck_id\" INTEGER NULL REFERENCES decks (id) ON DELETE SET NULL, \"notes\" TEXT NULL, \"added_at\" INTEGER NOT NULL, \"updated_at\" INTEGER NOT NULL);"
+          "sql": "CREATE TABLE IF NOT EXISTS \"inventory_items\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"scryfall_id\" TEXT NOT NULL, \"card_name\" TEXT NOT NULL, \"print_json\" TEXT NOT NULL, \"language\" TEXT NOT NULL, \"foil\" INTEGER NOT NULL DEFAULT 0 CHECK (\"foil\" IN (0, 1)), \"condition\" TEXT NOT NULL, \"location_id\" INTEGER NULL REFERENCES storage_locations (id) ON DELETE SET NULL, \"page\" INTEGER NULL, \"quantity\" INTEGER NOT NULL DEFAULT 1, \"status\" TEXT NOT NULL, \"asking_price\" INTEGER NULL, \"sell_on\" TEXT NOT NULL DEFAULT 'cardmarket,cardtrader', \"deck_id\" INTEGER NULL REFERENCES decks (id) ON DELETE SET NULL, \"notes\" TEXT NULL, \"added_at\" TEXT NOT NULL, \"updated_at\" TEXT NOT NULL);"
         }
       ]
     },
@@ -2275,7 +2398,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"price_quotes\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"source\" TEXT NOT NULL, \"card_key\" TEXT NOT NULL, \"foil\" INTEGER NOT NULL DEFAULT 0 CHECK (\"foil\" IN (0, 1)), \"low\" INTEGER NULL, \"trend\" INTEGER NULL, \"avg_recent\" INTEGER NULL, \"avg1\" INTEGER NULL, \"avg7\" INTEGER NULL, \"avg30\" INTEGER NULL, \"fetched_at\" INTEGER NOT NULL, UNIQUE (\"source\", \"card_key\", \"foil\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"price_quotes\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"source\" TEXT NOT NULL, \"card_key\" TEXT NOT NULL, \"foil\" INTEGER NOT NULL DEFAULT 0 CHECK (\"foil\" IN (0, 1)), \"low\" INTEGER NULL, \"trend\" INTEGER NULL, \"avg_recent\" INTEGER NULL, \"avg1\" INTEGER NULL, \"avg7\" INTEGER NULL, \"avg30\" INTEGER NULL, \"fetched_at\" TEXT NOT NULL, UNIQUE (\"source\", \"card_key\", \"foil\"));"
         }
       ]
     },
@@ -2284,7 +2407,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"cardmarket_price_guide\" (\"id_product\" INTEGER NOT NULL, \"low\" INTEGER NULL, \"trend\" INTEGER NULL, \"avg\" INTEGER NULL, \"avg1\" INTEGER NULL, \"avg7\" INTEGER NULL, \"avg30\" INTEGER NULL, \"low_foil\" INTEGER NULL, \"trend_foil\" INTEGER NULL, \"avg_foil\" INTEGER NULL, \"avg1_foil\" INTEGER NULL, \"avg7_foil\" INTEGER NULL, \"avg30_foil\" INTEGER NULL, \"updated_at\" INTEGER NOT NULL, PRIMARY KEY (\"id_product\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"cardmarket_price_guide\" (\"id_product\" INTEGER NOT NULL, \"low\" INTEGER NULL, \"trend\" INTEGER NULL, \"avg\" INTEGER NULL, \"avg1\" INTEGER NULL, \"avg7\" INTEGER NULL, \"avg30\" INTEGER NULL, \"low_foil\" INTEGER NULL, \"trend_foil\" INTEGER NULL, \"avg_foil\" INTEGER NULL, \"avg1_foil\" INTEGER NULL, \"avg7_foil\" INTEGER NULL, \"avg30_foil\" INTEGER NULL, \"updated_at\" TEXT NOT NULL, PRIMARY KEY (\"id_product\"));"
         }
       ]
     },
@@ -2293,7 +2416,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"marketplace_fees\" (\"marketplace\" TEXT NOT NULL, \"percent_bp\" INTEGER NOT NULL, \"fixed_fee\" INTEGER NOT NULL DEFAULT 0, \"min_fee\" INTEGER NOT NULL DEFAULT 0, \"updated_at\" INTEGER NOT NULL, PRIMARY KEY (\"marketplace\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"marketplace_fees\" (\"marketplace\" TEXT NOT NULL, \"percent_bp\" INTEGER NOT NULL, \"fixed_fee\" INTEGER NOT NULL DEFAULT 0, \"min_fee\" INTEGER NOT NULL DEFAULT 0, \"updated_at\" TEXT NOT NULL, PRIMARY KEY (\"marketplace\"));"
         }
       ]
     },
@@ -2302,7 +2425,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"listings\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"inventory_item_id\" INTEGER NOT NULL REFERENCES inventory_items (id) ON DELETE CASCADE, \"marketplace\" TEXT NOT NULL, \"price\" INTEGER NOT NULL, \"quantity\" INTEGER NOT NULL DEFAULT 1, \"status\" TEXT NOT NULL, \"external_id\" TEXT NULL, \"payload_json\" TEXT NULL, \"error_message\" TEXT NULL, \"created_at\" INTEGER NOT NULL, \"updated_at\" INTEGER NOT NULL);"
+          "sql": "CREATE TABLE IF NOT EXISTS \"listings\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"inventory_item_id\" INTEGER NOT NULL REFERENCES inventory_items (id) ON DELETE CASCADE, \"marketplace\" TEXT NOT NULL, \"price\" INTEGER NOT NULL, \"quantity\" INTEGER NOT NULL DEFAULT 1, \"status\" TEXT NOT NULL, \"external_id\" TEXT NULL, \"payload_json\" TEXT NULL, \"error_message\" TEXT NULL, \"created_at\" TEXT NOT NULL, \"updated_at\" TEXT NOT NULL);"
         }
       ]
     },
@@ -2311,7 +2434,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"sale_events\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"marketplace\" TEXT NOT NULL, \"external_order_id\" TEXT NULL, \"inventory_item_id\" INTEGER NULL REFERENCES inventory_items (id) ON DELETE SET NULL, \"card_name\" TEXT NOT NULL, \"quantity\" INTEGER NOT NULL DEFAULT 1, \"unit_price\" INTEGER NULL, \"sold_at\" INTEGER NOT NULL, \"resolved\" INTEGER NOT NULL DEFAULT 0 CHECK (\"resolved\" IN (0, 1)), \"resolved_at\" INTEGER NULL);"
+          "sql": "CREATE TABLE IF NOT EXISTS \"sale_events\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"marketplace\" TEXT NOT NULL, \"external_order_id\" TEXT NULL, \"inventory_item_id\" INTEGER NULL REFERENCES inventory_items (id) ON DELETE SET NULL, \"card_name\" TEXT NOT NULL, \"quantity\" INTEGER NOT NULL DEFAULT 1, \"unit_price\" INTEGER NULL, \"sold_at\" TEXT NOT NULL, \"resolved\" INTEGER NOT NULL DEFAULT 0 CHECK (\"resolved\" IN (0, 1)), \"resolved_at\" TEXT NULL);"
         }
       ]
     },
@@ -2320,7 +2443,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"card_trader_blueprints\" (\"scryfall_id\" TEXT NOT NULL, \"blueprint_id\" INTEGER NOT NULL, \"expansion_id\" INTEGER NULL, \"fetched_at\" INTEGER NOT NULL, PRIMARY KEY (\"scryfall_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"card_trader_blueprints\" (\"scryfall_id\" TEXT NOT NULL, \"blueprint_id\" INTEGER NOT NULL, \"expansion_id\" INTEGER NULL, \"fetched_at\" TEXT NOT NULL, PRIMARY KEY (\"scryfall_id\"));"
         }
       ]
     },
@@ -2329,7 +2452,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"ai_deck_ideas\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"request_json\" TEXT NOT NULL, \"idea_json\" TEXT NOT NULL, \"model_id\" TEXT NULL, \"created_at\" INTEGER NOT NULL);"
+          "sql": "CREATE TABLE IF NOT EXISTS \"ai_deck_ideas\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"request_json\" TEXT NOT NULL, \"idea_json\" TEXT NOT NULL, \"model_id\" TEXT NULL, \"created_at\" TEXT NOT NULL);"
         }
       ]
     },
@@ -2338,7 +2461,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"todo_dismissals\" (\"todo_id\" TEXT NOT NULL, \"dismissed_at\" INTEGER NOT NULL, PRIMARY KEY (\"todo_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"todo_dismissals\" (\"todo_id\" TEXT NOT NULL, \"dismissed_at\" TEXT NOT NULL, PRIMARY KEY (\"todo_id\"));"
         }
       ]
     },
@@ -2379,6 +2502,15 @@
       ]
     },
     {
+      "name": "idx_card_names_oracle",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX idx_card_names_oracle ON card_names (oracle_name)"
+        }
+      ]
+    },
+    {
       "name": "idx_inventory_status",
       "sql": [
         {
@@ -2406,6 +2538,24 @@
       ]
     },
     {
+      "name": "idx_inventory_location",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX idx_inventory_location ON inventory_items (location_id)"
+        }
+      ]
+    },
+    {
+      "name": "idx_inventory_deck",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX idx_inventory_deck ON inventory_items (deck_id)"
+        }
+      ]
+    },
+    {
       "name": "idx_deck_entries_deck",
       "sql": [
         {
@@ -2420,6 +2570,33 @@
         {
           "dialect": "sqlite",
           "sql": "CREATE INDEX idx_listings_item ON listings (inventory_item_id)"
+        }
+      ]
+    },
+    {
+      "name": "idx_listings_external",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX idx_listings_external ON listings (marketplace, external_id)"
+        }
+      ]
+    },
+    {
+      "name": "idx_sale_events_order",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX idx_sale_events_order ON sale_events (marketplace, external_order_id)"
+        }
+      ]
+    },
+    {
+      "name": "idx_sale_events_resolved",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX idx_sale_events_resolved ON sale_events (resolved)"
         }
       ]
     }

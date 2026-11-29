@@ -1533,14 +1533,15 @@ class $CardNamesTable extends CardNames
     requiredDuringInsert: true,
   );
   @override
-  late final GeneratedColumnWithTypeConverter<CardLanguage?, String> lang =
+  late final GeneratedColumnWithTypeConverter<CardLanguage, String> lang =
       GeneratedColumn<String>(
         'lang',
         aliasedName,
-        true,
+        false,
         type: DriftSqlType.string,
         requiredDuringInsert: false,
-      ).withConverter<CardLanguage?>($CardNamesTable.$converterlangn);
+        defaultValue: const Constant('en'),
+      ).withConverter<CardLanguage>($CardNamesTable.$converterlang);
   static const VerificationMeta _oracleNameMeta = const VerificationMeta(
     'oracleName',
   );
@@ -1592,7 +1593,7 @@ class $CardNamesTable extends CardNames
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => {name};
+  Set<GeneratedColumn> get $primaryKey => {name, lang};
   @override
   CardNameRow map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
@@ -1605,11 +1606,11 @@ class $CardNamesTable extends CardNames
         DriftSqlType.string,
         data['${effectivePrefix}normalized'],
       )!,
-      lang: $CardNamesTable.$converterlangn.fromSql(
+      lang: $CardNamesTable.$converterlang.fromSql(
         attachedDatabase.typeMapping.read(
           DriftSqlType.string,
           data['${effectivePrefix}lang'],
-        ),
+        )!,
       ),
       oracleName: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
@@ -1625,27 +1626,27 @@ class $CardNamesTable extends CardNames
 
   static JsonTypeConverter2<CardLanguage, String, String> $converterlang =
       const EnumNameConverter<CardLanguage>(CardLanguage.values);
-  static JsonTypeConverter2<CardLanguage?, String?, String?> $converterlangn =
-      JsonTypeConverter2.asNullable($converterlang);
 }
 
 class CardNameRow extends DataClass implements Insertable<CardNameRow> {
-  /// Nome oracle esatto.
+  /// Nome come appare sulla carta (oracle inglese o `printed_name`).
   final String name;
 
-  /// Nome normalizzato (minuscolo, senza accenti/punteggiatura).
+  /// Nome normalizzato (minuscolo, senza accenti/punteggiatura,
+  /// `normalizeCardName`).
   final String normalized;
 
-  /// Lingua se è un nome stampato non inglese (`printed_name`), altrimenti
-  /// `null`.
-  final CardLanguage? lang;
+  /// Lingua del nome: `en` per i nomi oracle (default), la lingua della
+  /// stampa per i nomi stampati non inglesi.
+  final CardLanguage lang;
 
-  /// Per i nomi stampati: il nome oracle corrispondente.
+  /// Per i nomi stampati: il nome oracle corrispondente; `null` se [name] è
+  /// già il nome oracle.
   final String? oracleName;
   const CardNameRow({
     required this.name,
     required this.normalized,
-    this.lang,
+    required this.lang,
     this.oracleName,
   });
   @override
@@ -1653,9 +1654,9 @@ class CardNameRow extends DataClass implements Insertable<CardNameRow> {
     final map = <String, Expression>{};
     map['name'] = Variable<String>(name);
     map['normalized'] = Variable<String>(normalized);
-    if (!nullToAbsent || lang != null) {
+    {
       map['lang'] = Variable<String>(
-        $CardNamesTable.$converterlangn.toSql(lang),
+        $CardNamesTable.$converterlang.toSql(lang),
       );
     }
     if (!nullToAbsent || oracleName != null) {
@@ -1668,7 +1669,7 @@ class CardNameRow extends DataClass implements Insertable<CardNameRow> {
     return CardNamesCompanion(
       name: Value(name),
       normalized: Value(normalized),
-      lang: lang == null && nullToAbsent ? const Value.absent() : Value(lang),
+      lang: Value(lang),
       oracleName: oracleName == null && nullToAbsent
           ? const Value.absent()
           : Value(oracleName),
@@ -1683,8 +1684,8 @@ class CardNameRow extends DataClass implements Insertable<CardNameRow> {
     return CardNameRow(
       name: serializer.fromJson<String>(json['name']),
       normalized: serializer.fromJson<String>(json['normalized']),
-      lang: $CardNamesTable.$converterlangn.fromJson(
-        serializer.fromJson<String?>(json['lang']),
+      lang: $CardNamesTable.$converterlang.fromJson(
+        serializer.fromJson<String>(json['lang']),
       ),
       oracleName: serializer.fromJson<String?>(json['oracleName']),
     );
@@ -1695,8 +1696,8 @@ class CardNameRow extends DataClass implements Insertable<CardNameRow> {
     return <String, dynamic>{
       'name': serializer.toJson<String>(name),
       'normalized': serializer.toJson<String>(normalized),
-      'lang': serializer.toJson<String?>(
-        $CardNamesTable.$converterlangn.toJson(lang),
+      'lang': serializer.toJson<String>(
+        $CardNamesTable.$converterlang.toJson(lang),
       ),
       'oracleName': serializer.toJson<String?>(oracleName),
     };
@@ -1705,12 +1706,12 @@ class CardNameRow extends DataClass implements Insertable<CardNameRow> {
   CardNameRow copyWith({
     String? name,
     String? normalized,
-    Value<CardLanguage?> lang = const Value.absent(),
+    CardLanguage? lang,
     Value<String?> oracleName = const Value.absent(),
   }) => CardNameRow(
     name: name ?? this.name,
     normalized: normalized ?? this.normalized,
-    lang: lang.present ? lang.value : this.lang,
+    lang: lang ?? this.lang,
     oracleName: oracleName.present ? oracleName.value : this.oracleName,
   );
   CardNameRow copyWithCompanion(CardNamesCompanion data) {
@@ -1752,7 +1753,7 @@ class CardNameRow extends DataClass implements Insertable<CardNameRow> {
 class CardNamesCompanion extends UpdateCompanion<CardNameRow> {
   final Value<String> name;
   final Value<String> normalized;
-  final Value<CardLanguage?> lang;
+  final Value<CardLanguage> lang;
   final Value<String?> oracleName;
   final Value<int> rowid;
   const CardNamesCompanion({
@@ -1789,7 +1790,7 @@ class CardNamesCompanion extends UpdateCompanion<CardNameRow> {
   CardNamesCompanion copyWith({
     Value<String>? name,
     Value<String>? normalized,
-    Value<CardLanguage?>? lang,
+    Value<CardLanguage>? lang,
     Value<String?>? oracleName,
     Value<int>? rowid,
   }) {
@@ -1813,7 +1814,7 @@ class CardNamesCompanion extends UpdateCompanion<CardNameRow> {
     }
     if (lang.present) {
       map['lang'] = Variable<String>(
-        $CardNamesTable.$converterlangn.toSql(lang.value),
+        $CardNamesTable.$converterlang.toSql(lang.value),
       );
     }
     if (oracleName.present) {
@@ -3685,7 +3686,8 @@ class InventoryItemRow extends DataClass
   /// essere invalidata, l'inventario no. Lo snapshot è in [printJson].
   final String scryfallId;
 
-  /// Nome oracle denormalizzato (ricerca e matching mazzi).
+  /// Nome oracle denormalizzato (ricerca e matching mazzi): salvare
+  /// `CardPrint.oracleName`; il matching usa `cardNameKey` in Dart.
   final String cardName;
 
   /// `CardPrint.toJson()` al momento dell'inserimento/ultimo refresh.
@@ -9107,6 +9109,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_card_names_normalized',
     'CREATE INDEX idx_card_names_normalized ON card_names (normalized)',
   );
+  late final Index idxCardNamesOracle = Index(
+    'idx_card_names_oracle',
+    'CREATE INDEX idx_card_names_oracle ON card_names (oracle_name)',
+  );
   late final Index idxInventoryStatus = Index(
     'idx_inventory_status',
     'CREATE INDEX idx_inventory_status ON inventory_items (status)',
@@ -9119,6 +9125,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_inventory_scryfall',
     'CREATE INDEX idx_inventory_scryfall ON inventory_items (scryfall_id)',
   );
+  late final Index idxInventoryLocation = Index(
+    'idx_inventory_location',
+    'CREATE INDEX idx_inventory_location ON inventory_items (location_id)',
+  );
+  late final Index idxInventoryDeck = Index(
+    'idx_inventory_deck',
+    'CREATE INDEX idx_inventory_deck ON inventory_items (deck_id)',
+  );
   late final Index idxDeckEntriesDeck = Index(
     'idx_deck_entries_deck',
     'CREATE INDEX idx_deck_entries_deck ON deck_entries (deck_id)',
@@ -9126,6 +9140,18 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Index idxListingsItem = Index(
     'idx_listings_item',
     'CREATE INDEX idx_listings_item ON listings (inventory_item_id)',
+  );
+  late final Index idxListingsExternal = Index(
+    'idx_listings_external',
+    'CREATE INDEX idx_listings_external ON listings (marketplace, external_id)',
+  );
+  late final Index idxSaleEventsOrder = Index(
+    'idx_sale_events_order',
+    'CREATE INDEX idx_sale_events_order ON sale_events (marketplace, external_order_id)',
+  );
+  late final Index idxSaleEventsResolved = Index(
+    'idx_sale_events_resolved',
+    'CREATE INDEX idx_sale_events_resolved ON sale_events (resolved)',
   );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -9151,11 +9177,17 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxCachedCardsName,
     idxCachedCardsSetNumber,
     idxCardNamesNormalized,
+    idxCardNamesOracle,
     idxInventoryStatus,
     idxInventoryCardName,
     idxInventoryScryfall,
+    idxInventoryLocation,
+    idxInventoryDeck,
     idxDeckEntriesDeck,
     idxListingsItem,
+    idxListingsExternal,
+    idxSaleEventsOrder,
+    idxSaleEventsResolved,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -9195,6 +9227,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       result: [TableUpdate('sale_events', kind: UpdateKind.update)],
     ),
   ]);
+  @override
+  DriftDatabaseOptions get options =>
+      const DriftDatabaseOptions(storeDateTimeAsText: true);
 }
 
 typedef $$CachedCardsTableCreateCompanionBuilder =
@@ -9869,14 +9904,14 @@ typedef $$CachedCardsTableProcessedTableManager =
 typedef $$CardNamesTableCreateCompanionBuilder = CardNamesCompanion Function({
   required String name,
   required String normalized,
-  Value<CardLanguage?> lang,
+  Value<CardLanguage> lang,
   Value<String?> oracleName,
   Value<int> rowid,
 });
 typedef $$CardNamesTableUpdateCompanionBuilder = CardNamesCompanion Function({
   Value<String> name,
   Value<String> normalized,
-  Value<CardLanguage?> lang,
+  Value<CardLanguage> lang,
   Value<String?> oracleName,
   Value<int> rowid,
 });
@@ -9900,11 +9935,11 @@ class $$CardNamesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnWithTypeConverterFilters<CardLanguage?, CardLanguage, String>
-  get lang => $composableBuilder(
-    column: $table.lang,
-    builder: (column) => ColumnWithTypeConverterFilters(column),
-  );
+  ColumnWithTypeConverterFilters<CardLanguage, CardLanguage, String> get lang =>
+      $composableBuilder(
+        column: $table.lang,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
 
   ColumnFilters<String> get oracleName => $composableBuilder(
     column: $table.oracleName,
@@ -9959,7 +9994,7 @@ class $$CardNamesTableAnnotationComposer
     builder: (column) => column,
   );
 
-  GeneratedColumnWithTypeConverter<CardLanguage?, String> get lang =>
+  GeneratedColumnWithTypeConverter<CardLanguage, String> get lang =>
       $composableBuilder(column: $table.lang, builder: (column) => column);
 
   GeneratedColumn<String> get oracleName => $composableBuilder(
@@ -10001,7 +10036,7 @@ class $$CardNamesTableTableManager
               ({
                 Value<String> name = const Value.absent(),
                 Value<String> normalized = const Value.absent(),
-                Value<CardLanguage?> lang = const Value.absent(),
+                Value<CardLanguage> lang = const Value.absent(),
                 Value<String?> oracleName = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CardNamesCompanion(
@@ -10015,7 +10050,7 @@ class $$CardNamesTableTableManager
               ({
                 required String name,
                 required String normalized,
-                Value<CardLanguage?> lang = const Value.absent(),
+                Value<CardLanguage> lang = const Value.absent(),
                 Value<String?> oracleName = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CardNamesCompanion.insert(
