@@ -28,9 +28,18 @@ class Money implements Comparable<Money> {
 
   /// Interpreta stringhe come `38,50`, `38.50`, `1.234,50 €`, `€ 3`, `-0,85`.
   ///
-  /// Se sono presenti sia `.` sia `,` l'ultimo dei due è il separatore
-  /// decimale. Un solo separatore seguito da esattamente 3 cifre è trattato
-  /// come separatore delle migliaia (`1.234` → 1234,00 €).
+  /// Regole (pensate per l'input italiano, dove un errore di separatore
+  /// non deve mai moltiplicare un prezzo per 1000):
+  /// - se sono presenti sia `.` sia `,` l'ultimo dei due è il separatore
+  ///   decimale e l'altro deve raggruppare le migliaia a gruppi di 3
+  ///   (`1.234,50`, `1,234.50`);
+  /// - la virgola da sola è **sempre** decimale: `3,505` non è valido;
+  /// - il punto da solo seguito da gruppi di esattamente 3 cifre è il
+  ///   separatore delle migliaia (`1.234` → 1234,00 €, `1.234.567`), purché
+  ///   la parte intera non inizi con `0` (`0.850` non è valido);
+  ///   altrimenti è decimale (`38.50`);
+  /// - massimo 2 decimali.
+  ///
   /// Lancia [FormatException] se il testo non è un importo valido.
   factory Money.parse(String input) {
     var s = input.replaceAll('€', '').replaceAll('EUR', '').trim();
@@ -43,6 +52,7 @@ class Money implements Comparable<Money> {
     } else if (s.startsWith('+')) {
       s = s.substring(1);
     }
+    if (s.isEmpty) throw FormatException('Importo non valido', input);
     final lastDot = s.lastIndexOf('.');
     final lastComma = s.lastIndexOf(',');
     String intPart;
@@ -50,18 +60,30 @@ class Money implements Comparable<Money> {
     if (lastDot >= 0 && lastComma >= 0) {
       final decimalSep = lastDot > lastComma ? '.' : ',';
       final thousandSep = decimalSep == '.' ? ',' : '.';
-      s = s.replaceAll(thousandSep, '');
       final i = s.lastIndexOf(decimalSep);
-      intPart = s.substring(0, i);
+      final grouped = s.substring(0, i);
       fracPart = s.substring(i + 1);
-    } else if (lastDot >= 0 || lastComma >= 0) {
-      final sep = lastDot >= 0 ? '.' : ',';
-      final parts = s.split(sep);
-      if (parts.length > 2 || (parts.length == 2 && parts[1].length == 3)) {
+      if (!_isGrouped(grouped, thousandSep)) {
+        throw FormatException('Separatori non validi', input);
+      }
+      intPart = grouped.replaceAll(thousandSep, '');
+    } else if (lastComma >= 0) {
+      final parts = s.split(',');
+      if (parts.length > 2) {
+        throw FormatException('Separatori non validi', input);
+      }
+      intPart = parts[0];
+      fracPart = parts[1];
+    } else if (lastDot >= 0) {
+      if (_isGrouped(s, '.') && !s.startsWith('0')) {
         // Solo separatori delle migliaia.
-        intPart = parts.join();
+        intPart = s.replaceAll('.', '');
         fracPart = '';
       } else {
+        final parts = s.split('.');
+        if (parts.length > 2) {
+          throw FormatException('Separatori non validi', input);
+        }
         intPart = parts[0];
         fracPart = parts[1];
       }
@@ -71,12 +93,21 @@ class Money implements Comparable<Money> {
     }
     if (intPart.isEmpty) intPart = '0';
     if (!RegExp(r'^\d+$').hasMatch(intPart) ||
-        !RegExp(r'^\d{0,2}$').hasMatch(fracPart)) {
+        !RegExp(r'^\d{0,2}$').hasMatch(fracPart) ||
+        intPart.length > 13) {
       throw FormatException('Importo non valido', input);
     }
     final cents =
         int.parse(intPart) * 100 + int.parse(fracPart.padRight(2, '0'));
     return Money(negative ? -cents : cents);
+  }
+
+  /// `true` se [s] è `\d{1,3}(sep\d{3})+` (almeno un separatore).
+  static bool _isGrouped(String s, String sep) {
+    final parts = s.split(sep);
+    if (parts.length < 2) return RegExp(r'^\d+$').hasMatch(s);
+    if (!RegExp(r'^\d{1,3}$').hasMatch(parts.first)) return false;
+    return parts.skip(1).every((p) => RegExp(r'^\d{3}$').hasMatch(p));
   }
 
   /// Come [Money.parse] ma restituisce `null` se il testo non è valido.

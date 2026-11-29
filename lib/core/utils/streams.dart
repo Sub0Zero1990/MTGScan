@@ -75,3 +75,64 @@ Stream<List<T>> combineLatestList<T>(List<Stream<T>> streams) {
   );
   return out.stream;
 }
+
+/// `switchMap` (come rxdart): per ogni valore di questo stream si ascolta lo
+/// stream restituito da [mapper], cancellando quello precedente.
+///
+/// Da usare al posto di `asyncExpand` quando gli stream interni non
+/// terminano mai (es. `watch…()`): `asyncExpand` attende la fine
+/// dell'interno e quindi ignorerebbe per sempre i valori successivi.
+extension SwitchMapStream<T> on Stream<T> {
+  Stream<R> switchMap<R>(Stream<R> Function(T value) mapper) {
+    StreamSubscription<T>? outer;
+    StreamSubscription<R>? inner;
+    var outerDone = false;
+    late final StreamController<R> out;
+
+    void closeIfDone() {
+      if (outerDone && inner == null && !out.isClosed) unawaited(out.close());
+    }
+
+    out = StreamController<R>(
+      onListen: () {
+        outer = listen(
+          (value) {
+            final previous = inner;
+            inner = null;
+            if (previous != null) unawaited(previous.cancel());
+            late final StreamSubscription<R> current;
+            current = mapper(value).listen(
+              out.add,
+              onError: out.addError,
+              onDone: () {
+                if (identical(inner, current)) inner = null;
+                closeIfDone();
+              },
+            );
+            inner = current;
+          },
+          onError: out.addError,
+          onDone: () {
+            outerDone = true;
+            closeIfDone();
+          },
+        );
+      },
+      onPause: () {
+        outer?.pause();
+        inner?.pause();
+      },
+      onResume: () {
+        outer?.resume();
+        inner?.resume();
+      },
+      onCancel: () async {
+        final i = inner;
+        inner = null;
+        await i?.cancel();
+        await outer?.cancel();
+      },
+    );
+    return out.stream;
+  }
+}
