@@ -195,7 +195,7 @@ nell'inquadratura e la sua aggiunta, senza perdere precisione.
 
 | Passo | Scelta | Costo atteso (da misurare) |
 |---|---|---|
-| Throttling | un frame alla volta, il successivo parte appena finisce l'OCR (nessun intervallo minimo: `minFrameInterval = 0`); i frame scartati non vengono convertiti | — |
+| Throttling | un frame alla volta, il successivo parte appena finisce l'OCR (nessun intervallo minimo: `minFrameInterval = 0`); i frame scartati non vengono convertiti in `InputImage` (ma il plugin `camera_android_camerax` converte in NV21 e copia in Dart **ogni** frame dell'analisi, prima di `wantsFrame`: a 1080p ~3 MB per frame) | — |
 | Risoluzione | 1080p (`ResolutionPreset.veryHigh`): riga collezionista leggibile anche con più carte da lontano (~11 px contro ~7 a 720p) | OCR ~2× i pixel di 720p |
 | Fuoco/esposizione | `FocusMode.auto` + `ExposureMode.auto` (continui) | — |
 | OCR | ML Kit sul frame intero, una rotazione per frame | 100–300 ms per frame (telefono) |
@@ -324,7 +324,9 @@ calcolati da un modello della carta), ma servono prove su telefono per:
   tenuta ferma (nessun doppione), tolta e rimessa (una copia in più);
 - **velocità**: `MTGScan[ocr]` (ms per frame a 1080p) e `MTGScan[card]`
   (ms dal primo frame) su un telefono di fascia media e bassa; temperatura
-  dopo qualche minuto senza intervallo tra un OCR e l'altro;
+  dopo qualche minuto senza intervallo tra un OCR e l'altro; costo
+  della copia dei frame a 1080p (il plugin manda in Dart ogni frame, anche
+  quelli scartati): jank dell'anteprima o OCR più lento rispetto a 720p?
 - **avviso**: non deve comparire durante l'uso normale; per provarlo,
   coprire l'obiettivo non basta (i frame arrivano): serve un errore vero
   (es. build senza le regole R8 di ML Kit) o una fotocamera che non invia

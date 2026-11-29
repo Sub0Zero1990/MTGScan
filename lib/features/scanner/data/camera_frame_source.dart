@@ -17,8 +17,9 @@ abstract interface class CameraFrameSource {
   Future<void> open();
 
   /// Avvia lo stream dei frame. Per ogni frame della fotocamera chiede
-  /// [wantsFrame] (scartare un frame non costa niente: nessuna
-  /// conversione); se `true` lo converte e chiama [onFrame], oppure
+  /// [wantsFrame] (un frame scartato non viene convertito in
+  /// [InputImage]; la copia dei byte in Dart l'ha però già fatta il
+  /// plugin); se `true` lo converte e chiama [onFrame], oppure
   /// [onFrameError] se il frame non è convertibile (una delle due, sempre).
   Future<void> startStream({
     required bool Function() wantsFrame,
