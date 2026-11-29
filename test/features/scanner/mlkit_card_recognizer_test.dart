@@ -102,6 +102,10 @@ class _ScriptedReader implements OcrTextReader {
   Completer<void>? gate;
   bool fail = false;
 
+  /// Se impostato, ogni lettura aspetta un proprio completer (aggiunto
+  /// qui), così le letture finiscono nell'ordine scelto dal test.
+  List<Completer<void>>? perRead;
+
   /// Se impostato, sostituisce [script]: frame con posizioni per rotazione
   /// dei metadati (ML Kit legge solo con la rotazione giusta).
   OcrFrame Function(InputImageRotation rotation)? frames;
@@ -113,6 +117,12 @@ class _ScriptedReader implements OcrTextReader {
     final text = script[reads % script.length];
     reads++;
     if (gate != null) await gate!.future;
+    final own = perRead;
+    if (own != null) {
+      final c = Completer<void>();
+      own.add(c);
+      await c.future;
+    }
     if (fail) throw StateError('OCR');
     final f = frames;
     if (f != null) return f(image.metadata!.rotation);
@@ -445,6 +455,31 @@ void main() {
       await frames(6);
       expect(emitted, hasLength(2));
     });
+  });
+
+  test('OCR della sessione precedente che finisce dopo il riavvio: '
+      'sempre un solo OCR in corso', () async {
+    reader.perRead = [];
+    await recognizer.start();
+    await frames(1);
+    expect(reader.reads, 1);
+    await recognizer.stop();
+    await recognizer.start();
+    await frames(1);
+    expect(reader.reads, 2);
+    // Finisce l'OCR vecchio mentre quello nuovo è in corso.
+    reader.perRead![0].complete();
+    await pumpEventQueue();
+    await frames(1);
+    expect(reader.reads, 2, reason: 'due OCR insieme');
+    reader.perRead![1].complete();
+    await pumpEventQueue();
+    await frames(1);
+    expect(reader.reads, 3);
+    for (final c in reader.perRead!) {
+      if (!c.isCompleted) c.complete();
+    }
+    reader.perRead = null;
   });
 
   group('orientamento', () {

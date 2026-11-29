@@ -320,7 +320,9 @@ class MlKitCardRecognizer implements CameraCardRecognizer {
       debugPrint('MlKitCardRecognizer: frame ignorato ($e)\n$st');
       return;
     } finally {
-      _busy = false;
+      // Un OCR di una sessione precedente (stop + start mentre leggeva) non
+      // libera il posto di quello in corso adesso: [start] lo ha già fatto.
+      if (generation == _generation) _busy = false;
     }
     if (accepted.isNotEmpty) _emit(accepted, generation);
   }
