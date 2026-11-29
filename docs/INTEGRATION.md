@@ -8,7 +8,7 @@ o già risolto), **rinviato** (motivato, candidato a una v2).
 
 | # | Decisione | Dove |
 |---|---|---|
-| 1 | Il listino prezzi Cardmarket (~27 MB) si scarica in automatico **solo su Wi-Fi**; interruttore "Consenti download su rete mobile" e pulsante "Aggiorna ora" in Impostazioni → Prezzi. Al massimo un download al giorno. | `connectivity_plus` → `NetworkStatus` (`lib/core/platform/network_status.dart`, `networkStatusProvider`); `PriceGuideUpdater.automaticDownloadAllowed` (esito `deferred`, nessun tentativo registrato); `PriceGuideAutoRefresh` (avvio, ritorno del Wi-Fi, consenso); chiave `pricing.priceGuideOnMobileData`. |
+| 1 | Il listino prezzi Cardmarket (~27 MB) si scarica in automatico **solo su Wi-Fi**; interruttore "Consenti download su rete mobile" e pulsante "Aggiorna ora" in Impostazioni → Prezzi. Al massimo un download al giorno. | `connectivity_plus` → `NetworkStatus` (`lib/core/platform/network_status.dart`, `networkStatusProvider`); `PriceGuideUpdater.automaticDownloadAllowed` (esito `deferred`, nessun tentativo registrato); `PriceGuideAutoRefresh` (avvio, ritorno del Wi-Fi, consenso); chiave `pricing.priceGuideOnMobileData`. "Aggiorna ora" (`refresh(force: true)`) arrivato durante un controllo automatico ne attende la fine e scarica comunque se quello non ha scaricato. |
 | 2 | Il contatore "Da vendere" e la card gialla "Pronte da vendere" contano la stessa cosa: copie **singole** pronte da vendere, **senza bulk**; il bulk compare a parte ("Lotto bulk: N carte"), come in Annunci. | `SellPlan.singlesCount` / `singlesTotal` / `bulkTotal`; Home (`home_screen.dart`) e "N carte pronte" in Annunci. Le copie trattenute per i mazzi non sono "da vendere". |
 | 3 | `applicationId` e bundle id iOS `it.mtgscanner.app`, nome "MTG Scanner". | `android/app/build.gradle.kts`, `MainActivity` in `it.mtgscanner.app`, `ios/Runner.xcodeproj`, `Info.plist`. |
 | 4 | L'app reale parte con il database **vuoto**; i dati demo restano nei test. | `core_providers.dart` (nessun seed). Il seed demo di debug facoltativo non è stato aggiunto. |
@@ -36,7 +36,9 @@ usare i fake per default (`fakeServiceOverrides()`).
   (`IntegrationEnv`) sostituisce solo i client HTTP (Scryfall, price
   guide, CardTrader, OpenRouter, import da link), il `SecureStore` e la
   condivisione file. `baseTestOverrides()` mette una rete Wi-Fi finta e
-  spegne i servizi in background in tutti i test.
+  spegne i servizi in background in tutti i test, tranne
+  `test/app/background_services_test.dart`, che prova il provider vero
+  (avvio unico, polling ogni 15 minuti, stop allo smontaggio).
 
 ## Schema del database: resta v1
 
