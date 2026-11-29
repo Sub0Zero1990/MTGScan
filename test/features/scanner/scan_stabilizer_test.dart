@@ -28,8 +28,13 @@ void main() {
 
   setUp(() {
     t = DateTime(2026, 11, 20, 18);
+    // Parametri "classici" (una carta, nessuna scorciatoia per le letture
+    // forti, nessun frame mancante tollerato): i comportamenti multi-carta
+    // con i valori di default sono nel gruppo "più carte".
     s = ScanStabilizer(
       requiredAgreeingFrames: 3,
+      strongAgreeingFrames: 3,
+      missTolerance: 0,
       releaseFrames: 2,
       cooldown: const Duration(milliseconds: 500),
     );
@@ -107,25 +112,25 @@ void main() {
     },
   );
 
-  test('cooldown: tra due accettazioni passa il tempo minimo', () {
+  test('cooldown per carta: la stessa carta non si riaccetta subito', () {
     s = ScanStabilizer(
       requiredAgreeingFrames: 2,
+      strongAgreeingFrames: 2,
       releaseFrames: 1,
+      missTolerance: 0,
       cooldown: const Duration(seconds: 2),
     );
+    Duration ms(int v) => Duration(milliseconds: v);
     expect(s.add(_rhystic, t), isNull);
-    expect(
-      s.add(_rhystic, t.add(const Duration(milliseconds: 100))),
-      isNotNull,
-    );
-    // Carta diversa subito dopo: concorde ma ancora in cooldown.
-    expect(s.add(_tithe, t.add(const Duration(milliseconds: 200))), isNull);
-    expect(s.add(_tithe, t.add(const Duration(milliseconds: 300))), isNull);
-    expect(s.add(_tithe, t.add(const Duration(milliseconds: 1500))), isNull);
-    expect(
-      s.add(_tithe, t.add(const Duration(milliseconds: 2200)))?.title,
-      'Smothering Tithe',
-    );
+    expect(s.add(_rhystic, t.add(ms(100))), isNotNull);
+    // Una carta diversa non aspetta il cooldown dell'altra.
+    expect(s.add(_tithe, t.add(ms(200))), isNull);
+    expect(s.add(_tithe, t.add(ms(300)))?.title, 'Smothering Tithe');
+    // La prima, sbloccata (non più vista), torna subito: ancora in cooldown.
+    expect(s.add(_rhystic, t.add(ms(400))), isNull);
+    expect(s.add(_rhystic, t.add(ms(500))), isNull);
+    expect(s.add(_rhystic, t.add(ms(1500))), isNull);
+    expect(s.add(_rhystic, t.add(ms(2200)))?.title, 'Rhystic Study');
   });
 
   test('frame vuoti non accumulano niente', () {
@@ -262,5 +267,158 @@ void main() {
     expect(ScanStabilizer.levenshtein('kitten', 'sitting'), 3);
     expect(ScanStabilizer.levenshtein('', 'abc'), 3);
     expect(ScanStabilizer.levenshtein('abc', 'abc'), 0);
+  });
+
+  group('più carte (parametri di default)', () {
+    const beast = OcrReading(
+      title: 'Beast Within',
+      setCode: 'cmm',
+      collectorNumber: '280',
+    );
+    const boltTitle = OcrReading(title: 'Fulmine');
+
+    late ScanStabilizer m;
+    setUp(() => m = ScanStabilizer());
+
+    List<String?> frame(List<OcrReading> readings, {int view = 0}) {
+      t = t.add(const Duration(milliseconds: 150));
+      return [
+        for (final a in m.addFrame(readings, t, view: view)) a.reading.title,
+      ];
+    }
+
+    test('lettura forte (titolo + set + numero): bastano 2 frame', () {
+      expect(frame([_rhystic]), isEmpty);
+      expect(frame([_rhystic]), ['Rhystic Study']);
+    });
+
+    test('lettura debole (solo titolo): servono 3 frame', () {
+      expect(frame([boltTitle]), isEmpty);
+      expect(frame([boltTitle]), isEmpty);
+      expect(frame([boltTitle]), ['Fulmine']);
+    });
+
+    test('carte nello stesso frame: accettate insieme, senza cooldown '
+        'tra carte diverse', () {
+      expect(frame([_rhystic, _tithe, beast]), isEmpty);
+      // Nell'ordine in cui sono state viste la prima volta.
+      expect(frame([_tithe, _rhystic, beast]), [
+        'Rhystic Study',
+        'Smothering Tithe',
+        'Beast Within',
+      ]);
+      expect(m.lockedCards, hasLength(3));
+    });
+
+    test('carte che entrano in momenti diversi', () {
+      expect(frame([_rhystic]), isEmpty);
+      expect(frame([_rhystic, _tithe]), ['Rhystic Study']);
+      expect(frame([_rhystic, _tithe]), ['Smothering Tithe']);
+      expect(frame([_rhystic, _tithe, boltTitle]), isEmpty);
+      expect(frame([_rhystic, _tithe, boltTitle]), isEmpty);
+      expect(frame([_rhystic, _tithe, boltTitle]), ['Fulmine']);
+      // Restano inquadrate: nessun doppione.
+      for (var i = 0; i < 20; i++) {
+        expect(frame([_tithe, boltTitle, _rhystic]), isEmpty);
+      }
+    });
+
+    test('una carta tolta viene sbloccata, le altre restano bloccate', () {
+      frame([_rhystic, _tithe]);
+      frame([_rhystic, _tithe]);
+      expect(m.lockedCards, hasLength(2));
+      for (var i = 0; i < 3; i++) {
+        expect(frame([_tithe]), isEmpty);
+      }
+      expect(m.lockedCards.map((r) => r.title), ['Smothering Tithe']);
+      // Rimessa dopo il cooldown: è un'altra copia.
+      t = t.add(const Duration(seconds: 2));
+      frame([_tithe, _rhystic]);
+      expect(frame([_tithe, _rhystic]), ['Rhystic Study']);
+    });
+
+    test('un frame in cui una carta non viene letta non la azzera', () {
+      expect(frame([boltTitle, _rhystic]), isEmpty);
+      expect(frame([_rhystic]), ['Rhystic Study']);
+      expect(frame([boltTitle, _rhystic]), isEmpty);
+      expect(frame([boltTitle, _rhystic]), ['Fulmine']);
+    });
+
+    test('due frame di fila senza la carta azzerano la sequenza', () {
+      frame([boltTitle]);
+      frame([boltTitle]);
+      frame(const []);
+      frame(const []);
+      expect(frame([boltTitle]), isEmpty);
+    });
+
+    test('due copie insieme: due accettazioni', () {
+      frame([_rhystic, _rhystic]);
+      expect(frame([_rhystic, _rhystic]), ['Rhystic Study', 'Rhystic Study']);
+      expect(m.lockedCards, hasLength(2));
+      for (var i = 0; i < 10; i++) {
+        expect(frame([_rhystic, _rhystic]), isEmpty);
+      }
+    });
+
+    test('seconda copia aggiunta mentre la prima resta inquadrata', () {
+      frame([_rhystic]);
+      expect(frame([_rhystic]), hasLength(1));
+      frame([_rhystic, _rhystic]);
+      frame([_rhystic, _rhystic]);
+      expect(frame([_rhystic, _rhystic]), ['Rhystic Study']);
+      // Una copia tolta e poi rimessa: di nuovo una in più.
+      for (var i = 0; i < 3; i++) {
+        frame([_rhystic]);
+      }
+      expect(m.lockedCards, hasLength(1));
+      frame([_rhystic, _rhystic]);
+      frame([_rhystic, _rhystic]);
+      expect(frame([_rhystic, _rhystic]), hasLength(1));
+    });
+
+    test('un frame con un\'altra rotazione non conta come assenza', () {
+      frame([_rhystic]);
+      frame([_rhystic]);
+      for (var i = 0; i < 10; i++) {
+        // Rotazione di prova: nessuna carta letta.
+        frame(const [], view: 90);
+        expect(m.lockedCards, hasLength(1));
+      }
+      // Assente nella sua vista: sbloccata.
+      for (var i = 0; i < 3; i++) {
+        frame(const []);
+      }
+      expect(m.lockedCards, isEmpty);
+    });
+
+    test('carta letta in una rotazione diversa: stessa traccia', () {
+      frame([_rhystic]);
+      expect(frame([_rhystic], view: 90), ['Rhystic Study']);
+      for (var i = 0; i < 6; i++) {
+        expect(frame([_rhystic], view: i.isEven ? 0 : 90), isEmpty);
+      }
+    });
+
+    test('release di una sola carta del frame', () {
+      frame([_rhystic, _tithe]);
+      final accepted = m.addFrame([_rhystic, _tithe], t);
+      expect(accepted, hasLength(2));
+      m.release(accepted.first.reading);
+      expect(m.lockedCards.map((r) => r.title), ['Smothering Tithe']);
+      frame([_rhystic, _tithe]);
+      expect(frame([_rhystic, _tithe]), ['Rhystic Study']);
+    });
+
+    test('primo avvistamento e frame concordi nell\'accettazione', () {
+      final start = t;
+      m.addFrame([boltTitle], start);
+      m.addFrame([boltTitle], start.add(const Duration(milliseconds: 200)));
+      final a = m.addFrame([
+        boltTitle,
+      ], start.add(const Duration(milliseconds: 400))).single;
+      expect(a.firstSeenAt, start);
+      expect(a.frames, 3);
+    });
   });
 }

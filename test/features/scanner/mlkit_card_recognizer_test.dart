@@ -172,9 +172,10 @@ void main() {
     },
   );
 
-  test('3 frame concordi → una carta risolta, poi niente doppioni', () async {
+  test('2 frame concordi (lettura forte) → una carta risolta, poi niente '
+      'doppioni', () async {
     await recognizer.start();
-    await frames(2);
+    await frames(1);
     expect(emitted, isEmpty);
     await frames(1);
     await pumpEventQueue();
@@ -219,7 +220,7 @@ void main() {
 
   test('nessuna carta dopo stop', () async {
     await recognizer.start();
-    await frames(2);
+    await frames(1);
     await recognizer.stop();
     await frames(3);
     expect(emitted, isEmpty);

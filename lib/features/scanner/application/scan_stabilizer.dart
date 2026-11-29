@@ -1,114 +1,288 @@
+import 'dart:math' as math;
+
 import '../../../core/domain/domain.dart';
 import '../../../core/utils/text.dart';
 
-/// Stabilizza le letture OCR frame per frame:
+/// Lettura accettata dallo [ScanStabilizer].
+class AcceptedReading {
+  const AcceptedReading({
+    required this.reading,
+    required this.firstSeenAt,
+    required this.frames,
+  });
+
+  /// Lettura fusa dei frame concordi.
+  final OcrReading reading;
+
+  /// Primo frame in cui la carta è stata vista (per misurare il tempo di
+  /// riconoscimento).
+  final DateTime firstSeenAt;
+
+  /// Frame concordi che hanno portato all'accettazione.
+  final int frames;
+}
+
+/// Stabilizza le letture OCR frame per frame, **per più carte insieme**.
 ///
-/// - una carta è **accettata** dopo [requiredAgreeingFrames] letture
-///   consecutive concordi (stesso set + numero, oppure titolo simile);
-/// - dopo un'accettazione la stessa carta resta **bloccata** finché non c'è
-///   un **cambio di frame**: [releaseFrames] frame vuoti o di un'altra carta
-///   (così una carta tenuta ferma non viene aggiunta due volte, mentre una
-///   seconda copia dopo averla tolta e rimessa sì);
-/// - tra due accettazioni passa almeno [cooldown].
+/// Ogni carta vista è una *traccia*, riconosciuta dal contenuto (stesso set
+/// + numero, oppure titolo simile; vedi [sameCard]), non dalla posizione:
+///
+/// - una traccia è **accettata** dopo [requiredAgreeingFrames] letture
+///   concordi, o solo [strongAgreeingFrames] se ogni lettura ha titolo,
+///   set e numero (lettura "forte": l'errore è molto improbabile). Un frame
+///   in cui la carta non viene letta è tollerato ([missTolerance]) senza
+///   azzerare il conteggio;
+/// - dopo l'accettazione la carta resta **bloccata** finché non manca per
+///   [releaseFrames] frame (tolta dall'inquadratura): una carta tenuta
+///   ferma non viene aggiunta due volte, una seconda copia dopo averla tolta
+///   e rimessa sì; la stessa carta non viene riaccettata prima di
+///   [cooldown] dall'accettazione precedente (sfarfallio dell'OCR). Il
+///   cooldown vale per carta: carte diverse non si aspettano a vicenda;
+/// - **due copie della stessa carta** inquadrate insieme (due letture
+///   concordi nello stesso frame) sono due accettazioni; se una copia si
+///   aggiunge mentre l'altra resta inquadrata viene accettata dopo
+///   [requiredAgreeingFrames] frame con una copia in più; una copia tolta
+///   per [releaseFrames] frame abbassa il conteggio;
+/// - [addFrame] accetta una "vista" (la rotazione provata sul frame): un
+///   frame conta come assenza solo per le carte già lette in quella vista,
+///   così provare un'altra rotazione non sblocca le carte trovate.
 ///
 /// La lettura accettata fonde i frame concordi (il valore più frequente per
 /// ogni campo), così un titolo letto in un frame e il numero letto in un
 /// altro si completano.
 ///
-/// Puro Dart, senza timer: il tempo arriva dal chiamante ([add]).
+/// Puro Dart, senza timer: il tempo arriva dal chiamante.
 class ScanStabilizer {
   ScanStabilizer({
     this.requiredAgreeingFrames = 3,
+    this.strongAgreeingFrames = 2,
     this.releaseFrames = 3,
+    this.missTolerance = 1,
     this.cooldown = const Duration(milliseconds: 1200),
   }) : assert(requiredAgreeingFrames >= 1),
-       assert(releaseFrames >= 1);
+       assert(strongAgreeingFrames >= 1),
+       assert(releaseFrames >= 1),
+       assert(missTolerance >= 0);
 
   final int requiredAgreeingFrames;
+  final int strongAgreeingFrames;
   final int releaseFrames;
+  final int missTolerance;
   final Duration cooldown;
 
-  final List<OcrReading> _streak = [];
-  OcrReading? _locked;
-  int _changeFrames = 0;
-  DateTime? _lastAcceptedAt;
+  final List<_Track> _tracks = [];
 
-  /// Carta bloccata in attesa di un cambio di frame (per i test/debug).
-  OcrReading? get locked => _locked;
+  /// Ultime accettazioni per carta, per il [cooldown].
+  final List<(OcrReading, DateTime)> _recent = [];
+  List<OcrReading> _lastBatch = const [];
+  _Track? _lastLocked;
 
-  /// Aggiunge la lettura di un frame; restituisce la lettura accettata
-  /// (fusa) quando la carta è stabile, altrimenti `null`.
+  /// Ultima carta accettata ancora bloccata (per i test/debug).
+  OcrReading? get locked {
+    final t = _lastLocked;
+    if (t == null || !_tracks.contains(t) || t.accepted.isEmpty) return null;
+    return t.accepted.last;
+  }
+
+  /// Carte bloccate (una per copia accettata).
+  List<OcrReading> get lockedCards => [for (final t in _tracks) ...t.accepted];
+
+  /// Una sola carta per frame (compatibilità): restituisce la lettura
+  /// accettata o `null`.
   OcrReading? add(OcrReading reading, DateTime at) {
-    if (isEmptyReading(reading)) {
-      _streak.clear();
-      _registerChange();
-      return null;
-    }
+    final accepted = addFrame([reading], at);
+    return accepted.isEmpty ? null : accepted.first.reading;
+  }
 
-    final locked = _locked;
-    if (locked != null) {
-      final same = sameCard(locked, reading);
-      if (same != false) {
-        // La carta bloccata è ancora inquadrata (o non si può escludere).
-        _changeFrames = 0;
-        _streak.clear();
-        return null;
+  /// Aggiunge le letture di un frame (una per carta trovata) e restituisce
+  /// quelle accettate in questo frame (eventualmente più d'una).
+  List<AcceptedReading> addFrame(
+    List<OcrReading> readings,
+    DateTime at, {
+    int view = 0,
+  }) {
+    _recent.removeWhere((e) => at.difference(e.$2) >= cooldown);
+    final observed = <_Track, List<OcrReading>>{};
+    final unmatched = <OcrReading>[];
+
+    // 1. Letture sicuramente di una traccia esistente.
+    for (final r in readings) {
+      if (isEmptyReading(r)) continue;
+      _Track? best;
+      for (final t in _tracks) {
+        if (t.relation(r) != true) continue;
+        if (best == null || t.score > best.score) best = t;
       }
-      _registerChange();
+      if (best == null) {
+        unmatched.add(r);
+      } else {
+        (observed[best] ??= []).add(r);
+      }
     }
 
-    // Tutta la sequenza deve concordare (non solo l'ultimo frame), così la
-    // fusione non mescola i campi di due carte.
-    if (_streak.isNotEmpty &&
-        (sameCard(_streak.last, reading) != true ||
-            _streak.any((r) => sameCard(r, reading) == false))) {
-      _streak.clear();
+    // 2. Letture non confrontabili (solo titolo contro solo set+numero):
+    //    tengono viva l'unica traccia compatibile non ancora vista, senza
+    //    contare come conferma; altrimenti sono una carta nuova.
+    final kept = <_Track>{};
+    final created = <_Track>[];
+    for (final r in unmatched) {
+      final compatible = [
+        for (final t in _tracks)
+          if (!observed.containsKey(t) &&
+              !kept.contains(t) &&
+              t.relation(r) == null)
+            t,
+      ];
+      if (compatible.length == 1) {
+        kept.add(compatible.single);
+        continue;
+      }
+      // Seconda copia di una carta nuova nello stesso frame.
+      final same = created
+          .where((t) => sameCard(observed[t]!.first, r) == true)
+          .firstOrNull;
+      if (same != null) {
+        (observed[same] ??= []).add(r);
+        continue;
+      }
+      final t = _Track(firstSeenAt: at)..views.add(view);
+      created.add(t);
+      _tracks.add(t);
+      (observed[t] ??= []).add(r);
     }
-    _streak.add(reading);
-    if (_streak.length < requiredAgreeingFrames) return null;
 
-    final last = _lastAcceptedAt;
-    if (last != null && at.difference(last) < cooldown) return null;
-
-    final accepted = merge(_streak);
-    _streak.clear();
-    _locked = accepted;
-    _changeFrames = 0;
-    _lastAcceptedAt = at;
+    // 3. Aggiorna le tracce.
+    final accepted = <AcceptedReading>[];
+    for (final t in [..._tracks]) {
+      final seen = observed[t];
+      if (seen != null) {
+        t
+          ..views.add(view)
+          ..misses = 0;
+        accepted.addAll(_observe(t, seen, at));
+      } else if (kept.contains(t)) {
+        t.misses = 0;
+      } else if (t.views.contains(view)) {
+        t.misses++;
+        if (t.isLocked) {
+          if (t.misses >= releaseFrames) _tracks.remove(t);
+        } else if (t.misses > missTolerance) {
+          _tracks.remove(t);
+        }
+      }
+    }
+    if (accepted.isNotEmpty) {
+      _lastBatch = [for (final a in accepted) a.reading];
+    }
     return accepted;
   }
 
-  /// Riavvio della fotocamera (ritorno dal background o da un'altra
-  /// schermata): dimentica i frame in corso ma **non** la carta bloccata,
-  /// così la carta rimasta inquadrata non viene aggiunta una seconda volta.
-  void restart() {
-    _streak.clear();
-    _changeFrames = 0;
-  }
-
-  /// Annulla l'ultima accettazione (carta accettata ma poi scartata dal
-  /// chiamante): se è ancora inquadrata verrà accettata di nuovo.
-  void release() {
-    _locked = null;
-    _changeFrames = 0;
-    _lastAcceptedAt = null;
-  }
-
-  /// Dimentica tutto, anche la carta bloccata e il cooldown.
-  void reset() {
-    _streak.clear();
-    _locked = null;
-    _changeFrames = 0;
-    _lastAcceptedAt = null;
-  }
-
-  void _registerChange() {
-    if (_locked == null) return;
-    _changeFrames++;
-    if (_changeFrames >= releaseFrames) {
-      _locked = null;
-      _changeFrames = 0;
+  List<AcceptedReading> _observe(_Track t, List<OcrReading> seen, DateTime at) {
+    final count = seen.length;
+    t.observations.addAll(seen);
+    if (t.observations.length > 8) {
+      t.observations.removeRange(0, t.observations.length - 8);
     }
+    t.counts.add(count);
+    if (t.counts.length > 8) t.counts.removeAt(0);
+
+    if (!t.isLocked) {
+      t.hits++;
+      if (seen.every(_isStrong)) {
+        t.strongHits++;
+      } else {
+        t.strongHits = 0;
+      }
+      final ready =
+          t.hits >= requiredAgreeingFrames ||
+          t.strongHits >= strongAgreeingFrames;
+      if (!ready) return const [];
+      final reading = merge(t.observations);
+      if (_inCooldown(reading)) return const [];
+      // Tante copie quante ne sono state lette in tutti gli ultimi frame.
+      final window = math.min(t.counts.length, t.hits);
+      final copies = t.counts
+          .sublist(t.counts.length - window)
+          .reduce(math.min);
+      return [for (var i = 0; i < copies; i++) _accept(t, reading, at)];
+    }
+
+    // Carta bloccata: copie in più o in meno.
+    if (count > t.accepted.length) {
+      t.under = 0;
+      t.over++;
+      if (t.over >= requiredAgreeingFrames) {
+        t.over = 0;
+        return [_accept(t, merge(t.observations), at)];
+      }
+    } else if (count < t.accepted.length) {
+      t.over = 0;
+      t.under++;
+      if (t.under >= releaseFrames) {
+        t.under = 0;
+        t.accepted.removeRange(count, t.accepted.length);
+      }
+    } else {
+      t
+        ..over = 0
+        ..under = 0;
+    }
+    return const [];
+  }
+
+  AcceptedReading _accept(_Track t, OcrReading reading, DateTime at) {
+    // Ogni copia è un oggetto distinto (per [release]).
+    final copy = reading.copyWith();
+    t.accepted.add(copy);
+    _lastLocked = t;
+    _recent.add((copy, at));
+    return AcceptedReading(
+      reading: copy,
+      firstSeenAt: t.firstSeenAt,
+      frames: t.hits,
+    );
+  }
+
+  bool _inCooldown(OcrReading r) =>
+      _recent.any((e) => sameCard(e.$1, r) == true);
+
+  /// Riavvio della fotocamera (ritorno dal background o da un'altra
+  /// schermata): dimentica le carte non ancora accettate ma **non** quelle
+  /// bloccate, così una carta rimasta inquadrata non viene aggiunta una
+  /// seconda volta.
+  void restart() {
+    _tracks.removeWhere((t) => !t.isLocked);
+    for (final t in _tracks) {
+      t
+        ..misses = 0
+        ..over = 0
+        ..under = 0;
+    }
+  }
+
+  /// Annulla un'accettazione (carta accettata ma poi non consegnata dal
+  /// chiamante): se è ancora inquadrata verrà accettata di nuovo. Senza
+  /// argomento annulla tutte quelle dell'ultimo frame che ne ha avute.
+  void release([OcrReading? accepted]) {
+    final targets = accepted == null ? _lastBatch : [accepted];
+    for (final a in targets) {
+      _recent.removeWhere((e) => identical(e.$1, a));
+      for (final t in [..._tracks]) {
+        if (t.accepted.remove(a)) {
+          if (t.accepted.isEmpty) _tracks.remove(t);
+          break;
+        }
+      }
+    }
+    if (accepted == null) _lastBatch = const [];
+  }
+
+  /// Dimentica tutto, anche le carte bloccate e il cooldown.
+  void reset() {
+    _tracks.clear();
+    _recent.clear();
+    _lastBatch = const [];
+    _lastLocked = null;
   }
 
   // ------------------------------------------------------------- Confronti
@@ -116,6 +290,10 @@ class ScanStabilizer {
   static bool isEmptyReading(OcrReading r) =>
       (r.title == null || r.title!.trim().isEmpty) &&
       (r.setCode == null || r.collectorNumber == null);
+
+  /// Titolo, set e numero tutti letti.
+  static bool _isStrong(OcrReading r) =>
+      _collectorKey(r) != null && _titleKey(r) != null;
 
   static String? _collectorKey(OcrReading r) =>
       r.setCode == null || r.collectorNumber == null
@@ -202,5 +380,48 @@ class ScanStabilizer {
       foilHint: withSet.isNotEmpty && foilVotes * 2 > withSet.length,
       rawText: readings.last.rawText,
     );
+  }
+}
+
+/// Una carta seguita frame per frame.
+class _Track {
+  _Track({required this.firstSeenAt});
+
+  final DateTime firstSeenAt;
+
+  /// Letture concordi recenti (per la fusione e i confronti).
+  final List<OcrReading> observations = [];
+
+  /// Copie lette negli ultimi frame in cui la carta è stata vista.
+  final List<int> counts = [];
+
+  /// Viste (rotazioni) in cui la carta è stata letta.
+  final Set<int> views = {};
+
+  /// Letture accettate (una per copia); vuota = non ancora accettata.
+  final List<OcrReading> accepted = [];
+
+  int hits = 0;
+  int strongHits = 0;
+  int misses = 0;
+  int over = 0;
+  int under = 0;
+
+  bool get isLocked => accepted.isNotEmpty;
+
+  /// Preferenza tra tracce compatibili con la stessa lettura.
+  int get score => (isLocked ? 1000 : 0) + hits;
+
+  /// `false` se una lettura recente (o quella accettata) è di un'altra
+  /// carta, `true` se almeno una è sicuramente la stessa, `null` se nessuna
+  /// è confrontabile.
+  bool? relation(OcrReading r) {
+    bool? result;
+    for (final o in [...accepted.take(1), ...observations]) {
+      final same = ScanStabilizer.sameCard(o, r);
+      if (same == false) return false;
+      if (same == true) result = true;
+    }
+    return result;
   }
 }
