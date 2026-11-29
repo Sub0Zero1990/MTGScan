@@ -1,0 +1,22 @@
+targets:
+  $default:
+    builders:
+      json_serializable:
+        options:
+          explicit_to_json: true
+          include_if_null: true
+      freezed:
+        options:
+          # copyWith/==/toString generati; niente when/map legacy.
+          map: false
+          when: false
+      drift_dev:
+        generate_for:
+          - lib/core/db/**
+          - lib/features/**/data/**
+        options:
+          store_date_time_values_as_text: false
+          databases:
+            app: lib/core/db/app_database.dart
+          schema_dir: drift_schemas/
+          test_dir: test/core/db/generated/
