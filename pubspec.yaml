@@ -56,6 +56,9 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   cupertino_ui: ^1.1.7
+  file_picker: ^13.4.1
+  url_launcher: ^6.3.3
+  permission_handler: ^13.0.2
 
 dev_dependencies:
   flutter_test:
