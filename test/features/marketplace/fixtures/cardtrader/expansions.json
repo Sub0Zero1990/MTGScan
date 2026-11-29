@@ -1,0 +1,6 @@
+[
+  {"id": 3011, "game_id": 1, "code": "clb", "name": "Commander Legends: Battle for Baldur's Gate"},
+  {"id": 4102, "game_id": 1, "code": "wot", "name": "Wilds of Eldraine: Enchanting Tales"},
+  {"id": 4103, "game_id": 1, "code": "woe", "name": "Wilds of Eldraine"},
+  {"id": 9001, "game_id": 5, "code": "wot", "name": "Another game with the same code"}
+]

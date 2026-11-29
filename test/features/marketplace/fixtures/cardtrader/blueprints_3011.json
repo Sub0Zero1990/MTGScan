@@ -1,0 +1,45 @@
+[
+  {
+    "id": 210187,
+    "name": "Lightning Bolt",
+    "version": null,
+    "game_id": 1,
+    "category_id": 1,
+    "expansion_id": 3011,
+    "fixed_properties": {"mtg_rarity": "Common", "collector_number": "187"},
+    "editable_properties": [
+      {
+        "name": "condition",
+        "type": "string",
+        "default_value": "Near Mint",
+        "possible_values": ["Mint", "Near Mint", "Slightly Played", "Moderately Played", "Played", "Heavily Played", "Poor"]
+      },
+      {
+        "name": "mtg_language",
+        "type": "string",
+        "default_value": "en",
+        "possible_values": ["en", "it", "fr", "de", "es", "pt", "jp", "kr", "ru", "zh-CN", "zh-TW"]
+      },
+      {
+        "name": "mtg_foil",
+        "type": "boolean",
+        "default_value": "false",
+        "possible_values": [true, false]
+      }
+    ],
+    "card_market_ids": [650187],
+    "scryfall_id": "0b7c1a3e-0000-4000-8000-00000000b187"
+  },
+  {
+    "id": 210188,
+    "name": "Lightning Bolt",
+    "version": "Showcase",
+    "game_id": 1,
+    "category_id": 1,
+    "expansion_id": 3011,
+    "fixed_properties": {"mtg_rarity": "Common", "collector_number": "401"},
+    "editable_properties": [],
+    "card_market_ids": [650401],
+    "scryfall_id": "0b7c1a3e-0000-4000-8000-00000000b401"
+  }
+]
