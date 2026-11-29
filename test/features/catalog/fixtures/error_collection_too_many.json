@@ -1,0 +1,6 @@
+{
+ "object": "error",
+ "code": "bad_request",
+ "status": 400,
+ "details": "The `identifiers` list must have at least 1 and no more than 75 references."
+}

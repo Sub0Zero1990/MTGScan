@@ -1,0 +1,139 @@
+{
+ "object": "card",
+ "id": "07241fda-0c65-414b-8670-47fe698aa255",
+ "oracle_id": "53236dd7-845a-444c-96d5-f41ed7325d8f",
+ "multiverse_ids": [
+  632705
+ ],
+ "name": "Rhystic Study",
+ "printed_name": "Studio Ristico",
+ "lang": "it",
+ "released_at": "2023-09-08",
+ "uri": "https://api.scryfall.com/cards/07241fda-0c65-414b-8670-47fe698aa255",
+ "scryfall_uri": "https://scryfall.com/card/wot/25/it/studio-ristico-(rhystic-study)?utm_source=api",
+ "layout": "normal",
+ "highres_image": false,
+ "image_status": "lowres",
+ "image_updated_at": "2026-06-30T09:35:56Z",
+ "image_uris": {
+  "small": "https://cards.scryfall.io/small/front/0/7/07241fda-0c65-414b-8670-47fe698aa255.jpg?1782812156",
+  "normal": "https://cards.scryfall.io/normal/front/0/7/07241fda-0c65-414b-8670-47fe698aa255.jpg?1782812156",
+  "large": "https://cards.scryfall.io/large/front/0/7/07241fda-0c65-414b-8670-47fe698aa255.jpg?1782812156",
+  "png": "https://cards.scryfall.io/png/front/0/7/07241fda-0c65-414b-8670-47fe698aa255.png?1782812156",
+  "art_crop": "https://cards.scryfall.io/art_crop/front/0/7/07241fda-0c65-414b-8670-47fe698aa255.jpg?1782812156",
+  "border_crop": "https://cards.scryfall.io/border_crop/front/0/7/07241fda-0c65-414b-8670-47fe698aa255.jpg?1782812156",
+  "thumb": "https://cards.scryfall.io/thumb/front/0/7/07241fda-0c65-414b-8670-47fe698aa255.webp?1782812156",
+  "grid": "https://cards.scryfall.io/grid/front/0/7/07241fda-0c65-414b-8670-47fe698aa255.webp?1782812156",
+  "display": "https://cards.scryfall.io/display/front/0/7/07241fda-0c65-414b-8670-47fe698aa255.webp?1782812156",
+  "art": "https://cards.scryfall.io/art/front/0/7/07241fda-0c65-414b-8670-47fe698aa255.webp?1782812156",
+  "crop": "https://cards.scryfall.io/crop/front/0/7/07241fda-0c65-414b-8670-47fe698aa255.webp?1782812156",
+  "jpeg": "https://cards.scryfall.io/normal/front/0/7/07241fda-0c65-414b-8670-47fe698aa255.jpg?1782812156"
+ },
+ "mana_cost": "{2}{U}",
+ "cmc": 3.0,
+ "type_line": "Enchantment",
+ "printed_type_line": "Incantesimo",
+ "oracle_text": "Whenever an opponent casts a spell, you may draw a card unless that player pays {1}.",
+ "printed_text": "Ogniqualvolta un avversario lancia una magia, puoi pescare una carta a meno che quel giocatore non paghi {1}.",
+ "colors": [
+  "U"
+ ],
+ "color_identity": [
+  "U"
+ ],
+ "keywords": [],
+ "legalities": {
+  "standard": "not_legal",
+  "future": "not_legal",
+  "historic": "legal",
+  "timeless": "legal",
+  "gladiator": "legal",
+  "pioneer": "not_legal",
+  "modern": "not_legal",
+  "legacy": "legal",
+  "pauper": "legal",
+  "vintage": "legal",
+  "penny": "not_legal",
+  "commander": "legal",
+  "oathbreaker": "legal",
+  "standardbrawl": "not_legal",
+  "brawl": "legal",
+  "competitivebrawl": "legal",
+  "alchemy": "not_legal",
+  "paupercommander": "banned",
+  "duel": "legal",
+  "oldschool": "not_legal",
+  "premodern": "legal",
+  "predh": "legal",
+  "tlr": "legal"
+ },
+ "games": [
+  "paper",
+  "mtgo",
+  "arena"
+ ],
+ "reserved": false,
+ "game_changer": true,
+ "foil": true,
+ "nonfoil": true,
+ "finishes": [
+  "nonfoil",
+  "foil"
+ ],
+ "oversized": false,
+ "promo": false,
+ "reprint": true,
+ "variation": false,
+ "set_id": "d1eba841-452b-4f81-88c9-b32973ac8176",
+ "set": "wot",
+ "set_name": "Wilds of Eldraine: Enchanting Tales",
+ "set_type": "masterpiece",
+ "set_uri": "https://api.scryfall.com/sets/d1eba841-452b-4f81-88c9-b32973ac8176",
+ "set_search_uri": "https://api.scryfall.com/cards/search?order=set&q=e%3Awot&unique=prints",
+ "scryfall_set_uri": "https://scryfall.com/sets/wot?utm_source=api",
+ "rulings_uri": "https://api.scryfall.com/cards/07241fda-0c65-414b-8670-47fe698aa255/rulings",
+ "prints_search_uri": "https://api.scryfall.com/cards/search?order=released&q=oracleid%3A53236dd7-845a-444c-96d5-f41ed7325d8f&unique=prints",
+ "collector_number": "25",
+ "digital": false,
+ "rarity": "mythic",
+ "flavor_text": "\"Nonostante gli avvertimenti del padre, l'attrazione di Valtry per la superficie non faceva che crescere. Collezionava ciò che cadeva sul fondale, sognando la vita sulla terra.\"\n—La Tritona che Camminò",
+ "card_back_id": "0aeebaf5-8c7d-4636-9e82-8c27447861f7",
+ "artist": "Serena Malyon",
+ "artist_ids": [
+  "d9fee7a6-7c5e-48a5-8639-bba25abc8a06"
+ ],
+ "illustration_id": "8089dd2d-e099-447b-8718-a29a0b5e35d6",
+ "border_color": "borderless",
+ "frame": "2015",
+ "frame_effects": [
+  "inverted"
+ ],
+ "security_stamp": "oval",
+ "full_art": false,
+ "textless": false,
+ "booster": false,
+ "story_spotlight": false,
+ "promo_types": [
+  "boosterfun"
+ ],
+ "edhrec_rank": 46,
+ "prices": {
+  "usd": null,
+  "usd_foil": null,
+  "usd_etched": null,
+  "eur": null,
+  "eur_foil": null,
+  "tix": null
+ },
+ "related_uris": {
+  "gatherer": "https://gatherer.wizards.com/Pages/Card/Details.aspx?multiverseid=632705&printed=true",
+  "tcgplayer_infinite_articles": "https://partner.tcgplayer.com/c/4931599/1830156/21018?subId1=api&trafcat=tcgplayer.com%2Fsearch%2Farticles&u=https%3A%2F%2Fwww.tcgplayer.com%2Fsearch%2Farticles%3FproductLineName%3Dmagic%26q%3DRhystic%2BStudy",
+  "tcgplayer_infinite_decks": "https://partner.tcgplayer.com/c/4931599/1830156/21018?subId1=api&trafcat=tcgplayer.com%2Fsearch%2Fdecks&u=https%3A%2F%2Fwww.tcgplayer.com%2Fsearch%2Fdecks%3FproductLineName%3Dmagic%26q%3DRhystic%2BStudy",
+  "edhrec": "https://edhrec.com/route/?cc=Rhystic+Study"
+ },
+ "purchase_uris": {
+  "tcgplayer": "https://partner.tcgplayer.com/c/4931599/1830156/21018?subId1=api&u=https%3A%2F%2Fwww.tcgplayer.com%2Fsearch%2Fmagic%2Fproduct%3FproductLineName%3Dmagic%26q%3DRhystic%2BStudy%26view%3Dgrid",
+  "cardmarket": "https://www.cardmarket.com/en/Magic/Products/Search?referrer=scryfall&searchString=Rhystic+Study&utm_campaign=card_prices&utm_medium=text&utm_source=scryfall",
+  "cardhoarder": "https://www.cardhoarder.com/cards?affiliate_id=scryfall&data%5Bsearch%5D=Rhystic+Study&ref=card-profile&utm_campaign=affiliate&utm_medium=card&utm_source=scryfall"
+ }
+}
