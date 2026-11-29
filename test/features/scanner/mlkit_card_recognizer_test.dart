@@ -737,6 +737,44 @@ void main() {
       expect(recognizer.health, RecognizerHealth.ok);
     });
 
+    test('OCR bloccato (nessuna risposta) → avviso; Riprova ricrea il '
+        'riconoscitore e riparte', () async {
+      final created = <_ScriptedReader>[];
+      final r = MlKitCardRecognizer(
+        catalog: FakeCatalogRepository(),
+        frameSource: source,
+        textReaderFactory: () {
+          final rd = _ScriptedReader([_rhysticText]);
+          // Il primo non risponde mai.
+          if (created.isEmpty) rd.gate = Completer<void>();
+          created.add(rd);
+          return rd;
+        },
+        minFrameInterval: const Duration(milliseconds: 300),
+        timingLogs: false,
+        clock: () => now,
+      );
+      addTearDown(r.dispose);
+      final got = <RecognizedCard>[];
+      final s = r.recognitions.listen(got.add);
+      addTearDown(s.cancel);
+      await r.start();
+      await frames(10);
+      expect(created.single.reads, 1);
+      expect(r.health, RecognizerHealth.ok);
+      await frames(10);
+      r.checkHealth();
+      expect(r.health, RecognizerHealth.textRecognitionFailing);
+      await r.stop();
+      await r.start();
+      expect(created.first.closed, isTrue);
+      await frames(2);
+      await pumpEventQueue();
+      expect(created, hasLength(2));
+      expect(r.health, RecognizerHealth.ok);
+      expect(got, hasLength(1));
+    });
+
     test(
       'Riprova (stop + start) dopo errori OCR: riconoscitore nuovo',
       () async {

@@ -84,6 +84,23 @@ void main() {
     final t0 = DateTime(2026, 11, 29, 10);
     Duration ms(int v) => Duration(milliseconds: v);
 
+    test('OCR che non risponde per 6 s → textRecognitionFailing', () {
+      final m = RecognizerHealthMonitor()..start(t0);
+      m
+        ..frameArrived(t0.add(ms(100)))
+        ..ocrStarted(t0.add(ms(100)));
+      // OCR lento ma non bloccato: nessun avviso.
+      for (var i = 1; i <= 5; i++) {
+        m.frameArrived(t0.add(Duration(seconds: i)));
+        expect(m.health, RecognizerHealth.ok);
+      }
+      m.frameArrived(t0.add(ms(6200)));
+      expect(m.health, RecognizerHealth.textRecognitionFailing);
+      // Finalmente risponde: si riprende.
+      m.ocrSucceeded(t0.add(ms(6300)));
+      expect(m.health, RecognizerHealth.ok);
+    });
+
     test('stream lento ad avviarsi: i 3 s contano dal suo avvio', () {
       final m = RecognizerHealthMonitor()..start(t0);
       m.streamStarted(t0.add(ms(2500)));

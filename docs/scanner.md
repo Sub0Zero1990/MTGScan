@@ -169,14 +169,14 @@ le carte sono state viste.
 
 | Stato | Quando | Motivo mostrato |
 |---|---|---|
-| `textRecognitionFailing` | 5 errori OCR di fila, oppure ≥ 2 di fila e nessuna lettura riuscita da 3 s | "Il riconoscimento del testo non riesce a leggere le immagini della fotocamera." |
+| `textRecognitionFailing` | 5 errori OCR di fila, oppure ≥ 2 di fila e nessuna lettura riuscita da 3 s, oppure una lettura in corso da 6 s (OCR bloccato, né risultato né errore) | "Il riconoscimento del testo non riesce a leggere le immagini della fotocamera." |
 | `unsupportedFrames` | 5 frame di fila non convertibili in `InputImage` | "La fotocamera invia immagini in un formato che il riconoscimento non sa leggere." |
 | `noFrames` | nessun frame dalla fotocamera per 3 s dall'avvio dello stream o dall'ultimo frame (controllo ogni secondo) | "La fotocamera non sta inviando immagini." |
 
 Gli errori isolati restano silenziosi (solo `debugPrint`, limitato). L'avviso
 sparisce da solo al primo frame letto; **Riprova** fa `stop` + `start` del
-recognizer (riapre la fotocamera e, dopo errori OCR, ricrea il
-`TextRecognizer` di ML Kit). Allo `stop` lo stato torna `ok`.
+recognizer (riapre la fotocamera e, dopo errori OCR o un OCR bloccato,
+ricrea il `TextRecognizer` di ML Kit). Allo `stop` lo stato torna `ok`.
 
 ### Guida dell'inquadratura
 

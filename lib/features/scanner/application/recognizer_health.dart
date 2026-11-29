@@ -7,7 +7,9 @@ import '../../../core/domain/domain.dart';
 /// - `noFrames`: nessun frame dalla fotocamera per [noFramesAfter];
 /// - `unsupportedFrames`: [errorThreshold] frame di fila non convertibili;
 /// - `textRecognitionFailing`: [errorThreshold] errori OCR di fila, oppure
-///   almeno due di fila e nessuna lettura riuscita da [failingAfter].
+///   almeno due di fila e nessuna lettura riuscita da [failingAfter],
+///   oppure una lettura in corso da più di [ocrTimeout] (OCR bloccato: non
+///   risponde né con un risultato né con un errore).
 ///
 /// Puro Dart: il tempo arriva dal chiamante.
 class RecognizerHealthMonitor {
@@ -15,17 +17,20 @@ class RecognizerHealthMonitor {
     this.errorThreshold = 5,
     this.failingAfter = const Duration(seconds: 3),
     this.noFramesAfter = const Duration(seconds: 3),
+    this.ocrTimeout = const Duration(seconds: 6),
   });
 
   final int errorThreshold;
   final Duration failingAfter;
   final Duration noFramesAfter;
+  final Duration ocrTimeout;
 
   RecognizerHealth _health = RecognizerHealth.ok;
   bool _running = false;
   DateTime? _startedAt;
   DateTime? _lastFrameAt;
   DateTime? _lastOcrSuccessAt;
+  DateTime? _ocrStartedAt;
   int _conversionErrors = 0;
   int _ocrErrors = 0;
 
@@ -40,6 +45,7 @@ class RecognizerHealthMonitor {
     _startedAt = at;
     _lastFrameAt = null;
     _lastOcrSuccessAt = null;
+    _ocrStartedAt = null;
     _conversionErrors = 0;
     _ocrErrors = 0;
     return _set(RecognizerHealth.ok);
@@ -56,6 +62,7 @@ class RecognizerHealthMonitor {
   /// Recognizer fermo: sempre `ok`.
   bool stop() {
     _running = false;
+    _ocrStartedAt = null;
     return _set(RecognizerHealth.ok);
   }
 
@@ -75,13 +82,21 @@ class RecognizerHealthMonitor {
     return _evaluate(at);
   }
 
+  /// Una lettura OCR è partita (finisce con [ocrSucceeded] o [ocrFailed]).
+  bool ocrStarted(DateTime at) {
+    _ocrStartedAt = at;
+    return _evaluate(at);
+  }
+
   bool ocrSucceeded(DateTime at) {
+    _ocrStartedAt = null;
     _ocrErrors = 0;
     _lastOcrSuccessAt = at;
     return _evaluate(at);
   }
 
   bool ocrFailed(DateTime at) {
+    _ocrStartedAt = null;
     _ocrErrors++;
     return _evaluate(at);
   }
@@ -101,7 +116,10 @@ class RecognizerHealthMonitor {
     }
     final lastGood = _lastOcrSuccessAt ?? _startedAt;
     final stale = lastGood != null && at.difference(lastGood) >= failingAfter;
-    if (_ocrErrors >= errorThreshold || (_ocrErrors >= 2 && stale)) {
+    final ocrStartedAt = _ocrStartedAt;
+    final hung =
+        ocrStartedAt != null && at.difference(ocrStartedAt) >= ocrTimeout;
+    if (_ocrErrors >= errorThreshold || (_ocrErrors >= 2 && stale) || hung) {
       return _set(RecognizerHealth.textRecognitionFailing);
     }
     return _set(RecognizerHealth.ok);

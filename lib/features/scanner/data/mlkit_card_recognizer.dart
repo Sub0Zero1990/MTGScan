@@ -236,6 +236,10 @@ class MlKitCardRecognizer implements CameraCardRecognizer {
   }
 
   void _report(bool changed) {
+    // OCR guasto (errori o bloccato): "Riprova" ricrea il riconoscitore.
+    if (_monitor.health == RecognizerHealth.textRecognitionFailing) {
+      _recreateReader = true;
+    }
     if (changed && !_healthController.isClosed) {
       _healthController.add(_monitor.health);
     }
@@ -289,6 +293,7 @@ class MlKitCardRecognizer implements CameraCardRecognizer {
     try {
       final OcrFrame frame;
       try {
+        _report(_monitor.ocrStarted(_clock()));
         frame = await _textReader.read(withExtraRotation(image, offset));
       } on Object catch (e, st) {
         if (!current()) return;
@@ -354,7 +359,6 @@ class MlKitCardRecognizer implements CameraCardRecognizer {
     if (n == 1 || n % 20 == 0) {
       debugPrint('MlKitCardRecognizer: OCR fallito ($n di fila) $e\n$st');
     }
-    if (!_monitor.health.isOk) _recreateReader = true;
   }
 
   /// Risolve in parallelo le carte accettate nello stesso frame e le
