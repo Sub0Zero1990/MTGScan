@@ -138,17 +138,48 @@ class CardNameIndex {
     return entry.oracleName;
   }
 
-  /// Miglior match con punteggio ≥ [minScore], oppure `null`.
+  /// Distacco minimo dal secondo nome perché un match sia "sicuro".
+  static const double ambiguityMargin = 0.05;
+
+  /// Match "sicuro" per la risoluzione automatica (import mazzi, IA, OCR),
+  /// oppure `null`: un nome sbagliato risolto con sicurezza è peggio di
+  /// nessun match.
+  ///
+  /// Rispetto a [search] il punteggio non premia l'autocompletamento
+  /// (`Sol` non diventa `Soliton`, `Teferi` non diventa `Teferi's Imp`):
+  /// conta la somiglianza del nome intero, oppure un prefisso lungo che copre
+  /// buona parte del nome (titolo troncato dall'OCR). Se il secondo nome
+  /// (con una prima faccia diversa) è entro [ambiguityMargin], il match è
+  /// ambiguo e non viene restituito.
   NameMatch? best(String query, {double minScore = confidentThreshold}) {
-    final results = search(query, limit: 1, minScore: minScore);
-    return results.isEmpty ? null : results.first;
+    final results = search(
+      query,
+      limit: 5,
+      minScore: minScore - ambiguityMargin,
+      strict: true,
+    );
+    if (results.isEmpty) return null;
+    final top = results.first;
+    if (top.score < minScore) return null;
+    if (top.score >= 1) return top;
+    final topKey = cardNameKey(top.oracleName);
+    for (final other in results.skip(1)) {
+      if (cardNameKey(other.oracleName) == topKey) continue;
+      if (top.score - other.score < ambiguityMargin) return null;
+      break;
+    }
+    return top;
   }
 
   /// Nomi più simili a [query], uno per nome oracle, il migliore per primo.
+  ///
+  /// Con [strict] si usa il punteggio di [best] (senza bonus di
+  /// autocompletamento).
   List<NameMatch> search(
     String query, {
     int limit = 10,
     double minScore = suggestThreshold,
+    bool strict = false,
   }) {
     final q = normalizeCardName(query);
     if (q.isEmpty || _keys.isEmpty || limit <= 0) return const [];
@@ -194,7 +225,11 @@ class CardNameIndex {
 
     if (exact != null) consider(exact, 1);
     for (final c in candidates.take(_maxCandidates)) {
-      consider(_keyEntry[c.key], _score(q, _keys[c.key], c.dice));
+      final key = _keys[c.key];
+      consider(
+        _keyEntry[c.key],
+        strict ? _strictScore(q, key, c.dice) : _score(q, key, c.dice),
+      );
     }
 
     final results = bestByOracle.values.toList()..sort(_compare);
@@ -238,6 +273,24 @@ class CardNameIndex {
       final head = key.substring(0, q.length);
       final partial = 1 - weightedEditDistance(q, head) / q.length;
       score = math.max(score, 0.82 * partial * (0.9 + 0.1 * ratio));
+    }
+    return score.clamp(0, 0.999);
+  }
+
+  /// Punteggio per i match sicuri: nome intero con errori, oppure prefisso
+  /// lungo (≥ 8 caratteri e ≥ 60% del nome) con pochi errori.
+  static double _strictScore(String q, String key, double dice) {
+    if (q == key) return 1;
+    final maxLen = math.max(q.length, key.length);
+    final whole = 1 - weightedEditDistance(q, key) / maxLen;
+    var score = 0.8 * whole + 0.2 * dice;
+    final ratio = q.length / key.length;
+    if (q.length >= 8 && key.length > q.length && ratio >= 0.6) {
+      final head = key.substring(0, q.length);
+      final partial = 1 - weightedEditDistance(q, head) / q.length;
+      // Gli errori pesano doppio sul prefisso: a parità di refusi vince il
+      // nome intero ("Mountian" → Mountain, non Mountain Goat).
+      score = math.max(score, partial * partial * (0.75 + 0.25 * ratio));
     }
     return score.clamp(0, 0.999);
   }

@@ -139,6 +139,34 @@ void main() {
       expect(p.oracleName, 'Rhystic Study');
     });
 
+    test('numero con zeri iniziali (come stampato sulla carta)', () async {
+      server.get('/cards/wot/25/en', 'card_wot_25.json');
+      final p = await repo.printBySetAndNumber('wot', '025');
+      expect(p!.scryfallId, _rhysticWot25);
+      expect(server.to('/cards/wot/025/en'), isEmpty);
+    });
+
+    test(
+      'dati Cardmarket copiati solo se la stampa EN è la stessa carta',
+      () async {
+        final other = fixture('card_isd_51_dfc.json')
+          ..['set'] = 'wot'
+          ..['collector_number'] = '25';
+        server
+          ..get('/cards/wot/25/it', 'card_wot_25_it.json')
+          ..post('/cards/collection', listOf([other]));
+
+        final p = await repo.printBySetAndNumber(
+          'wot',
+          '25',
+          language: CardLanguage.it,
+        );
+        expect(p!.printedName, 'Studio Ristico');
+        expect(p.cardmarketId, isNull);
+        expect(p.priceEur, isNull);
+      },
+    );
+
     test('carta inesistente → null', () async {
       server
         ..get('/cards/wot/9999/en', 'error_not_found.json')
@@ -379,6 +407,38 @@ void main() {
       },
     );
 
+    test('primo avvio offline: l\'indice si riscarica appena possibile, '
+        'senza riavvio', () async {
+      server.offline = true;
+      expect(await repo.suggestNames('so'), isEmpty);
+      final attempts = server.to('/catalog/card-names').length;
+
+      // Entro un minuto nessun nuovo tentativo.
+      server.offline = false;
+      now = now.add(const Duration(seconds: 30));
+      expect(await repo.suggestNames('so'), isEmpty);
+      expect(repo.backgroundRefresh, isNull);
+      expect(server.to('/catalog/card-names'), hasLength(attempts));
+
+      now = now.add(const Duration(minutes: 1));
+      await repo.suggestNames('so');
+      await repo.backgroundRefresh;
+      expect(server.to('/catalog/card-names'), hasLength(attempts + 1));
+      expect((await repo.suggestNames('Rhystic Studv')).first, 'Rhystic Study');
+    });
+
+    test('indice completo (> 5000 nomi) costruito in un isolate', () async {
+      final names = [
+        for (var i = 0; i < 6000; i++) 'Token Card $i',
+        'Rhystic Study',
+      ];
+      server.on('GET', '/catalog/card-names', [
+        FakeReply(200, {'object': 'catalog', 'data': names}),
+      ]);
+      expect((await repo.suggestNames('Rhystic Studv')).first, 'Rhystic Study');
+      expect(await repo.isKnownCardName('Token Card 5999'), isTrue);
+    });
+
     test('isKnownCardName: solo nomi oracle esatti', () async {
       expect(await repo.isKnownCardName('Rhystic Study'), isTrue);
       expect(await repo.isKnownCardName('rhystic study'), isTrue);
@@ -544,6 +604,29 @@ void main() {
         expect(server.to('/cards/collection'), hasLength(1));
       },
     );
+
+    test('nome parziale o ambiguo: nessuna carta "indovinata"', () async {
+      server
+        ..post(
+          '/cards/collection',
+          listOf(
+            [],
+            notFound: [
+              {'name': 'Lightning'},
+            ],
+          ),
+        )
+        ..get(
+          '/cards/named',
+          'error_ambiguous.json',
+          query: {'fuzzy': 'Lightning'},
+        );
+
+      expect(await repo.resolveNames(['Lightning']), isEmpty);
+      expect(await repo.bestPrintForName('Lightning'), isNull);
+      // Una sola collection: il fuzzy locale non ha proposto nulla.
+      expect(server.to('/cards/collection'), hasLength(1));
+    });
 
     test('offline: stampe scadute dalla cache, le altre assenti', () async {
       await repo.refreshNameIndex();

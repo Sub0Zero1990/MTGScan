@@ -79,17 +79,20 @@ class TokenBucket {
   }
 
   Future<void> _take() async {
-    final blockedFor = _blockedUntilUs - _now().inMicroseconds;
-    if (blockedFor > 0) {
-      await sleep(Duration(microseconds: blockedFor));
-      // Il credito riparte da zero alla fine della pausa.
-      _lastUs = _now().inMicroseconds;
-    }
-    _refill();
     final cost = interval.inMicroseconds;
-    if (_creditUs < cost) {
-      await sleep(Duration(microseconds: cost - _creditUs));
+    // Si ricontrolla dopo ogni attesa: un `pauseFor` (429) può arrivare
+    // mentre questa richiesta aspetta il gettone.
+    while (true) {
+      final blockedFor = _blockedUntilUs - _now().inMicroseconds;
+      if (blockedFor > 0) {
+        await sleep(Duration(microseconds: blockedFor));
+        // Il credito riparte da zero alla fine della pausa.
+        _lastUs = _now().inMicroseconds;
+        continue;
+      }
       _refill();
+      if (_creditUs >= cost) break;
+      await sleep(Duration(microseconds: cost - _creditUs));
     }
     _creditUs = (_creditUs - cost).clamp(0, _maxCreditUs);
   }

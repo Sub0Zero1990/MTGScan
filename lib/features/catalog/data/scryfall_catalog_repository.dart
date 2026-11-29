@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:isolate';
 
 import 'package:meta/meta.dart';
 
@@ -134,8 +135,21 @@ class ScryfallCatalogRepository implements CatalogRepository {
     CardLanguage? language,
   }) async {
     final set = setCode.trim().toLowerCase();
-    final number = collectorNumber.trim();
-    if (set.isEmpty || number.isEmpty) return null;
+    final raw = collectorNumber.trim();
+    if (set.isEmpty || raw.isEmpty) return null;
+    // Sulle carte il numero è spesso stampato con zeri iniziali ("025/281")
+    // ma Scryfall usa "25" (con "025" risponde 404, verificato).
+    final number = raw.replaceFirst(RegExp(r'^0+(?=\d)'), '');
+    final found = await _printBySetAndNumber(set, number, language);
+    if (found != null || number == raw) return found;
+    return _printBySetAndNumber(set, raw, language);
+  }
+
+  Future<CardPrint?> _printBySetAndNumber(
+    String set,
+    String number,
+    CardLanguage? language,
+  ) async {
     final lang = language ?? CardLanguage.en;
 
     final cached = await _dao.printBySetAndNumber(set, number, lang);
@@ -158,7 +172,7 @@ class ScryfallCatalogRepository implements CatalogRepository {
       }
       if (lang != CardLanguage.en) {
         // Stampa non disponibile in quella lingua: ripiego sull'inglese.
-        return printBySetAndNumber(set, number, language: CardLanguage.en);
+        return _printBySetAndNumber(set, number, CardLanguage.en);
       }
       if (language == null) {
         // Set senza stampa inglese (es. solo giapponese): lingua di default.
@@ -393,7 +407,7 @@ class ScryfallCatalogRepository implements CatalogRepository {
     if (names.isEmpty) return;
     await _dao.replaceOracleNames(names);
     await settings.setString(nameIndexUpdatedAtKey, _now.toIso8601String());
-    _nameIndex = _buildIndex(await _dao.allNames());
+    _nameIndex = await _buildIndex(await _dao.allNames());
   }
 
   Future<bool> _nameIndexIsFresh() async {
@@ -408,15 +422,34 @@ class ScryfallCatalogRepository implements CatalogRepository {
   /// c'è); se è scaduto lo aggiorna in background.
   Future<CardNameIndex> _index() async {
     final ready = _nameIndex;
-    if (ready != null) return ready;
+    if (ready != null) {
+      if (ready.oracleCount == 0) _retryMissingIndex();
+      return ready;
+    }
     return _indexLoading ??= _loadIndex().whenComplete(() {
       _indexLoading = null;
     });
   }
 
+  /// Ultimo tentativo di scaricare l'indice quando non ce n'è uno.
+  DateTime? _lastIndexAttempt;
+
+  /// Indice mai scaricato (es. primo avvio offline): nuovo tentativo in
+  /// background, al massimo uno al minuto, invece di aspettare il riavvio.
+  void _retryMissingIndex() {
+    final last = _lastIndexAttempt;
+    if (_refreshing != null ||
+        (last != null && _now.difference(last) < const Duration(minutes: 1))) {
+      return;
+    }
+    _lastIndexAttempt = _now;
+    unawaited(refreshNameIndex().catchError((Object _) {}));
+  }
+
   Future<CardNameIndex> _loadIndex() async {
-    _nameIndex = _buildIndex(await _dao.allNames());
+    _nameIndex = await _buildIndex(await _dao.allNames());
     if (!await _nameIndexIsFresh()) {
+      _lastIndexAttempt = _now;
       final hasOracleNames = _nameIndex!.oracleCount > 0;
       final refresh = refreshNameIndex().catchError((Object _) {});
       if (!hasOracleNames) {
@@ -428,14 +461,23 @@ class ScryfallCatalogRepository implements CatalogRepository {
     return _nameIndex!;
   }
 
-  static CardNameIndex _buildIndex(List<CardNameRow> rows) => CardNameIndex([
-    for (final r in rows)
-      NameIndexEntry(
-        name: r.name,
-        oracleName: r.oracleName ?? r.name,
-        lang: r.lang,
-      ),
-  ]);
+  /// Sopra questa soglia l'indice si costruisce in un isolate: con i ~36k
+  /// nomi di `catalog/card-names` la costruzione richiede centinaia di
+  /// millisecondi e bloccherebbe l'interfaccia.
+  static const _isolateBuildThreshold = 5000;
+
+  static Future<CardNameIndex> _buildIndex(List<CardNameRow> rows) async {
+    final entries = [
+      for (final r in rows)
+        NameIndexEntry(
+          name: r.name,
+          oracleName: r.oracleName ?? r.name,
+          lang: r.lang,
+        ),
+    ];
+    if (entries.length < _isolateBuildThreshold) return CardNameIndex(entries);
+    return Isolate.run(() => CardNameIndex(entries));
+  }
 
   Future<String?> _oracleNameFor(String name) async =>
       (await _index()).exactOracleName(name);
@@ -578,11 +620,23 @@ class ScryfallCatalogRepository implements CatalogRepository {
     }
     return [
       for (final p in prints)
-        if (lacks(p) && english[key(p.setCode, p.collectorNumber)] != null)
+        if (lacks(p) &&
+            _sameCard(p, english[key(p.setCode, p.collectorNumber)]))
           _copyMarketData(p, english[key(p.setCode, p.collectorNumber)]!)
         else
           p,
     ];
+  }
+
+  /// La stampa inglese con lo stesso set e numero è la stessa carta (stesso
+  /// `oracle_id`, o almeno lo stesso nome oracle): altrimenti i dati
+  /// Cardmarket non si copiano.
+  static bool _sameCard(CardPrint target, CardPrint? en) {
+    if (en == null) return false;
+    if (target.oracleId != null && en.oracleId != null) {
+      return target.oracleId == en.oracleId;
+    }
+    return target.oracleName == en.oracleName;
   }
 
   static CardPrint _copyMarketData(CardPrint target, CardPrint en) =>

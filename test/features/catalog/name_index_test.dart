@@ -92,6 +92,74 @@ void main() {
     expect(second.score, lessThan(CardNameIndex.confidentThreshold));
   });
 
+  group('best: un match sbagliato è peggio di nessun match', () {
+    // Nomi reali che condividono prefissi o parole.
+    final small = CardNameIndex(
+      [
+        'Sol Ring',
+        'Soliton',
+        'Solarion',
+        'Lightning Bolt',
+        'Lightning Axe',
+        'Lightning Blow',
+        'Boltfire',
+        'Bolt Bend',
+        'Jace Beleren',
+        "Jace's Ruse",
+        "Teferi's Imp",
+        'Teferi, Hero of Dominaria',
+        'Study',
+        'Study Hall',
+        'Rhystic Study',
+        'Rhystic Tutor',
+        'Elvish Bard',
+        'Elvish Mystic',
+        "There // They're // Their",
+        'The End',
+        'Swords to Plowshares',
+        'Llanowar Elves',
+        'Llanowar Elite',
+        'Mountain',
+        'Mountain // Mountain',
+        'Mountain Goat',
+        "Atraxa's Fall",
+        'Atraxa, Grand Unifier',
+      ].map(NameIndexEntry.oracle),
+    );
+
+    const ambiguousOrPartial = [
+      'Sol',
+      'Lightning',
+      'Bolt',
+      'Jace',
+      'Teferi',
+      'Elvish',
+      'the',
+      'Atraxa',
+      'Rhystic',
+      'Llanowar Elf',
+    ];
+    for (final q in ambiguousOrPartial) {
+      test('"$q" → nessun match sicuro', () {
+        expect(small.best(q), isNull, reason: '${small.search(q, limit: 3)}');
+      });
+    }
+
+    const confident = {
+      'Rhystic Studv': 'Rhystic Study',
+      'Lightning Bo1t': 'Lightning Bolt',
+      'Mountian': 'Mountain',
+      'Swords to Plow': 'Swords to Plowshares',
+      'Study': 'Study',
+      'Atraxa Grand Unifer': 'Atraxa, Grand Unifier',
+    };
+    for (final MapEntry(key: q, value: expected) in confident.entries) {
+      test('"$q" → $expected (sicuro)', () {
+        expect(small.best(q)?.oracleName, expected);
+      });
+    }
+  });
+
   test('autocompletamento: prefisso → nomi che iniziano così', () {
     final results = index.search('rhys', limit: 5);
     expect(results.map((r) => r.oracleName), contains('Rhystic Study'));

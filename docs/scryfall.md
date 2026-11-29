@@ -83,6 +83,16 @@ rate limiter, per tutta l'app). Chi deve chiamare Scryfall direttamente
    per i titoli troncati.
 4. Un risultato per nome oracle; a parità prima i nomi oracle, poi i più
    corti. Soglie: 0,5 per i suggerimenti, 0,8 per la risoluzione automatica.
+5. Risoluzione automatica (`best`, usata da `bestPrintForName` e
+   `resolveNames`): un nome sbagliato risolto con sicurezza è peggio di
+   nessun match. Il punteggio non dà bonus di autocompletamento (conta il
+   nome intero, oppure un prefisso di almeno 8 caratteri che copre ≥ 60%
+   del nome, con gli errori pesati doppio) e il match è scartato se il
+   secondo nome con prima faccia diversa è entro 0,05. Così `Sol`,
+   `Lightning`, `Teferi`, `Atraxa`, `Rhystic` non diventano `Soliton`,
+   `Lightning Axe`, `Teferi's Imp`, `Atraxa's Fall`, `Rhystic Study`
+   (passano a `cards/named?fuzzy`, che risponde `ambiguous`), mentre
+   `Rhystic Studv`, `Mountian`, `Swords to Plow` restano risolti.
 
 Verifica sul catalogo completo (35.667 nomi, 2026-11-29): tutti i casi dei
 test (`Rhystic Studv`, `Rhyst1c 5tudy`, `Smothering Tlthe`, `Swords t0
@@ -152,8 +162,13 @@ corpo reale di un 400 (ricopiato a mano).
 
 ## Limiti noti
 
-- L'indice dei nomi si costruisce nell'isolate principale (~0,5 s in debug
-  per 35k nomi, al primo uso della sessione).
+- L'indice dei nomi (≥ 5000 nomi) si costruisce in un isolate
+  (`Isolate.run`, ~0,6 s in debug per 35k nomi); occupa circa 10–30 MB di
+  heap. Una ricerca costa ~10 ms (JIT) sull'isolate principale.
+- Se al primo avvio l'indice non si scarica (offline), si riprova in
+  background al massimo una volta al minuto.
+- `printBySetAndNumber` toglie gli zeri iniziali del numero (`025` → `25`,
+  Scryfall risponde 404 a `025`), con ripiego sul numero originale.
 - I nomi stampati entrano nell'indice solo quando una stampa in quella
   lingua viene scaricata (o tramite `cards/named?fuzzy`).
 - `printsOfName` memorizza in memoria l'elenco completo delle stampe; dopo un

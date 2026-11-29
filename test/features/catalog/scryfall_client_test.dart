@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mtg_scanner/features/catalog/data/scryfall/rate_limiter.dart';
 import 'package:mtg_scanner/features/catalog/data/scryfall/scryfall_client.dart';
@@ -350,6 +352,48 @@ void main() {
       )..pauseFor(const Duration(seconds: 30));
       await bucket.acquire();
       expect(time.now(), greaterThanOrEqualTo(const Duration(seconds: 30)));
+    });
+
+    test('pauseFor durante l\'attesa di un gettone vale anche per chi è '
+        'già in coda', () async {
+      // Orologio manuale: le attese finiscono solo quando il test lo decide.
+      var nowUs = 0;
+      final waits = <(Duration, Completer<void>)>[];
+      Future<void> sleep(Duration d) {
+        final c = Completer<void>();
+        waits.add((d, c));
+        return c.future;
+      }
+
+      void wakeAll() {
+        for (final (d, c) in [...waits]) {
+          waits.remove((d, c));
+          nowUs += d.inMicroseconds;
+          c.complete();
+        }
+      }
+
+      final bucket = TokenBucket(
+        interval: const Duration(milliseconds: 100),
+        now: () => Duration(microseconds: nowUs),
+        sleep: sleep,
+      );
+      await bucket.acquire();
+      var second = false;
+      unawaited(bucket.acquire().then((_) => second = true));
+      await pumpEventQueue();
+      expect(waits, hasLength(1)); // in attesa del gettone (100 ms)
+
+      // Arriva un 429 mentre la seconda richiesta aspetta.
+      bucket.pauseFor(const Duration(seconds: 30));
+      wakeAll();
+      await pumpEventQueue();
+      expect(second, isFalse, reason: 'non deve partire durante la pausa');
+      while (!second) {
+        wakeAll();
+        await pumpEventQueue();
+      }
+      expect(nowUs, greaterThanOrEqualTo(30 * 1000 * 1000));
     });
 
     test('client: search/named/collection a 2/s, il resto a 10/s', () async {
