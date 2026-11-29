@@ -49,4 +49,57 @@ class SettingsL10nIt extends SettingsL10n {
 
   @override
   String get settingsNotConnected => 'Non collegato';
+
+  @override
+  String get settingsUserName => 'Il tuo nome';
+
+  @override
+  String get settingsUserNameHint => 'Per il saluto in Home';
+
+  @override
+  String get settingsUserNameDialogTitle => 'Come ti chiami?';
+
+  @override
+  String get settingsUserNameSave => 'Salva';
+
+  @override
+  String get settingsUserNameCancel => 'Annulla';
+
+  @override
+  String get settingsSectionPrices => 'Prezzi';
+
+  @override
+  String get settingsPriceGuide => 'Listino prezzi Cardmarket';
+
+  @override
+  String get settingsPriceGuideNever => 'Mai scaricato';
+
+  @override
+  String settingsPriceGuideUpdated(String date) {
+    return 'Aggiornato il $date';
+  }
+
+  @override
+  String get settingsPriceGuideFailed => 'Ultimo tentativo non riuscito';
+
+  @override
+  String get settingsPriceGuideRefresh => 'Aggiorna ora';
+
+  @override
+  String get settingsPriceGuideRefreshed => 'Listino prezzi aggiornato';
+
+  @override
+  String get settingsPriceGuideNotModified =>
+      'Il listino prezzi è già aggiornato';
+
+  @override
+  String get settingsPriceGuideRefreshFailed =>
+      'Aggiornamento non riuscito. Controlla la connessione.';
+
+  @override
+  String get settingsMobileData => 'Consenti download su rete mobile';
+
+  @override
+  String get settingsMobileDataHint =>
+      'Il listino (circa 27 MB) si aggiorna da solo una volta al giorno, di norma solo con il Wi-Fi.';
 }

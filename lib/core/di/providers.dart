@@ -6,6 +6,7 @@
 library;
 
 export 'ai_providers.dart';
+export 'app_providers.dart';
 export 'catalog_providers.dart';
 export 'core_providers.dart';
 export 'deck_providers.dart';

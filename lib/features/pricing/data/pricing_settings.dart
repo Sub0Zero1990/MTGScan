@@ -17,6 +17,11 @@ abstract final class PricingSettingsKeys {
   /// JSON di [PriceGuideMeta].
   static const priceGuide = 'pricing.priceGuide';
 
+  /// `true` se il price guide (~27 MB) può essere scaricato in automatico
+  /// anche sulla rete mobile (default: solo Wi-Fi). Il pulsante
+  /// "Aggiorna ora" delle Impostazioni scarica comunque.
+  static const priceGuideOnMobileData = 'pricing.priceGuideOnMobileData';
+
   /// Versione dei default della tabella commissioni già applicata
   /// (vedi `DriftFeeCalculator`).
   static const feesDefaultsVersion = 'pricing.feesDefaultsVersion';
@@ -150,8 +155,15 @@ class PricingSettings {
 
   // --- Price guide ---------------------------------------------------------
 
-  Future<PriceGuideMeta> priceGuideMeta() async {
-    final raw = await _store.getString(PricingSettingsKeys.priceGuide);
+  Future<PriceGuideMeta> priceGuideMeta() async => _parsePriceGuideMeta(
+    await _store.getString(PricingSettingsKeys.priceGuide),
+  );
+
+  Stream<PriceGuideMeta> watchPriceGuideMeta() => _store
+      .watchString(PricingSettingsKeys.priceGuide)
+      .map(_parsePriceGuideMeta);
+
+  static PriceGuideMeta _parsePriceGuideMeta(String? raw) {
     if (raw == null || raw.isEmpty) return const PriceGuideMeta();
     try {
       final json = jsonDecode(raw);
@@ -167,6 +179,22 @@ class PricingSettings {
     PricingSettingsKeys.priceGuide,
     jsonEncode(meta.toJson()),
   );
+
+  /// Download automatico del price guide anche su rete mobile (default no).
+  Future<bool> priceGuideOnMobileData() async =>
+      await _store.getString(PricingSettingsKeys.priceGuideOnMobileData) ==
+      'true';
+
+  Stream<bool> watchPriceGuideOnMobileData() => _store
+      .watchString(PricingSettingsKeys.priceGuideOnMobileData)
+      .map((v) => v == 'true')
+      .distinct();
+
+  Future<void> savePriceGuideOnMobileData({required bool allowed}) =>
+      _store.setString(
+        PricingSettingsKeys.priceGuideOnMobileData,
+        allowed ? 'true' : 'false',
+      );
 
   // --- Default commissioni -------------------------------------------------
 

@@ -171,6 +171,102 @@ abstract class SettingsL10n {
   /// In it, this message translates to:
   /// **'Non collegato'**
   String get settingsNotConnected;
+
+  /// No description provided for @settingsUserName.
+  ///
+  /// In it, this message translates to:
+  /// **'Il tuo nome'**
+  String get settingsUserName;
+
+  /// No description provided for @settingsUserNameHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Per il saluto in Home'**
+  String get settingsUserNameHint;
+
+  /// No description provided for @settingsUserNameDialogTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Come ti chiami?'**
+  String get settingsUserNameDialogTitle;
+
+  /// No description provided for @settingsUserNameSave.
+  ///
+  /// In it, this message translates to:
+  /// **'Salva'**
+  String get settingsUserNameSave;
+
+  /// No description provided for @settingsUserNameCancel.
+  ///
+  /// In it, this message translates to:
+  /// **'Annulla'**
+  String get settingsUserNameCancel;
+
+  /// No description provided for @settingsSectionPrices.
+  ///
+  /// In it, this message translates to:
+  /// **'Prezzi'**
+  String get settingsSectionPrices;
+
+  /// No description provided for @settingsPriceGuide.
+  ///
+  /// In it, this message translates to:
+  /// **'Listino prezzi Cardmarket'**
+  String get settingsPriceGuide;
+
+  /// No description provided for @settingsPriceGuideNever.
+  ///
+  /// In it, this message translates to:
+  /// **'Mai scaricato'**
+  String get settingsPriceGuideNever;
+
+  /// No description provided for @settingsPriceGuideUpdated.
+  ///
+  /// In it, this message translates to:
+  /// **'Aggiornato il {date}'**
+  String settingsPriceGuideUpdated(String date);
+
+  /// No description provided for @settingsPriceGuideFailed.
+  ///
+  /// In it, this message translates to:
+  /// **'Ultimo tentativo non riuscito'**
+  String get settingsPriceGuideFailed;
+
+  /// No description provided for @settingsPriceGuideRefresh.
+  ///
+  /// In it, this message translates to:
+  /// **'Aggiorna ora'**
+  String get settingsPriceGuideRefresh;
+
+  /// No description provided for @settingsPriceGuideRefreshed.
+  ///
+  /// In it, this message translates to:
+  /// **'Listino prezzi aggiornato'**
+  String get settingsPriceGuideRefreshed;
+
+  /// No description provided for @settingsPriceGuideNotModified.
+  ///
+  /// In it, this message translates to:
+  /// **'Il listino prezzi è già aggiornato'**
+  String get settingsPriceGuideNotModified;
+
+  /// No description provided for @settingsPriceGuideRefreshFailed.
+  ///
+  /// In it, this message translates to:
+  /// **'Aggiornamento non riuscito. Controlla la connessione.'**
+  String get settingsPriceGuideRefreshFailed;
+
+  /// No description provided for @settingsMobileData.
+  ///
+  /// In it, this message translates to:
+  /// **'Consenti download su rete mobile'**
+  String get settingsMobileData;
+
+  /// No description provided for @settingsMobileDataHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Il listino (circa 27 MB) si aggiorna da solo una volta al giorno, di norma solo con il Wi-Fi.'**
+  String get settingsMobileDataHint;
 }
 
 class _SettingsL10nDelegate extends LocalizationsDelegate<SettingsL10n> {

@@ -9,6 +9,7 @@ import 'package:mtg_scanner/core/db/app_database.dart';
 import 'package:mtg_scanner/core/di/providers.dart';
 import 'package:mtg_scanner/core/fakes/fakes.dart';
 import 'package:mtg_scanner/core/l10n/delegates.dart';
+import 'package:mtg_scanner/core/platform/network_status.dart';
 import 'package:mtg_scanner/core/router/app_router.dart';
 import 'package:mtg_scanner/core/theme/app_theme.dart';
 
@@ -17,8 +18,10 @@ export 'package:flutter_riverpod/misc.dart' show Override;
 /// Database Drift in memoria (richiede libsqlite3 sulla macchina di test).
 AppDatabase createTestDatabase() => AppDatabase(NativeDatabase.memory());
 
-/// Override di base per i test: DB in memoria, orologio fisso e recognizer
-/// senza timer. I provider non elencati usano i fake di default.
+/// Override di base per i test: DB in memoria, orologio fisso, recognizer
+/// senza timer, rete Wi-Fi finta e nessun servizio in background (polling
+/// ordini, price guide). I servizi dei contratti sono decisi da
+/// [fakeServiceOverrides] (default) o dal grafo reale (`fakeServices: false`).
 List<Override> baseTestOverrides({AppDatabase? database, DateTime? now}) => [
   appDatabaseProvider.overrideWith((ref) {
     final db = database ?? createTestDatabase();
@@ -31,6 +34,8 @@ List<Override> baseTestOverrides({AppDatabase? database, DateTime? now}) => [
     ref.onDispose(r.dispose);
     return r;
   }),
+  networkStatusProvider.overrideWithValue(FixedNetworkStatus()),
+  backgroundServicesProvider.overrideWith((ref) {}),
 ];
 
 /// Override che forzano **tutti** i servizi dei contratti sui fake di WP0

@@ -18,6 +18,10 @@ enum PriceGuideRefreshOutcome {
 
   /// Price guide scaricato e importato.
   updated,
+
+  /// Aggiornamento automatico rimandato: la rete attuale non lo consente
+  /// (rete mobile senza il permesso dell'utente, oppure nessuna rete).
+  deferred,
 }
 
 /// Scarica il price guide Cardmarket e lo importa in
@@ -31,6 +35,7 @@ class PriceGuideUpdater {
     required this._client,
     required this._clock,
     this.policy = const PriceGuideRefreshPolicy(),
+    this.automaticDownloadAllowed,
     this.batchSize = 2000,
     this.shrinkGuardMinRows = 1000,
   });
@@ -41,6 +46,12 @@ class PriceGuideUpdater {
   final DateTime Function() _clock;
   final PriceGuideRefreshPolicy policy;
   final int batchSize;
+
+  /// Controllo della rete per gli aggiornamenti **automatici** (non
+  /// `force`): il file pesa ~27 MB, quindi di default solo su Wi-Fi (vedi
+  /// `priceGuideDownloadAllowed` in `lib/core/di/pricing_providers.dart`).
+  /// `null` = sempre consentito.
+  final Future<bool> Function()? automaticDownloadAllowed;
 
   /// Sotto questo numero di righe in tabella il controllo "file troppo
   /// piccolo" di [ingest] non si applica.
@@ -64,6 +75,17 @@ class PriceGuideUpdater {
       force: force,
     )) {
       return PriceGuideRefreshOutcome.skipped;
+    }
+    final allowed = automaticDownloadAllowed;
+    if (!force && allowed != null) {
+      var ok = false;
+      try {
+        ok = await allowed();
+      } on Object {
+        ok = false;
+      }
+      // Nessun tentativo registrato: appena c'è il Wi-Fi si riprova.
+      if (!ok) return PriceGuideRefreshOutcome.deferred;
     }
     try {
       // Richiesta condizionale solo se la tabella contiene davvero il file.

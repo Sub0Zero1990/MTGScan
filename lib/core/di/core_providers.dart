@@ -4,25 +4,34 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../contracts/contracts.dart';
 import '../db/app_database.dart';
 import '../db/database_connection.dart';
-import '../fakes/fakes.dart';
+import '../platform/drift_settings_store.dart';
+import '../platform/flutter_secure_store.dart';
+import '../platform/network_status.dart';
 
 /// Orologio iniettabile (override nei test per date deterministiche).
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
-/// Database Drift su file. Nei test: override con
-/// `AppDatabase(NativeDatabase.memory())`.
+/// Database Drift su file (`mtg_scanner.sqlite`, in un isolate di
+/// `drift_flutter`). L'app reale parte **vuota**: niente dati demo. Nei
+/// test: override con `AppDatabase(NativeDatabase.memory())`.
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
   final db = AppDatabase(openAppDatabaseConnection());
   ref.onDispose(db.close);
   return db;
 });
 
-/// Token e chiavi cifrate.
-/// WP-H: sostituire con `FlutterSecureStore()` (lib/core/platform/).
-final secureStoreProvider = Provider<SecureStore>((ref) => FakeSecureStore());
+/// Token e chiavi cifrate (Keystore / Keychain). Nei test: `FakeSecureStore`.
+final secureStoreProvider = Provider<SecureStore>(
+  (ref) => FlutterSecureStore(),
+);
 
-/// Impostazioni chiave/valore.
-/// WP-H: sostituire con `DriftSettingsStore(ref.watch(appDatabaseProvider))`.
+/// Impostazioni chiave/valore sulla tabella `app_settings`.
 final settingsStoreProvider = Provider<SettingsStore>(
-  (ref) => FakeSettingsStore({SettingsKeys.userName: DemoData.userName}),
+  (ref) => DriftSettingsStore(ref.watch(appDatabaseProvider)),
+);
+
+/// Tipo di rete (Wi-Fi / mobile) per i download pesanti. Nei test
+/// `baseTestOverrides()` usa `FixedNetworkStatus` (Wi-Fi).
+final networkStatusProvider = Provider<NetworkStatus>(
+  (ref) => ConnectivityNetworkStatus(),
 );
