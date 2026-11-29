@@ -1,0 +1,240 @@
+import '../../../core/contracts/contracts.dart';
+import '../../../core/domain/domain.dart';
+import '../../../core/utils/text.dart';
+import 'scan_stabilizer.dart';
+
+/// Trasforma una lettura OCR stabilizzata in stampe candidate usando il
+/// [CatalogRepository]:
+///
+/// 1. **set + numero (+ lingua)** → `printBySetAndNumber`; se l'OCR ha
+///    confuso cifre e lettere nel codice del set (`W0T`), prova le varianti
+///    che esistono nell'elenco dei set; senza la stampa nella lingua letta
+///    ripiega sulla stampa senza lingua (la lingua fisica resta quella letta);
+/// 2. **nome fuzzy** (`suggestNames`, accetta anche nomi stampati non
+///    inglesi) → `printsOfName`, ordinate mettendo prima quelle compatibili
+///    con set/numero letti;
+/// 3. se titolo e set/numero indicano carte diverse vince il titolo (il
+///    numero è la parte più fragile della lettura) con confidenza bassa.
+class CardResolver {
+  CardResolver(
+    this._catalog, {
+    DateTime Function()? clock,
+    this.maxCandidates = 8,
+  }) : _clock = clock ?? DateTime.now;
+
+  final CatalogRepository _catalog;
+  final DateTime Function() _clock;
+  final int maxCandidates;
+
+  Future<Set<String>>? _setCodes;
+
+  Future<RecognizedCard> resolve(OcrReading reading) async {
+    final bySet = await _bySetAndNumber(reading);
+    final title = reading.title;
+    final titleMatches =
+        bySet == null || title == null || _matchesTitle(bySet, title);
+
+    if (bySet != null && titleMatches) {
+      final others = await _safe(
+        () => _catalog.printsOfName(bySet.oracleName),
+        const <CardPrint>[],
+      );
+      return _result(reading, [
+        bySet,
+        ...others,
+      ], confidence: title == null ? 0.85 : 0.95);
+    }
+
+    final byName = title == null ? const <CardPrint>[] : await _byName(reading);
+    if (byName.isNotEmpty) {
+      // Con set/numero contraddetti dal titolo la stampa del set resta in
+      // fondo alle candidate.
+      return _result(
+        reading,
+        [...byName, ?bySet],
+        confidence: bySet != null
+            ? 0.6
+            : (_narrowedBy(reading, byName.first) ? 0.8 : 0.7),
+      );
+    }
+    if (bySet != null) {
+      return _result(reading, [bySet], confidence: 0.6);
+    }
+    return RecognizedCard(reading: reading, recognizedAt: _clock());
+  }
+
+  RecognizedCard _result(
+    OcrReading reading,
+    List<CardPrint> prints, {
+    required double confidence,
+  }) {
+    final seen = <String>{};
+    final candidates = [
+      for (final p in prints)
+        if (seen.add(p.scryfallId)) p,
+    ].take(maxCandidates).toList();
+    return RecognizedCard(
+      reading: reading,
+      best: candidates.first,
+      candidates: candidates,
+      confidence: confidence,
+      recognizedAt: _clock(),
+    );
+  }
+
+  // ------------------------------------------------------------ set+numero
+
+  Future<CardPrint?> _bySetAndNumber(OcrReading r) async {
+    final set = r.setCode;
+    final number = r.collectorNumber;
+    if (set == null || number == null) return null;
+    for (final code in await setCodeVariants(set)) {
+      final found = await _lookup(code, number, r.language);
+      if (found != null) return found;
+    }
+    return null;
+  }
+
+  Future<CardPrint?> _lookup(
+    String set,
+    String number,
+    CardLanguage? language,
+  ) async {
+    if (language != null) {
+      final localized = await _safe(
+        () => _catalog.printBySetAndNumber(set, number, language: language),
+        null,
+      );
+      if (localized != null) return localized;
+    }
+    return _safe(() => _catalog.printBySetAndNumber(set, number), null);
+  }
+
+  /// Codici set da provare: quello letto e le varianti con le confusioni
+  /// OCR (`0`↔`o`, `1`↔`i`/`l`, `5`↔`s`, `8`↔`b`, `2`↔`z`). Se l'elenco dei
+  /// set è disponibile, solo quelli esistenti (il letto per primo).
+  Future<List<String>> setCodeVariants(String setCode) async {
+    final read = setCode.toLowerCase();
+    final variants = _variants(read);
+    final known = await (_setCodes ??= _loadSetCodes());
+    if (known.isEmpty) return variants.take(4).toList();
+    final existing = variants.where(known.contains).toList();
+    // Se nessuna variante esiste (set nuovo non ancora in elenco) si prova
+    // comunque quello letto.
+    return existing.isEmpty ? [read] : existing;
+  }
+
+  Future<Set<String>> _loadSetCodes() async {
+    final sets = await _safe(_catalog.sets, const <MtgSet>[]);
+    return {for (final s in sets) s.code.toLowerCase()};
+  }
+
+  static const Map<String, List<String>> _confusions = {
+    '0': ['o'],
+    'o': ['0'],
+    '1': ['i', 'l'],
+    'i': ['1'],
+    'l': ['1', 'i'],
+    '5': ['s'],
+    's': ['5'],
+    '8': ['b'],
+    'b': ['8'],
+    '2': ['z'],
+    'z': ['2'],
+  };
+
+  static List<String> _variants(String code) {
+    var out = <String>[''];
+    for (final ch in code.split('')) {
+      final options = [ch, ...?_confusions[ch]];
+      out = [
+        for (final prefix in out)
+          for (final o in options) '$prefix$o',
+      ];
+      if (out.length > 64) out = out.take(64).toList();
+    }
+    // Il codice letto per primo, poi per numero di sostituzioni.
+    int changes(String v) {
+      var n = 0;
+      for (var i = 0; i < v.length; i++) {
+        if (v[i] != code[i]) n++;
+      }
+      return n;
+    }
+
+    out.sort((a, b) => changes(a).compareTo(changes(b)));
+    return out;
+  }
+
+  // ------------------------------------------------------------------ nome
+
+  Future<List<CardPrint>> _byName(OcrReading r) async {
+    final names = await _safe(
+      () => _catalog.suggestNames(r.title!, limit: 3),
+      const <String>[],
+    );
+    if (names.isEmpty) return const [];
+    final name = names.first;
+    var prints = const <CardPrint>[];
+    if (r.language != null) {
+      prints = await _safe(
+        () => _catalog.printsOfName(name, language: r.language),
+        const <CardPrint>[],
+      );
+    }
+    if (prints.isEmpty) {
+      prints = await _safe(
+        () => _catalog.printsOfName(name),
+        const <CardPrint>[],
+      );
+    }
+    if (prints.isEmpty) {
+      final best = await _safe(
+        () => _catalog.bestPrintForName(name, language: r.language),
+        null,
+      );
+      prints = [?best];
+    }
+    final ranked = [...prints];
+    // Ordinamento stabile: prima le stampe compatibili con set/numero.
+    int score(CardPrint p) =>
+        (r.setCode != null && p.setCode == r.setCode!.toLowerCase() ? 2 : 0) +
+        (r.collectorNumber != null && p.collectorNumber == r.collectorNumber
+            ? 1
+            : 0);
+    final indexed = ranked.asMap().entries.toList()
+      ..sort((a, b) {
+        final s = score(b.value).compareTo(score(a.value));
+        return s != 0 ? s : a.key.compareTo(b.key);
+      });
+    return [for (final e in indexed) e.value];
+  }
+
+  static bool _narrowedBy(OcrReading r, CardPrint p) =>
+      (r.setCode != null && p.setCode == r.setCode!.toLowerCase()) ||
+      (r.collectorNumber != null && p.collectorNumber == r.collectorNumber);
+
+  static bool _matchesTitle(CardPrint p, String title) {
+    final t = normalizeCardName(title);
+    for (final name in [p.oracleName, ?p.printedName]) {
+      final n = normalizeCardName(name);
+      if (n.isEmpty) continue;
+      // Carte doppie: basta la prima faccia.
+      final front = normalizeCardName(name.split('//').first);
+      if (ScanStabilizer.titlesSimilar(n, t) ||
+          ScanStabilizer.titlesSimilar(front, t)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Gli errori del catalogo (rete, 404) non devono fermare lo scanner.
+  static Future<T> _safe<T>(Future<T> Function() call, T fallback) async {
+    try {
+      return await call();
+    } on Object {
+      return fallback;
+    }
+  }
+}
