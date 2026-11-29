@@ -156,6 +156,31 @@ void main() {
     expect(meta.lastAttempt, clock.now);
   });
 
+  test('file molto più piccolo del precedente: nessuna eliminazione', () async {
+    String guide(int count, double trend) =>
+        '{"version":1,"priceGuides":['
+        '${[for (var i = 1; i <= count; i++) '{"idProduct":$i,"idCategory":1,"trend":$trend}'].join(',')}'
+        ']}';
+    body = guide(1200, 1.5);
+    await updater.refresh();
+    expect(await dao.guideRowCount(), 1200);
+
+    // Un file valido ma con meno della metà dei prodotti (risposta parziale
+    // o errata): si aggiornano i prezzi presenti, le altre righe restano.
+    clock.advance(const Duration(days: 1));
+    body = guide(500, 2);
+    expect(await updater.refresh(), PriceGuideRefreshOutcome.updated);
+    expect(await dao.guideRowCount(), 1200);
+    expect((await dao.guideRow(1))!.trend, const Money(200));
+    expect((await dao.guideRow(1200))!.trend, const Money(150));
+
+    // Con almeno metà dei prodotti i prodotti spariti vengono eliminati.
+    clock.advance(const Duration(days: 1));
+    body = guide(700, 3);
+    expect(await updater.refresh(), PriceGuideRefreshOutcome.updated);
+    expect(await dao.guideRowCount(), 700);
+  });
+
   test('file senza prodotti Magic: errore, tabella non svuotata', () async {
     await updater.refresh();
     clock.advance(const Duration(days: 1));

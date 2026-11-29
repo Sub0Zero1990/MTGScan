@@ -79,7 +79,10 @@ prodotto senza prezzi e uno di categoria 19).
   l'import con `FormatException`.
 - Scrittura a blocchi da 2.000 righe (`batch` Drift); a fine import si
   eliminano le righe non toccate (prodotti spariti). Un file senza prodotti
-  Magic è considerato un errore e non svuota la tabella.
+  Magic è considerato un errore e non svuota la tabella. Un file valido ma
+  con meno della metà dei prodotti già in tabella (con almeno 1.000 righe)
+  aggiorna i prezzi presenti senza eliminare gli altri (risposta parziale o
+  errata).
 - Misura sul file reale (desktop Linux): parsing 0,8 s, parsing + import in
   SQLite 5 s.
 
@@ -153,7 +156,9 @@ Il tetto Cardmarket di 100 € per articolo non è rappresentabile
 (richiesta in `docs/requests/D.md`). Si stima la vendita diretta
 CardTrader, non CardTrader Zero (7,3%).
 
-Tutto è modificabile in **Impostazioni › Commissioni**, con "Ripristina
+Tutto è modificabile in **Impostazioni › Commissioni** (percentuale
+0–50%, quota fissa e minimo 0–100 €: valori oltre sono rifiutati come
+probabili errori di battitura), con "Ripristina
 valori consigliati" (= `kPublicFeeTable` e i default sotto).
 
 ## 4. Moltiplicatori per condizione

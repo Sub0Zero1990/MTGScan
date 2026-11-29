@@ -120,6 +120,25 @@ void main() {
     expect(await fees.currentTable(), FeeTable.defaults);
   });
 
+  testWidgets('valori assurdi: commissione > 50% o quota > 100 €', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.enterText(field('fee-cardtrader-percent'), '60');
+    await tester.enterText(field('fee-cardmarket-fixed'), '500');
+    await tester.pump();
+    expect(find.text('Valore non valido'), findsNWidgets(2));
+    await tester.enterText(field('fee-cardtrader-percent'), '50');
+    await tester.enterText(field('fee-cardmarket-fixed'), '100');
+    await tester.enterText(field('fee-cardmarket-minimum'), '100,01');
+    await tester.pump();
+    expect(find.text('Valore non valido'), findsOneWidget);
+    await tester.tap(find.text('Salva'));
+    await tester.pumpAndSettle();
+    expect(find.text('Correggi i valori evidenziati'), findsOneWidget);
+    expect(await fees.currentTable(), FeeTable.defaults);
+  });
+
   testWidgets('Ripristina valori consigliati (tariffe pubbliche)', (
     tester,
   ) async {

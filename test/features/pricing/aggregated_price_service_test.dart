@@ -107,6 +107,38 @@ void main() {
       expect(s.avgRecent, const Money(27057));
     });
 
+    test(
+      'foil senza prezzi foil nel price guide: mai i prezzi non foil',
+      () async {
+        // idProduct 16644 non ha chiavi -foil; 4694 ha trend-foil 0 e il
+        // resto null. Nessuna fonte foil → nessun prezzo.
+        cardTrader.quote = null;
+        for (final id in [16644, 4694]) {
+          final card = rhystic.copyWith(
+            scryfallId: 'no-foil-$id',
+            cardmarketId: id,
+            priceEur: const Money(500),
+            priceEurFoil: null,
+          );
+          final s = await service().snapshot(card, foil: true);
+          expect(s.low, isNull, reason: '$id');
+          expect(s.trend, isNull, reason: '$id');
+          expect(s.avgRecent, isNull, reason: '$id');
+          expect(s.reference, isNull, reason: '$id');
+          expect(s.marketplacePrices, isEmpty, reason: '$id');
+
+          // Con il prezzo foil di Scryfall il trend viene da lì.
+          final withScryfall = await service().snapshot(
+            card.copyWith(priceEurFoil: const Money(1234)),
+            foil: true,
+          );
+          expect(withScryfall.trend, const Money(1234), reason: '$id');
+          expect(withScryfall.low, isNull, reason: '$id');
+          expect(withScryfall.avgRecent, isNull, reason: '$id');
+        }
+      },
+    );
+
     test('moltiplicatore di condizione su tutti gli importi', () async {
       final s = await service().snapshot(
         rhystic,

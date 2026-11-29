@@ -32,6 +32,7 @@ class PriceGuideUpdater {
     required this._clock,
     this.policy = const PriceGuideRefreshPolicy(),
     this.batchSize = 2000,
+    this.shrinkGuardMinRows = 1000,
   });
 
   final PricingDao _dao;
@@ -40,6 +41,10 @@ class PriceGuideUpdater {
   final DateTime Function() _clock;
   final PriceGuideRefreshPolicy policy;
   final int batchSize;
+
+  /// Sotto questo numero di righe in tabella il controllo "file troppo
+  /// piccolo" di [ingest] non si applica.
+  final int shrinkGuardMinRows;
 
   Future<PriceGuideRefreshOutcome>? _running;
 
@@ -106,13 +111,17 @@ class PriceGuideUpdater {
   }
 
   /// Importa i blocchi di prodotti con `updatedAt = now`; a fine stream
-  /// elimina le righe più vecchie. Se lo stream fallisce (file troncato) le
+  /// elimina le righe più vecchie, ma solo se il nuovo file ha almeno metà
+  /// dei prodotti già in tabella (con almeno [shrinkGuardMinRows] righe): un
+  /// file valido ma molto più piccolo (risposta parziale o errata) aggiorna
+  /// i prezzi presenti senza cancellare gli altri. Se lo stream fallisce (file troncato) le
   /// righe vecchie restano: i dati sono comunque prezzi validi del giorno
   /// prima. Restituisce le righe importate.
   Future<int> ingest(
     Stream<List<PriceGuideEntry>> entries,
     DateTime now,
   ) async {
+    final previous = await _dao.guideRowCount();
     var pending = <CardmarketPriceGuideCompanion>[];
     var total = 0;
     await for (final chunk in entries) {
@@ -134,7 +143,8 @@ class PriceGuideUpdater {
     if (total == 0) {
       throw const FormatException('Price guide senza prodotti Magic');
     }
-    await _dao.deleteGuideRowsOlderThan(now);
+    final suspicious = previous >= shrinkGuardMinRows && total * 2 < previous;
+    if (!suspicious) await _dao.deleteGuideRowsOlderThan(now);
     return total;
   }
 }

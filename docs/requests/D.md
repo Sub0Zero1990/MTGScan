@@ -28,13 +28,34 @@ formula `fee = min(max(…, minFee), maxFee)`. Impatto oggi: solo copie sopra
 
 ## 3. `ValueStore.watch` (lib/core/utils/streams.dart): `.first` resta in sospeso
 
-Nei widget test (`testWidgets`, zona FakeAsync) `await
-fakePriceService.watchConditionMultipliers().first` non completa mai:
-`Stream.first` attende la cancellazione dell'abbonamento e l'`onCancel` di
-`ValueStore.watch` fa `await out.close()` su un controller che non ha più
-ascoltatori. In un `test()` normale invece completa. Proposta: in `onCancel`
-non attendere la chiusura (`unawaited(out.close())`). Workaround di WP-D:
-`firstValue()` in `lib/features/pricing/application/fee_settings_providers.dart`.
+Verificato dal revisore. In `testWidgets` (zona FakeAsync)
+`await store.watch().first` non completa mai, e nemmeno
+`subscription.cancel()`; in un `test()` normale o nell'app completano.
+Causa: `onCancel` è `async` (`await sub?.cancel(); await out.close();`).
+Le due future attese sono `Future._nullFuture` (già completate nella zona
+**radice**): il seguito di `await` viene programmato come microtask della
+zona radice, che FakeAsync non esegue finché il test non cede il controllo
+all'event loop reale (`tester.runAsync`). Il controller completa la
+cancellazione solo dopo la future di `onCancel`, e `Stream.first` attende la
+cancellazione prima di restituire il valore.
+
+**Correzione suggerita** (provata dal revisore in `testWidgets`): `onCancel`
+sincrono, senza restituire future:
+
+```dart
+onCancel: () {
+  final s = sub;
+  sub = null;
+  unawaited(s?.cancel());
+},
+```
+
+La sola `unawaited(out.close())` proposta in origine **non basta**:
+anche `await sub?.cancel()` (o `return sub?.cancel()`) lascia `.first` in
+sospeso. Chiudere `out` non serve (il consumatore ha già cancellato).
+Stessa revisione consigliata per `combineLatestList` (`onCancel` con
+`await s.cancel()` in ciclo). Workaround di WP-D: `firstValue()` in
+`lib/features/pricing/application/fee_settings_providers.dart`.
 
 ## 4. `DetailBackRow` dentro una `ListView` (lib/core/widgets)
 

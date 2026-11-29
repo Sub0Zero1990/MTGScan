@@ -40,6 +40,11 @@ class FeeSettingsScreen extends ConsumerWidget {
 /// Esempio di incasso usato per mostrare il netto sotto ogni marketplace.
 const Money _exampleGross = Money(1000);
 
+/// Limiti dei campi commissione: oltre sono quasi certamente errori di
+/// battitura (es. `500` invece di `5,00`).
+const int _maxFeePercentBp = 5000;
+const Money _maxFeeAmount = Money(10000);
+
 class _FeeSettingsForm extends ConsumerStatefulWidget {
   const _FeeSettingsForm({required this.initial});
 
@@ -124,12 +129,12 @@ class _FeeSettingsFormState extends ConsumerState<_FeeSettingsForm> {
   static Money? _money(TextEditingController c) {
     if (c.text.trim().isEmpty) return Money.zero;
     final m = Money.tryParse(c.text);
-    return m != null && !m.isNegative ? m : null;
+    return m != null && !m.isNegative && m <= _maxFeeAmount ? m : null;
   }
 
   MarketplaceFee? _feeOf(Marketplace m) {
     final c = _fees[m]!;
-    final percent = _percent(c.percent);
+    final percent = _percent(c.percent, max: _maxFeePercentBp);
     final fixed = _money(c.fixed);
     final minimum = _money(c.minimum);
     if (percent == null || fixed == null || minimum == null) return null;
@@ -238,7 +243,9 @@ class _FeeSettingsFormState extends ConsumerState<_FeeSettingsForm> {
                       label: l10n.feesPercent,
                       controller: _fees[m]!.percent,
                       suffix: '%',
-                      valid: _percent(_fees[m]!.percent) != null,
+                      valid:
+                          _percent(_fees[m]!.percent, max: _maxFeePercentBp) !=
+                          null,
                       onChanged: changed,
                     ),
                     _NumberField(
