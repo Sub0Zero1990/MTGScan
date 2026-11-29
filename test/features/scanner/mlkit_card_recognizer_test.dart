@@ -129,8 +129,14 @@ class _ScriptedReader implements OcrTextReader {
     return OcrFrame.fromText(text);
   }
 
+  /// Se impostato, [close] resta in sospeso (riconoscitore bloccato).
+  Completer<void>? closeGate;
+
   @override
-  Future<void> close() async => closed = true;
+  Future<void> close() async {
+    closed = true;
+    if (closeGate != null) await closeGate!.future;
+  }
 }
 
 /// Resolver che resta in sospeso finché il test non completa [gate].
@@ -745,8 +751,12 @@ void main() {
         frameSource: source,
         textReaderFactory: () {
           final rd = _ScriptedReader([_rhysticText]);
-          // Il primo non risponde mai.
-          if (created.isEmpty) rd.gate = Completer<void>();
+          // Il primo non risponde mai, nemmeno alla chiusura.
+          if (created.isEmpty) {
+            rd
+              ..gate = Completer<void>()
+              ..closeGate = Completer<void>();
+          }
           created.add(rd);
           return rd;
         },

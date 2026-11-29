@@ -150,10 +150,14 @@ class MlKitCardRecognizer implements CameraCardRecognizer {
       _recreateReader = false;
       final old = _reader;
       _reader = null;
-      try {
-        await old?.close();
-      } on Object catch (e) {
-        debugPrint('MlKitCardRecognizer: chiusura OCR ($e)');
+      // Senza aspettare: un riconoscitore bloccato potrebbe non rispondere
+      // nemmeno alla chiusura, e la fotocamera non si riaprirebbe più.
+      if (old != null) {
+        unawaited(
+          Future.sync(old.close).catchError((Object e) {
+            debugPrint('MlKitCardRecognizer: chiusura OCR ($e)');
+          }),
+        );
       }
     }
     unawaited(_resolver.warmUp());
@@ -213,7 +217,11 @@ class MlKitCardRecognizer implements CameraCardRecognizer {
         await _stopNow();
       } finally {
         await _source.close();
-        await _reader?.close();
+        final reader = _reader;
+        if (reader != null) {
+          // Senza aspettare un riconoscitore bloccato (vedi [start]).
+          unawaited(Future.sync(reader.close).catchError((Object _) {}));
+        }
         await _controller.close();
         await _healthController.close();
       }
