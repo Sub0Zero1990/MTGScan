@@ -3,7 +3,6 @@
   "scannerCameraPreview": "Anteprima fotocamera",
   "scannerCardFramed": "Carta inquadrata",
   "scannerCardRecognized": "Carta riconosciuta",
-  "scannerPassNextCard": "Passa la prossima carta",
   "scannerModeSingle": "Singola",
   "scannerModeBurst": "Raffica",
   "scannerModeLot": "Lotto",
@@ -82,7 +81,20 @@
   "confirmSkip": "Salta",
   "confirmSave": "Conferma",
   "confirmDone": "Tutte le carte sono state confermate",
-  "scannerAimCard": "Inquadra la carta, riga in basso compresa",
+  "scannerAimCards": "Inquadra una o più carte",
+  "scannerCardsRecognized": "{count, plural, =1{Carta riconosciuta} other{{count} carte riconosciute}}",
+  "@scannerCardsRecognized": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scannerGroupDismiss": "Annulla",
+  "scannerOcrUnavailable": "Riconoscimento del testo non disponibile",
+  "scannerOcrFailing": "Il riconoscimento del testo non riesce a leggere le immagini della fotocamera.",
+  "scannerOcrUnsupportedFrames": "La fotocamera invia immagini in un formato che il riconoscimento non sa leggere.",
+  "scannerOcrNoFrames": "La fotocamera non sta inviando immagini.",
   "scannerAdded": "{name} aggiunta all'inventario",
   "@scannerAdded": {
     "placeholders": {

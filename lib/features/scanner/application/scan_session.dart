@@ -290,7 +290,9 @@ class ScanSession extends ChangeNotifier {
         rethrow;
       }
     }
-    return [for (final id in {...ids}) id];
+    return [
+      for (final id in {...ids}) id,
+    ];
   }
 
   /// Singola: scarta i risultati in attesa senza salvarli.

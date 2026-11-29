@@ -3,84 +3,85 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/domain/domain.dart';
 import '../../../../core/theme/app_theme.dart';
 
-/// Mirino con gli angoli gialli del mockup, nelle proporzioni di una carta
-/// (63 × 88). [child] (anteprima finta) viene disegnato dentro.
+/// Guida dell'inquadratura: quattro angoli gialli discreti ai bordi di
+/// tutta l'area della fotocamera. Non indica una zona: le carte vengono
+/// riconosciute ovunque nell'inquadratura, anche più d'una e in qualunque
+/// orientamento.
+///
+/// [child] (anteprima finta del recognizer di test/demo) viene disegnato al
+/// centro, nelle proporzioni di una carta (63 × 88).
 class Viewfinder extends StatelessWidget {
-  const Viewfinder({super.key, this.child, this.maxHeight = 344});
+  const Viewfinder({super.key, this.child, this.maxChildHeight = 344});
 
   final Widget? child;
-  final double maxHeight;
+  final double maxChildHeight;
 
   static const double cardAspectRatio = 63 / 88;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final height = (constraints.maxHeight - AppSpacing.xl).clamp(
-        0.0,
-        maxHeight,
-      );
-      final width = height * cardAspectRatio + 18;
-      return Center(
-        child: SizedBox(
-          width: width,
-          height: height,
-          child: CustomPaint(
-            foregroundPainter: const _CornersPainter(),
-            child: Padding(padding: const EdgeInsets.all(10), child: child),
+  Widget build(BuildContext context) => CustomPaint(
+    key: const ValueKey('scan-viewfinder'),
+    foregroundPainter: const _EdgeCornersPainter(),
+    child: child == null
+        ? const SizedBox.expand()
+        : LayoutBuilder(
+            builder: (context, constraints) {
+              final height = (constraints.maxHeight - AppSpacing.xxxl * 2)
+                  .clamp(0.0, maxChildHeight);
+              return Center(
+                child: SizedBox(
+                  width: height * cardAspectRatio,
+                  height: height,
+                  child: child,
+                ),
+              );
+            },
           ),
-        ),
-      );
-    },
   );
 }
 
-class _CornersPainter extends CustomPainter {
-  const _CornersPainter();
+class _EdgeCornersPainter extends CustomPainter {
+  const _EdgeCornersPainter();
 
-  static const double _length = 22;
-  static const double _radius = 10;
+  static const double _inset = AppSpacing.l;
+  static const double _length = 28;
+  static const double _radius = 12;
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = AppColors.accent
+      ..color = AppColors.accent.withValues(alpha: 0.75)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
+      ..strokeWidth = 2.5
       ..strokeCap = StrokeCap.round;
-    final w = size.width;
-    final h = size.height;
+    const l = _inset;
+    const t = _inset;
+    final r = size.width - _inset;
+    final b = size.height - _inset;
+    if (r - l < _length * 2 || b - t < _length * 2) return;
+    const radius = Radius.circular(_radius);
     // Ogni angolo: tratto verticale, curva, tratto orizzontale.
     final paths = [
       Path()
-        ..moveTo(0, _length)
-        ..lineTo(0, _radius)
-        ..arcToPoint(
-          const Offset(_radius, 0),
-          radius: const Radius.circular(_radius),
-        )
-        ..lineTo(_length, 0),
+        ..moveTo(l, t + _length)
+        ..lineTo(l, t + _radius)
+        ..arcToPoint(const Offset(l + _radius, t), radius: radius)
+        ..lineTo(l + _length, t),
       Path()
-        ..moveTo(w - _length, 0)
-        ..lineTo(w - _radius, 0)
-        ..arcToPoint(Offset(w, _radius), radius: const Radius.circular(_radius))
-        ..lineTo(w, _length),
+        ..moveTo(r - _length, t)
+        ..lineTo(r - _radius, t)
+        ..arcToPoint(Offset(r, t + _radius), radius: radius)
+        ..lineTo(r, t + _length),
       Path()
-        ..moveTo(w, h - _length)
-        ..lineTo(w, h - _radius)
-        ..arcToPoint(
-          Offset(w - _radius, h),
-          radius: const Radius.circular(_radius),
-        )
-        ..lineTo(w - _length, h),
+        ..moveTo(r, b - _length)
+        ..lineTo(r, b - _radius)
+        ..arcToPoint(Offset(r - _radius, b), radius: radius)
+        ..lineTo(r - _length, b),
       Path()
-        ..moveTo(_length, h)
-        ..lineTo(_radius, h)
-        ..arcToPoint(
-          Offset(0, h - _radius),
-          radius: const Radius.circular(_radius),
-        )
-        ..lineTo(0, h - _length),
+        ..moveTo(l + _length, b)
+        ..lineTo(l + _radius, b)
+        ..arcToPoint(Offset(l, b - _radius), radius: radius)
+        ..lineTo(l, b - _length),
     ];
     for (final p in paths) {
       canvas.drawPath(p, paint);
@@ -88,7 +89,7 @@ class _CornersPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _CornersPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _EdgeCornersPainter oldDelegate) => false;
 }
 
 /// Anteprima finta del mockup: una carta stilizzata con "Carta inquadrata",

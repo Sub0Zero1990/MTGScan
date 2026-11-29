@@ -86,6 +86,46 @@ void main() {
     );
   });
 
+  testWidgets('Scanner – Singola con più carte insieme', (tester) async {
+    usePhoneSurface(tester);
+    await pumpScannerApp(
+      tester,
+      initialLocation: AppRoutes.scan(),
+      overrides: [
+        recognizerOverride(recognizer),
+        inventoryRepositoryProvider.overrideWithValue(emptyInventory()),
+      ],
+    );
+    recognizer.emitAll([
+      DemoData.rhysticStudy,
+      DemoData.smotheringTithe,
+      DemoData.beastWithin,
+    ]);
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(ScannerScreen),
+      matchesGoldenFile('goldens/scanner_single_group.png'),
+    );
+  });
+
+  testWidgets('Scanner – avviso riconoscimento del testo', (tester) async {
+    usePhoneSurface(tester);
+    await pumpScannerApp(
+      tester,
+      initialLocation: AppRoutes.scan(),
+      overrides: [
+        recognizerOverride(recognizer),
+        inventoryRepositoryProvider.overrideWithValue(emptyInventory()),
+      ],
+    );
+    recognizer.setHealth(RecognizerHealth.textRecognitionFailing);
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(ScannerScreen),
+      matchesGoldenFile('goldens/scanner_ocr_warning.png'),
+    );
+  });
+
   testWidgets('Conferma carta – 3 di 14 (mockup p. 4)', (tester) async {
     final prints = [
       DemoData.solRing,

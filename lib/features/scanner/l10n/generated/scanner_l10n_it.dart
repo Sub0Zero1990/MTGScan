@@ -19,9 +19,6 @@ class ScannerL10nIt extends ScannerL10n {
   String get scannerCardRecognized => 'Carta riconosciuta';
 
   @override
-  String get scannerPassNextCard => 'Passa la prossima carta';
-
-  @override
   String get scannerModeSingle => 'Singola';
 
   @override
@@ -160,7 +157,36 @@ class ScannerL10nIt extends ScannerL10n {
   String get confirmDone => 'Tutte le carte sono state confermate';
 
   @override
-  String get scannerAimCard => 'Inquadra la carta, riga in basso compresa';
+  String get scannerAimCards => 'Inquadra una o più carte';
+
+  @override
+  String scannerCardsRecognized(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count carte riconosciute',
+      one: 'Carta riconosciuta',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get scannerGroupDismiss => 'Annulla';
+
+  @override
+  String get scannerOcrUnavailable =>
+      'Riconoscimento del testo non disponibile';
+
+  @override
+  String get scannerOcrFailing =>
+      'Il riconoscimento del testo non riesce a leggere le immagini della fotocamera.';
+
+  @override
+  String get scannerOcrUnsupportedFrames =>
+      'La fotocamera invia immagini in un formato che il riconoscimento non sa leggere.';
+
+  @override
+  String get scannerOcrNoFrames => 'La fotocamera non sta inviando immagini.';
 
   @override
   String scannerAdded(String name) {

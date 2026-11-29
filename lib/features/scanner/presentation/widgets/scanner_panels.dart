@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/domain/domain.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/widgets.dart';
@@ -138,6 +139,66 @@ class ScanResultSheet extends StatelessWidget {
   }
 }
 
+/// Una riga dei pannelli a lista: carta e prezzo (se già noto).
+typedef ScanPanelRow = ({CardPrint cardPrint, Money? price});
+
+/// Righe da carte aggiunte in Raffica/Lotto.
+List<ScanPanelRow> rowsOfEntries(List<ScannedEntry> entries) => [
+  for (final e in entries) (cardPrint: e.cardPrint, price: e.price),
+];
+
+/// Singola con più carte riconosciute insieme: elenco, totale e "Rivedi N
+/// carte" (Conferma carta "1 di N") o Annulla.
+class ScanGroupSheet extends StatelessWidget {
+  const ScanGroupSheet({
+    super.key,
+    required this.results,
+    required this.total,
+    required this.onDismiss,
+    required this.onReview,
+    this.busy = false,
+  });
+
+  final List<ScanResult> results;
+  final Money total;
+  final VoidCallback onDismiss;
+  final VoidCallback onReview;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = ScannerL10n.of(context);
+    return ScanListPanel(
+      key: const ValueKey('scan-group-sheet'),
+      title: l10n.scannerCardsRecognized(results.length),
+      summary: total.format(),
+      rows: [for (final r in results) (cardPrint: r.cardPrint, price: r.price)],
+      emptyText: '',
+      action: Row(
+        children: [
+          SizedBox(
+            width: 120,
+            child: SecondaryButton(
+              key: const ValueKey('scan-group-dismiss'),
+              label: l10n.scannerGroupDismiss,
+              onPressed: busy ? null : onDismiss,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.s),
+          Expanded(
+            child: PrimaryButton(
+              key: const ValueKey('scan-group-review'),
+              label: l10n.scannerReviewCards(results.length),
+              loading: busy,
+              onPressed: onReview,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Raffica ("In coda") e Lotto: intestazione con conteggio e totale, ultime
 /// carte aggiunte e azione opzionale (mockup p. 3).
 class ScanListPanel extends StatelessWidget {
@@ -145,7 +206,7 @@ class ScanListPanel extends StatelessWidget {
     super.key,
     required this.title,
     required this.summary,
-    required this.entries,
+    required this.rows,
     required this.emptyText,
     this.action,
     this.visibleRows = 3,
@@ -153,16 +214,16 @@ class ScanListPanel extends StatelessWidget {
 
   final String title;
   final String summary;
-  final List<ScannedEntry> entries;
+  final List<ScanPanelRow> rows;
   final String emptyText;
   final Widget? action;
   final int visibleRows;
 
   @override
   Widget build(BuildContext context) {
-    final shown = entries.length <= visibleRows
-        ? entries
-        : entries.sublist(entries.length - visibleRows);
+    final shown = rows.length <= visibleRows
+        ? rows
+        : rows.sublist(rows.length - visibleRows);
     return ScannerBottomPanel(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -205,7 +266,7 @@ class ScanListPanel extends StatelessWidget {
 class _EntryRow extends StatelessWidget {
   const _EntryRow({required this.entry, required this.divider});
 
-  final ScannedEntry entry;
+  final ScanPanelRow entry;
   final bool divider;
 
   @override
