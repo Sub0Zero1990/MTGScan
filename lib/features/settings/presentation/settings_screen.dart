@@ -222,9 +222,15 @@ class _PriceGuideRowState extends ConsumerState<_PriceGuideRow> {
       final outcome = await ref
           .read(priceGuideUpdaterProvider)
           .refresh(force: true);
-      message = outcome == PriceGuideRefreshOutcome.notModified
-          ? l10n.settingsPriceGuideNotModified
-          : l10n.settingsPriceGuideRefreshed;
+      // `skipped`/`deferred` solo se era già in corso un controllo
+      // automatico (le chiamate concorrenti condividono lo stesso).
+      message = switch (outcome) {
+        PriceGuideRefreshOutcome.updated => l10n.settingsPriceGuideRefreshed,
+        PriceGuideRefreshOutcome.notModified ||
+        PriceGuideRefreshOutcome.skipped => l10n.settingsPriceGuideNotModified,
+        PriceGuideRefreshOutcome.deferred =>
+          l10n.settingsPriceGuideRefreshFailed,
+      };
     } on Object {
       message = l10n.settingsPriceGuideRefreshFailed;
     }

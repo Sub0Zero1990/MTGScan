@@ -1,12 +1,15 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mtg_scanner/core/contracts/contracts.dart';
 import 'package:mtg_scanner/core/di/providers.dart';
 import 'package:mtg_scanner/core/router/routes.dart';
 import 'package:mtg_scanner/core/widgets/widgets.dart';
+import 'package:mtg_scanner/features/pricing/data/cardmarket_price_guide_client.dart';
 import 'package:mtg_scanner/features/pricing/data/pricing_settings.dart';
 
 import '../fakes/fakes.dart';
+import '../features/pricing/support.dart';
 
 void main() {
   testWidgets('hub: account, nome del saluto, price guide e rete mobile', (
@@ -104,5 +107,44 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('settings-user-name-save')));
     await tester.pumpAndSettle();
     expect((await settings.getString(SettingsKeys.userName)) != null, isFalse);
+  });
+
+  testWidgets('"Aggiorna ora" scarica il listino anche su rete mobile', (
+    tester,
+  ) async {
+    usePhoneSurface(tester);
+    final body = readPriceGuideFixture();
+    final http = FakeHttpAdapter(
+      (_) => chunkedBody(
+        body,
+        headers: {
+          'content-type': ['application/json'],
+        },
+      ),
+    );
+    await pumpTestApp(
+      tester,
+      initialLocation: AppRoutes.settings,
+      overrides: [
+        cardmarketPriceGuideClientProvider.overrideWithValue(
+          CardmarketPriceGuideClient(
+            Dio()
+              ..httpClientAdapter = http
+              ..transformer = SyncTransformer(),
+          ),
+        ),
+      ],
+    );
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('settings-mobile-data')),
+      200,
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('settings-price-guide-refresh')),
+    );
+    await tester.pumpAndSettle();
+    expect(http.requests, hasLength(1));
+    expect(find.text('Listino prezzi aggiornato'), findsOneWidget);
+    expect(find.textContaining('Aggiornato il '), findsOneWidget);
   });
 }
