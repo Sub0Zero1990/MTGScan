@@ -58,12 +58,53 @@ class PriceGuideUpdater {
   final int shrinkGuardMinRows;
 
   Future<PriceGuideRefreshOutcome>? _running;
+  bool _runningForced = false;
 
   /// Aggiorna se la [policy] lo consente (o se [force]). Chiamate
   /// concorrenti condividono lo stesso download. Gli errori (rete, file
   /// troncato) vengono registrati e rilanciati.
-  Future<PriceGuideRefreshOutcome> refresh({bool force = false}) =>
-      _running ??= _refresh(force: force).whenComplete(() => _running = null);
+  ///
+  /// Un [force] ("Aggiorna ora") arrivato durante un controllo automatico
+  /// ne attende la fine e, se quello non ha scaricato (saltato, rimandato
+  /// per la rete o fallito), scarica comunque: il download manuale non
+  /// dipende mai dalla politica né dal tipo di rete.
+  Future<PriceGuideRefreshOutcome> refresh({bool force = false}) {
+    final running = _running;
+    if (running != null && (_runningForced || !force)) return running;
+    if (running == null) return _track(_refresh(force: force), forced: force);
+    return _track(_forceAfter(running), forced: true);
+  }
+
+  Future<PriceGuideRefreshOutcome> _forceAfter(
+    Future<PriceGuideRefreshOutcome> automatic,
+  ) async {
+    try {
+      final outcome = await automatic;
+      if (outcome == PriceGuideRefreshOutcome.updated ||
+          outcome == PriceGuideRefreshOutcome.notModified) {
+        return outcome;
+      }
+    } on Object {
+      // Errore già registrato dal controllo automatico: si riprova.
+    }
+    return _refresh(force: true);
+  }
+
+  Future<PriceGuideRefreshOutcome> _track(
+    Future<PriceGuideRefreshOutcome> run, {
+    required bool forced,
+  }) {
+    late final Future<PriceGuideRefreshOutcome> tracked;
+    tracked = run.whenComplete(() {
+      if (identical(_running, tracked)) {
+        _running = null;
+        _runningForced = false;
+      }
+    });
+    _running = tracked;
+    _runningForced = forced;
+    return tracked;
+  }
 
   Future<PriceGuideRefreshOutcome> _refresh({required bool force}) async {
     final meta = await _settings.priceGuideMeta();

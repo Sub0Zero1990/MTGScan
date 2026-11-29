@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -113,6 +115,127 @@ void main() {
       expect(http.requests, hasLength(2));
     },
   );
+
+  group('"Aggiorna ora" con un controllo automatico in corso', () {
+    test('rimandato (rete mobile): scarica comunque', () async {
+      final gate = Completer<bool>();
+      final updater = PriceGuideUpdater(
+        dao: PricingDao(db),
+        settings: settings,
+        client: CardmarketPriceGuideClient(Dio()..httpClientAdapter = http),
+        clock: clock.call,
+        automaticDownloadAllowed: () => gate.future,
+      );
+      final auto = updater.refresh();
+      await pumpEventQueue();
+      final manual = updater.refresh(force: true);
+      gate.complete(false);
+      expect(await auto, PriceGuideRefreshOutcome.deferred);
+      expect(await manual, PriceGuideRefreshOutcome.updated);
+      expect(http.requests, hasLength(1));
+    });
+
+    test('saltato (già aggiornato oggi): scarica comunque', () async {
+      await settings.savePriceGuideMeta(
+        PriceGuideMeta(lastSuccess: clock.now, lastAttempt: clock.now),
+      );
+      network.kind = NetworkKind.unmetered;
+      final auto = updater.refresh();
+      final manual = updater.refresh(force: true);
+      expect(await auto, PriceGuideRefreshOutcome.skipped);
+      expect(await manual, PriceGuideRefreshOutcome.updated);
+      expect(http.requests, hasLength(1));
+    });
+
+    test('download automatico già partito: lo condivide', () async {
+      network.kind = NetworkKind.unmetered;
+      final results = await Future.wait([
+        updater.refresh(),
+        updater.refresh(force: true),
+        updater.refresh(),
+      ]);
+      expect(results, everyElement(PriceGuideRefreshOutcome.updated));
+      expect(http.requests, hasLength(1));
+    });
+
+    test('controllo automatico fallito: riprova il download', () async {
+      network.kind = NetworkKind.unmetered;
+      var calls = 0;
+      final failingOnce = FakeHttpAdapter((options) {
+        if (calls++ == 0) {
+          throw DioException.connectionError(
+            requestOptions: options,
+            reason: 'rete assente',
+          );
+        }
+        return chunkedBody(
+          readPriceGuideFixture(),
+          headers: {
+            'content-type': ['application/json'],
+          },
+        );
+      });
+      final updater = PriceGuideUpdater(
+        dao: PricingDao(db),
+        settings: settings,
+        client: CardmarketPriceGuideClient(
+          Dio()..httpClientAdapter = failingOnce,
+        ),
+        clock: clock.call,
+        automaticDownloadAllowed: () async => true,
+      );
+      final auto = updater.refresh();
+      final manual = updater.refresh(force: true);
+      await expectLater(auto, throwsA(isA<DioException>()));
+      expect(await manual, PriceGuideRefreshOutcome.updated);
+      expect(failingOnce.requests, hasLength(2));
+      expect((await settings.priceGuideMeta()).lastError, isNull);
+    });
+  });
+
+  test('controllo automatico che fallisce: nessuna eccezione, riprova al '
+      'cambio di rete solo dopo l\'attesa della politica', () async {
+    network.kind = NetworkKind.unmetered;
+    final failing = FakeHttpAdapter(
+      (options) => throw DioException.connectionError(
+        requestOptions: options,
+        reason: 'rete assente',
+      ),
+    );
+    final updater = PriceGuideUpdater(
+      dao: PricingDao(db),
+      settings: settings,
+      client: CardmarketPriceGuideClient(Dio()..httpClientAdapter = failing),
+      clock: clock.call,
+      automaticDownloadAllowed: () =>
+          priceGuideDownloadAllowed(network, settings),
+    );
+    final auto = PriceGuideAutoRefresh(
+      updater: updater,
+      network: network,
+      settings: settings,
+    );
+    expect(await auto.check(), isNull);
+    expect(failing.requests, hasLength(1));
+    expect((await settings.priceGuideMeta()).lastError, isNotNull);
+    // Subito dopo un errore la politica aspetta un'ora.
+    expect(await auto.check(), PriceGuideRefreshOutcome.skipped);
+    expect(failing.requests, hasLength(1));
+  });
+
+  test('stop(): niente più controlli ai cambi di rete', () async {
+    final auto = PriceGuideAutoRefresh(
+      updater: updater,
+      network: network,
+      settings: settings,
+    )..start();
+    await pumpEventQueue();
+    auto.stop();
+    network.kind = NetworkKind.unmetered;
+    await settings.savePriceGuideOnMobileData(allowed: true);
+    await pumpEventQueue();
+    expect(http.requests, isEmpty);
+  });
 
   test('tipo di rete da connectivity_plus', () {
     NetworkKind kind(List<ConnectivityResult> r) =>

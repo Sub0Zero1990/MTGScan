@@ -222,8 +222,9 @@ class _PriceGuideRowState extends ConsumerState<_PriceGuideRow> {
       final outcome = await ref
           .read(priceGuideUpdaterProvider)
           .refresh(force: true);
-      // `skipped`/`deferred` solo se era già in corso un controllo
-      // automatico (le chiamate concorrenti condividono lo stesso).
+      // Con `force` l'updater scarica sempre (anche se era in corso un
+      // controllo automatico): `skipped`/`deferred` non dovrebbero
+      // arrivare, restano gestiti per sicurezza.
       message = switch (outcome) {
         PriceGuideRefreshOutcome.updated => l10n.settingsPriceGuideRefreshed,
         PriceGuideRefreshOutcome.notModified ||
