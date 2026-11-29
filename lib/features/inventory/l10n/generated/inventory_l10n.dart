@@ -142,6 +142,12 @@ abstract class InventoryL10n {
   /// **'Nessuna carta trovata'**
   String get inventoryEmpty;
 
+  /// No description provided for @inventoryEmptyCollection.
+  ///
+  /// In it, this message translates to:
+  /// **'L\'inventario è vuoto. Tocca Scansiona per aggiungere le prime carte.'**
+  String get inventoryEmptyCollection;
+
   /// No description provided for @inventoryItemTitle.
   ///
   /// In it, this message translates to:
@@ -196,17 +202,149 @@ abstract class InventoryL10n {
   /// **'Eliminare questa carta dall\'inventario?'**
   String get inventoryItemDeleteConfirm;
 
+  /// No description provided for @inventoryItemNotFound.
+  ///
+  /// In it, this message translates to:
+  /// **'Questa carta non è più nell\'inventario.'**
+  String get inventoryItemNotFound;
+
+  /// No description provided for @inventoryItemPage.
+  ///
+  /// In it, this message translates to:
+  /// **'Pagina'**
+  String get inventoryItemPage;
+
+  /// No description provided for @inventoryItemPageHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessuna'**
+  String get inventoryItemPageHint;
+
+  /// No description provided for @inventoryItemDeck.
+  ///
+  /// In it, this message translates to:
+  /// **'Mazzo'**
+  String get inventoryItemDeck;
+
+  /// No description provided for @inventoryItemChooseDeck.
+  ///
+  /// In it, this message translates to:
+  /// **'In quale mazzo?'**
+  String get inventoryItemChooseDeck;
+
+  /// No description provided for @inventoryItemNoDecks.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessun mazzo: importane uno dalla sezione Mazzi.'**
+  String get inventoryItemNoDecks;
+
+  /// No description provided for @inventoryItemNotes.
+  ///
+  /// In it, this message translates to:
+  /// **'Note'**
+  String get inventoryItemNotes;
+
+  /// No description provided for @inventoryItemNotesHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Es. angolo rovinato'**
+  String get inventoryItemNotesHint;
+
+  /// No description provided for @inventoryItemPriceCustom.
+  ///
+  /// In it, this message translates to:
+  /// **'Prezzo personalizzato'**
+  String get inventoryItemPriceCustom;
+
+  /// No description provided for @inventoryItemPriceTrend.
+  ///
+  /// In it, this message translates to:
+  /// **'Trend di mercato'**
+  String get inventoryItemPriceTrend;
+
+  /// No description provided for @inventoryItemPriceNone.
+  ///
+  /// In it, this message translates to:
+  /// **'Prezzo non disponibile'**
+  String get inventoryItemPriceNone;
+
+  /// No description provided for @inventoryItemPrintLine.
+  ///
+  /// In it, this message translates to:
+  /// **'{set} · {setName} · n. {number}'**
+  String inventoryItemPrintLine(String set, String setName, String number);
+
+  /// No description provided for @inventoryItemSaved.
+  ///
+  /// In it, this message translates to:
+  /// **'Modifiche salvate'**
+  String get inventoryItemSaved;
+
+  /// No description provided for @inventoryItemDeleted.
+  ///
+  /// In it, this message translates to:
+  /// **'Carta eliminata'**
+  String get inventoryItemDeleted;
+
+  /// No description provided for @inventoryItemDecrease.
+  ///
+  /// In it, this message translates to:
+  /// **'Diminuisci'**
+  String get inventoryItemDecrease;
+
+  /// No description provided for @inventoryItemIncrease.
+  ///
+  /// In it, this message translates to:
+  /// **'Aumenta'**
+  String get inventoryItemIncrease;
+
   /// No description provided for @locationsTitle.
   ///
   /// In it, this message translates to:
   /// **'Posizioni'**
   String get locationsTitle;
 
+  /// No description provided for @locationsSelectTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Scegli la posizione'**
+  String get locationsSelectTitle;
+
   /// No description provided for @locationsAdd.
   ///
   /// In it, this message translates to:
   /// **'Aggiungi posizione'**
   String get locationsAdd;
+
+  /// No description provided for @locationsEdit.
+  ///
+  /// In it, this message translates to:
+  /// **'Modifica posizione'**
+  String get locationsEdit;
+
+  /// No description provided for @locationsEmpty.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessuna posizione. Aggiungi un binder o una scatola per ritrovare le tue carte.'**
+  String get locationsEmpty;
+
+  /// No description provided for @locationsName.
+  ///
+  /// In it, this message translates to:
+  /// **'Nome'**
+  String get locationsName;
+
+  /// No description provided for @locationsNameHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Es. Binder 3'**
+  String get locationsNameHint;
+
+  /// No description provided for @locationsKind.
+  ///
+  /// In it, this message translates to:
+  /// **'Tipo'**
+  String get locationsKind;
 
   /// No description provided for @locationsKindBinder.
   ///
@@ -232,11 +370,29 @@ abstract class InventoryL10n {
   /// **'Altro'**
   String get locationsKindOther;
 
+  /// No description provided for @locationsDeleteConfirm.
+  ///
+  /// In it, this message translates to:
+  /// **'Eliminare «{name}»? Le carte che contiene resteranno senza posizione.'**
+  String locationsDeleteConfirm(String name);
+
+  /// No description provided for @locationsSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'{kind} · {cards}'**
+  String locationsSubtitle(String kind, String cards);
+
   /// No description provided for @backupTitle.
   ///
   /// In it, this message translates to:
   /// **'Backup'**
   String get backupTitle;
+
+  /// No description provided for @backupDescription.
+  ///
+  /// In it, this message translates to:
+  /// **'Il backup è un file JSON con inventario, posizioni, mazzi, annunci, vendite e impostazioni. Catalogo e prezzi non sono inclusi: si riscaricano da soli. I token di CardTrader e OpenRouter non vengono mai esportati.'**
+  String get backupDescription;
 
   /// No description provided for @backupExport.
   ///
@@ -244,11 +400,23 @@ abstract class InventoryL10n {
   /// **'Esporta backup'**
   String get backupExport;
 
+  /// No description provided for @backupExportSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Condividi o salva il file JSON'**
+  String get backupExportSubtitle;
+
   /// No description provided for @backupImport.
   ///
   /// In it, this message translates to:
   /// **'Importa backup'**
   String get backupImport;
+
+  /// No description provided for @backupImportSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Sostituisce i dati attuali'**
+  String get backupImportSubtitle;
 
   /// No description provided for @backupImportConfirm.
   ///
@@ -273,6 +441,18 @@ abstract class InventoryL10n {
   /// In it, this message translates to:
   /// **'Il file non è un backup valido'**
   String get backupInvalidFile;
+
+  /// No description provided for @backupFailed.
+  ///
+  /// In it, this message translates to:
+  /// **'Operazione non riuscita. Riprova.'**
+  String get backupFailed;
+
+  /// No description provided for @backupShareSubject.
+  ///
+  /// In it, this message translates to:
+  /// **'Backup MTG Scanner'**
+  String get backupShareSubject;
 }
 
 class _InventoryL10nDelegate extends LocalizationsDelegate<InventoryL10n> {
