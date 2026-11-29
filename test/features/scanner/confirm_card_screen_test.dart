@@ -56,12 +56,12 @@ void main() {
     expect(find.text('Conferma carta'), findsOneWidget);
     expect(find.text('1 di 3'), findsOneWidget);
     expect(find.text('Rhystic Study'), findsOneWidget);
-    expect(find.text('Enchanting Tales · 23'), findsOneWidget);
+    expect(find.text('Enchanting Tales · 25'), findsOneWidget);
     expect(find.text('38,50 €'), findsOneWidget);
     expect(find.text('trend di mercato'), findsOneWidget);
     expect(find.text('Stampa'), findsOneWidget);
     expect(find.text('3 possibili'), findsOneWidget);
-    for (final chip in ['WOT · 23', 'J22 · 82', 'PCY · 45', 'Altre']) {
+    for (final chip in ['WOT · 25', 'J22 · 82', 'PCY · 45', 'Altre']) {
       expect(find.text(chip), findsOneWidget, reason: chip);
     }
     expect(find.text('Lingua'), findsOneWidget);
@@ -100,7 +100,7 @@ void main() {
     expect(find.text('Jumpstart 2022 · 82'), findsOneWidget);
     expect(find.text('32,90 €'), findsOneWidget);
 
-    await tester.tap(find.text('WOT · 23'));
+    await tester.tap(find.text('WOT · 25'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('confirm-foil')));
     await tester.pumpAndSettle();

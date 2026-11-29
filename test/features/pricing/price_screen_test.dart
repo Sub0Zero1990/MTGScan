@@ -41,7 +41,7 @@ void main() {
     await pumpPrice(tester);
     expect(find.text('Prezzo'), findsOneWidget);
     expect(find.text('Rhystic Study'), findsOneWidget);
-    expect(find.text('Enchanting Tales · n. 23 · EN · NM'), findsOneWidget);
+    expect(find.text('Enchanting Tales · n. 25 · EN · NM'), findsOneWidget);
     expect(find.text('Il tuo prezzo'), findsOneWidget);
     expect(fieldText(tester), '38,50');
     expect(find.text('Allineato al mercato'), findsOneWidget);

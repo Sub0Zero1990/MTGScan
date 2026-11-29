@@ -370,6 +370,7 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
     child: AppSegmentedControl<ScanMode>(
       key: const ValueKey('scan-mode'),
       height: 54,
+      pill: true,
       segments: [
         AppSegment(value: ScanMode.single, label: l10n.scannerModeSingle),
         AppSegment(value: ScanMode.burst, label: l10n.scannerModeBurst),

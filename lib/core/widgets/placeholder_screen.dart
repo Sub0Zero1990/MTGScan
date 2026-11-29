@@ -82,15 +82,20 @@ class PlaceholderScreen extends StatelessWidget {
 class DetailBackRow extends StatelessWidget {
   const DetailBackRow({super.key});
 
+  // `Align`: in una `ListView` (che allarga i figli) la freccia resterebbe
+  // altrimenti al centro.
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: AppSpacing.s, bottom: AppSpacing.s),
-    child: Transform.translate(
-      offset: const Offset(-12, 0),
-      child: IconButton(
-        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-        icon: const Icon(Icons.arrow_back_ios_new, size: 20),
-        onPressed: () => Navigator.of(context).maybePop(),
+  Widget build(BuildContext context) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.s, bottom: AppSpacing.s),
+      child: Transform.translate(
+        offset: const Offset(-12, 0),
+        child: IconButton(
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+          icon: const Icon(Icons.arrow_back_ios_new, size: 20),
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
       ),
     ),
   );

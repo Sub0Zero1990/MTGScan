@@ -222,10 +222,7 @@ class _FeeSettingsFormState extends ConsumerState<_FeeSettingsForm> {
               AppSpacing.xxl,
             ),
             children: [
-              const Align(
-                alignment: Alignment.centerLeft,
-                child: DetailBackRow(),
-              ),
+              const DetailBackRow(),
               Text(l10n.feesTitle, style: AppTextStyles.screenTitle),
               const SizedBox(height: AppSpacing.s),
               Text(

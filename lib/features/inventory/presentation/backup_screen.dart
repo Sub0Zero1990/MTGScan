@@ -125,10 +125,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         child: ListView(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screen),
           children: [
-            const Align(
-              alignment: Alignment.centerLeft,
-              child: DetailBackRow(),
-            ),
+            const DetailBackRow(),
             Text(l10n.backupTitle, style: AppTextStyles.screenTitle),
             const SizedBox(height: AppSpacing.xxl),
             AppCard(

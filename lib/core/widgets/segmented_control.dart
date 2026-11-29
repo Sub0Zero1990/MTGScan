@@ -22,6 +22,7 @@ class AppSegmentedControl<T> extends StatelessWidget {
     this.selectedTextColor = AppColors.background,
     this.expanded = true,
     this.height = 48,
+    this.pill = false,
   });
 
   final List<AppSegment<T>> segments;
@@ -36,6 +37,10 @@ class AppSegmentedControl<T> extends StatelessWidget {
   final bool expanded;
   final double height;
 
+  /// Completamente arrotondato (selettore Singola/Raffica/Lotto dello
+  /// scanner, mockup p. 2–3); altrimenti raggio fisso.
+  final bool pill;
+
   @override
   Widget build(BuildContext context) {
     final children = [
@@ -46,7 +51,9 @@ class AppSegmentedControl<T> extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.xs),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.m + AppSpacing.xs),
+        borderRadius: pill
+            ? AppRadius.pillAll
+            : BorderRadius.circular(AppRadius.m + AppSpacing.xs),
       ),
       child: Row(
         mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
@@ -67,7 +74,7 @@ class AppSegmentedControl<T> extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l),
         decoration: BoxDecoration(
           color: isSelected ? selectedColor : Colors.transparent,
-          borderRadius: AppRadius.button,
+          borderRadius: pill ? AppRadius.pillAll : AppRadius.button,
         ),
         child: Text(
           s.label,

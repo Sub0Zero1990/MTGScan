@@ -35,7 +35,7 @@ void main() {
       expect(await catalog.suggestNames('fulmine'), ['Lightning Bolt']);
       expect(await catalog.printsOfName('Rhystic Study'), hasLength(3));
       expect(
-        await catalog.printBySetAndNumber('WOT', '23'),
+        await catalog.printBySetAndNumber('WOT', '25'),
         DemoData.rhysticStudy,
       );
       expect(

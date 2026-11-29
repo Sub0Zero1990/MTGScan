@@ -62,11 +62,11 @@ class DemoData {
   );
 
   static final CardPrint rhysticStudy = _p(
-    'rhystic-study-wot-23',
+    'rhystic-study-wot-25',
     name: 'Rhystic Study',
     set: 'wot',
     setName: 'Enchanting Tales',
-    number: '23',
+    number: '25',
     colors: 'U',
     type: 'Enchantment',
     mana: '{2}{U}',

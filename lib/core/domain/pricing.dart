@@ -128,9 +128,12 @@ abstract class FeeTable with _$FeeTable {
   factory FeeTable.fromJson(Map<String, dynamic> json) =>
       _$FeeTableFromJson(json);
 
-  /// Default segnaposto, scelti per riprodurre i numeri del mockup
-  /// (38,50 € → netto 35,40 € CardTrader / 36,05 € Cardmarket).
-  /// WP-D deve verificarli con le tariffe reali.
+  /// Valori del **mockup** (38,50 € → netto 35,40 € CardTrader / 36,05 €
+  /// Cardmarket), usati da fake, test e golden e come seed della tabella
+  /// `marketplace_fees`. **Non** sono le tariffe reali: al primo avvio
+  /// `DriftFeeCalculator` sostituisce il seed ancora intatto con
+  /// `kPublicFeeTable` (tariffe pubbliche verificate, vedi
+  /// docs/pricing.md §3).
   static const FeeTable defaults = FeeTable(
     fees: {
       Marketplace.cardtrader: MarketplaceFee(

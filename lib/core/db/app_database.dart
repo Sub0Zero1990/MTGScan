@@ -55,7 +55,9 @@ class AppDatabase extends _$AppDatabase {
     },
   );
 
-  /// Dati iniziali: tabella commissioni di default.
+  /// Dati iniziali: tabella commissioni di default (`FeeTable.defaults`,
+  /// i valori del mockup). `DriftFeeCalculator` (WP-D) la sostituisce una
+  /// sola volta con le tariffe pubbliche finché l'utente non la modifica.
   Future<void> seedDefaults() async {
     final now = DateTime.now();
     for (final fee in FeeTable.defaults.fees.values) {

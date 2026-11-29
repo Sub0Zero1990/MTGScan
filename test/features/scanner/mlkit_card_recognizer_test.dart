@@ -111,7 +111,7 @@ class _GatedResolver extends CardResolver {
   }
 }
 
-const _rhysticText = 'Rhystic Study 2U\nEnchantment\n023/271 R\nWOT • EN';
+const _rhysticText = 'Rhystic Study 2U\nEnchantment\n025/271 R\nWOT • EN';
 
 void main() {
   late _FakeFrameSource source;
@@ -180,7 +180,7 @@ void main() {
     await pumpEventQueue();
     expect(emitted, hasLength(1));
     expect(emitted.single.best, DemoData.rhysticStudy);
-    expect(emitted.single.reading.collectorNumber, '23');
+    expect(emitted.single.reading.collectorNumber, '25');
     await frames(10);
     expect(emitted, hasLength(1));
   });

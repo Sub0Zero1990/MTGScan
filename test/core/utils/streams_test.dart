@@ -105,4 +105,22 @@ void main() {
       expect(values.last, 20);
     });
   });
+
+  // Regressione (docs/requests/D.md §3, E.md §4): nella zona FakeAsync dei
+  // widget test `.first` non completava perché gli `onCancel` erano
+  // asincroni. (Attenzione: nei `testWidgets` non attendere
+  // `subscription.cancel()` di uno stream qualsiasi, vale lo stesso
+  // problema per la future già completata nella zona radice.)
+  testWidgets('.first completa dentro testWidgets', (tester) async {
+    final store = ValueStore(7);
+    final other = ValueStore('x');
+    expect(await store.watch().first, 7);
+    expect(
+      await combineLatestList<Object>([store.watch(), other.watch()]).first,
+      [7, 'x'],
+    );
+    expect(await other.watch().switchMap((_) => store.watch()).first, 7);
+    store.value = 8;
+    expect(await store.watch().first, 8);
+  }, timeout: const Timeout(Duration(seconds: 20)));
 }

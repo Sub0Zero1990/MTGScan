@@ -473,4 +473,26 @@ void main() {
     await s1.cancel();
     await s2.cancel();
   });
+
+  test('SalesRepository.recordSale è idempotente su marketplace + ordine + '
+      'nome carta (come DriftSalesRepository)', () async {
+    final repo = FakeSalesRepository(sales: const []);
+    SaleEvent sale(String card, {String? order = 'CT-1'}) => SaleEvent(
+      id: 0,
+      marketplace: Marketplace.cardtrader,
+      externalOrderId: order,
+      cardName: card,
+      soldAt: DemoData.now,
+    );
+    final first = await repo.recordSale(sale('Sol Ring'));
+    final again = await repo.recordSale(sale('Sol Ring'));
+    expect(again.id, first.id);
+    final other = await repo.recordSale(sale('Rhystic Study'));
+    expect(other.id, isNot(first.id));
+    // Senza id d'ordine (vendita Cardmarket segnata a mano) non si deduplica.
+    final m1 = await repo.recordSale(sale('Sol Ring', order: null));
+    final m2 = await repo.recordSale(sale('Sol Ring', order: null));
+    expect(m2.id, isNot(m1.id));
+    expect(await repo.watchSales().first, hasLength(4));
+  });
 }

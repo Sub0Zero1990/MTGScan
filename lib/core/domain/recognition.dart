@@ -31,7 +31,7 @@ abstract class RecognizedCard with _$RecognizedCard {
     /// Stampa migliore (prima candidata), `null` se non risolta.
     CardPrint? best,
 
-    /// Stampe candidate (chip "WOT · 23", "J22 · 82"…).
+    /// Stampe candidate (chip "WOT · 25", "J22 · 82"…).
     @Default(<CardPrint>[]) List<CardPrint> candidates,
 
     /// 0..1

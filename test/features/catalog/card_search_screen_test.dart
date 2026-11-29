@@ -64,7 +64,7 @@ void main() {
 
     expect(find.text('Stampe'), findsOneWidget);
     expect(find.text('3 stampe'), findsOneWidget);
-    expect(find.text('WOT · n. 23 · EN'), findsOneWidget);
+    expect(find.text('WOT · n. 25 · EN'), findsOneWidget);
     expect(find.text('J22 · n. 82 · EN'), findsOneWidget);
     expect(find.text('38,50 €'), findsOneWidget);
     expect(find.text('Rhystic Study'), findsWidgets);

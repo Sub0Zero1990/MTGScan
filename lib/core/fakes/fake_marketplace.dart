@@ -372,8 +372,20 @@ class FakeSalesRepository implements SalesRepository {
               ..sort((a, b) => b.soldAt.compareTo(a.soldAt)),
       );
 
+  /// Idempotente su (`marketplace`, `externalOrderId`, `cardName`) come
+  /// `DriftSalesRepository`: una vendita già registrata viene restituita.
   @override
   Future<SaleEvent> recordSale(SaleEvent sale) async {
+    final orderId = sale.externalOrderId;
+    if (orderId != null) {
+      for (final s in _sales.value) {
+        if (s.marketplace == sale.marketplace &&
+            s.externalOrderId == orderId &&
+            s.cardName == sale.cardName) {
+          return s;
+        }
+      }
+    }
     final saved = sale.copyWith(id: _nextId++);
     _sales.value = [..._sales.value, saved];
     return saved;

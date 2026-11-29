@@ -105,10 +105,7 @@ class _CardSearchScreenState extends ConsumerState<CardSearchScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Align(
-                alignment: Alignment.centerLeft,
-                child: DetailBackRow(),
-              ),
+              const DetailBackRow(),
               Text(l10n.catalogSearchTitle, style: AppTextStyles.screenTitle),
               const SizedBox(height: AppSpacing.l),
               AppSearchField(

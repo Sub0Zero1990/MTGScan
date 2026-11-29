@@ -106,10 +106,7 @@ class _CardTraderConnectScreenState
                     horizontal: AppSpacing.screen,
                   ),
                   children: [
-                    const Align(
-                      alignment: Alignment.centerLeft,
-                      child: DetailBackRow(),
-                    ),
+                    const DetailBackRow(),
                     Text(
                       l10n.cardTraderConnectTitle,
                       style: AppTextStyles.screenTitle,

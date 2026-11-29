@@ -173,7 +173,7 @@ as String,
 mixin _$RecognizedCard {
 
  OcrReading get reading;/// Stampa migliore (prima candidata), `null` se non risolta.
- CardPrint? get best;/// Stampe candidate (chip "WOT · 23", "J22 · 82"…).
+ CardPrint? get best;/// Stampe candidate (chip "WOT · 25", "J22 · 82"…).
  List<CardPrint> get candidates;/// 0..1
  double get confidence; DateTime get recognizedAt;
 /// Create a copy of RecognizedCard
@@ -276,9 +276,9 @@ class _RecognizedCard implements RecognizedCard {
 @override final  OcrReading reading;
 /// Stampa migliore (prima candidata), `null` se non risolta.
 @override final  CardPrint? best;
-/// Stampe candidate (chip "WOT · 23", "J22 · 82"…).
+/// Stampe candidate (chip "WOT · 25", "J22 · 82"…).
  final  List<CardPrint> _candidates;
-/// Stampe candidate (chip "WOT · 23", "J22 · 82"…).
+/// Stampe candidate (chip "WOT · 25", "J22 · 82"…).
 @override@JsonKey() List<CardPrint> get candidates {
   if (_candidates is EqualUnmodifiableListView) return _candidates;
   // ignore: implicit_dynamic_type

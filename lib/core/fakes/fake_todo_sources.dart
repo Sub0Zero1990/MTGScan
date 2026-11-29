@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../contracts/contracts.dart';
 import '../domain/domain.dart';
+import '../l10n/l10n.dart';
 import '../router/routes.dart';
 import '../utils/streams.dart';
 
@@ -22,8 +23,8 @@ class PendingConfirmTodoSource implements TodoSource {
       TodoItem(
         id: '$id:pending',
         kind: TodoKind.confirmScans,
-        title: n == 1 ? '1 carta da confermare' : '$n carte da confermare',
-        subtitle: "Dall'ultima scansione a raffica",
+        title: coreL10nIt.todoPendingConfirmTitle(n),
+        subtitle: coreL10nIt.todoPendingConfirmSubtitle,
         route: AppRoutes.confirm(),
         priority: 10,
       ),
@@ -49,8 +50,13 @@ class SalesTodoSource implements TodoSource {
             TodoItem(
               id: '$id:${s.id}',
               kind: TodoKind.removeListing,
-              title: '${s.cardName} venduta su ${s.marketplace.displayName}',
-              subtitle: 'Rimuovila da ${_other(s.marketplace).displayName}',
+              title: coreL10nIt.todoSaleTitle(
+                s.cardName,
+                s.marketplace.displayName,
+              ),
+              subtitle: coreL10nIt.todoSaleSubtitle(
+                _other(s.marketplace).displayName,
+              ),
               route: AppRoutes.listings,
               priority: 20,
               createdAt: s.soldAt,
@@ -87,9 +93,9 @@ class DeckMissingTodoSource implements TodoSource {
                       id: '$id:${d.id}',
                       kind: TodoKind.deckMissing,
                       title: d.name,
-                      subtitle: c.missingCount == 1
-                          ? '1 carta mancante'
-                          : '${c.missingCount} carte mancanti',
+                      subtitle: coreL10nIt.todoDeckMissingSubtitle(
+                        c.missingCount,
+                      ),
                       route: AppRoutes.deck(d.id),
                       priority: 30,
                     ),

@@ -22,21 +22,33 @@ class ValueStore<T> {
 
   Stream<T> watch() {
     StreamSubscription<T>? sub;
+    // Non si chiude: lo stream non termina e il consumatore cancella
+    // l'abbonamento (vedi `onCancel`).
+    // ignore: close_sinks
     late final StreamController<T> out;
     out = StreamController<T>(
       onListen: () {
         out.add(_value);
         sub = _changes.stream.listen(out.add);
       },
-      onCancel: () async {
-        await sub?.cancel();
-        await out.close();
+      // Sincrono e senza restituire future: nei `testWidgets` (zona
+      // FakeAsync) un `onCancel` asincrono lascia in sospeso `Stream.first`
+      // e `subscription.cancel()` (il seguito degli `await` finisce nei
+      // microtask della zona radice). Chiudere `out` non serve: il
+      // consumatore ha già cancellato.
+      onCancel: () {
+        unawaited(sub?.cancel());
+        sub = null;
       },
     );
     return out.stream;
   }
 
-  Future<void> close() => _changes.close();
+  /// Chiude lo store. Non attende la `done` del controller broadcast: nella
+  /// zona FakeAsync dei widget test non completerebbe mai.
+  Future<void> close() async {
+    unawaited(_changes.close());
+  }
 }
 
 /// Combina l'ultimo valore di ogni stream in una lista (come
@@ -67,9 +79,12 @@ Stream<List<T>> combineLatestList<T>(List<Stream<T>> streams) {
         );
       }
     },
-    onCancel: () async {
-      for (final s in subs) {
-        await s.cancel();
+    // Sincrono come in [ValueStore.watch] (vedi il commento lì).
+    onCancel: () {
+      final list = List<StreamSubscription<T>>.of(subs);
+      subs.clear();
+      for (final s in list) {
+        unawaited(s.cancel());
       }
     },
   );
@@ -126,11 +141,13 @@ extension SwitchMapStream<T> on Stream<T> {
         outer?.resume();
         inner?.resume();
       },
-      onCancel: () async {
+      // Sincrono come in [ValueStore.watch] (vedi il commento lì).
+      onCancel: () {
         final i = inner;
         inner = null;
-        await i?.cancel();
-        await outer?.cancel();
+        unawaited(i?.cancel());
+        unawaited(outer?.cancel());
+        outer = null;
       },
     );
     return out.stream;

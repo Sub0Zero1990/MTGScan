@@ -530,6 +530,36 @@ abstract class CoreL10n {
   /// In it, this message translates to:
   /// **'Questa schermata arriva con {owner}.'**
   String placeholderBody(String owner);
+
+  /// No description provided for @todoPendingConfirmTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 carta da confermare} other{{count} carte da confermare}}'**
+  String todoPendingConfirmTitle(int count);
+
+  /// No description provided for @todoPendingConfirmSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Dall\'ultima scansione a raffica'**
+  String get todoPendingConfirmSubtitle;
+
+  /// No description provided for @todoSaleTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'{card} venduta su {marketplace}'**
+  String todoSaleTitle(String card, String marketplace);
+
+  /// No description provided for @todoSaleSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Rimuovila da {marketplace}'**
+  String todoSaleSubtitle(String marketplace);
+
+  /// No description provided for @todoDeckMissingSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 carta mancante} other{{count} carte mancanti}}'**
+  String todoDeckMissingSubtitle(int count);
 }
 
 class _CoreL10nDelegate extends LocalizationsDelegate<CoreL10n> {

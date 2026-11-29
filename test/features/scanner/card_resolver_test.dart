@@ -69,7 +69,7 @@ void main() {
         const OcrReading(
           title: 'Rhystic Study',
           setCode: 'wot',
-          collectorNumber: '23',
+          collectorNumber: '25',
           language: CardLanguage.en,
         ),
       );
@@ -92,7 +92,7 @@ void main() {
     'set code con confusione OCR (W0T) corretto con l\'elenco dei set',
     () async {
       final r = await resolver.resolve(
-        const OcrParser().parseText('Rhystic Study\n023/271 R\nW0T • EN'),
+        const OcrParser().parseText('Rhystic Study\n025/271 R\nW0T • EN'),
       );
       expect(r.best, DemoData.rhysticStudy);
     },
@@ -101,7 +101,7 @@ void main() {
   test('senza elenco dei set prova comunque poche varianti', () async {
     final catalog = _NoSetsCatalog();
     final r = await CardResolver(catalog)
-        .resolve(const OcrReading(setCode: 'w0t', collectorNumber: '23'));
+        .resolve(const OcrReading(setCode: 'w0t', collectorNumber: '25'));
     expect(r.best, DemoData.rhysticStudy);
     expect(catalog.lookups, lessThanOrEqualTo(4));
   });
@@ -113,7 +113,7 @@ void main() {
         const OcrReading(
           title: 'Rhystic Study',
           setCode: 'wot',
-          collectorNumber: '23',
+          collectorNumber: '25',
           language: CardLanguage.it,
         ),
       );
@@ -188,7 +188,7 @@ void main() {
       const OcrReading(
         title: 'Rhystic Study',
         setCode: 'wot',
-        collectorNumber: '23',
+        collectorNumber: '25',
       ),
     );
     expect(r.best, isNull);
@@ -235,7 +235,7 @@ void main() {
         const OcrReading(
           title: 'Rhvstlc Stuoy',
           setCode: 'wot',
-          collectorNumber: '23',
+          collectorNumber: '25',
         ),
       );
       expect(r.best, DemoData.rhysticStudy);

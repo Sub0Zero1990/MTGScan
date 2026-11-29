@@ -64,7 +64,7 @@ void main() {
 
       expect(find.text('Carta riconosciuta'), findsOneWidget);
       expect(find.text('Rhystic Study'), findsOneWidget);
-      expect(find.text('Enchanting Tales · n. 23'), findsOneWidget);
+      expect(find.text('Enchanting Tales · n. 25'), findsOneWidget);
       expect(find.text('Inglese · Non foil · NM'), findsOneWidget);
       expect(find.text('38,50 €'), findsOneWidget);
       expect(find.text('trend'), findsOneWidget);

@@ -13,7 +13,6 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../application/confirm_session.dart';
 import '../l10n/generated/scanner_l10n.dart';
-import 'widgets/compact_chip.dart';
 
 /// Conferma carta (mockup p. 4): una riga d'inventario alla volta, "x di N",
 /// stampa, lingua, foil, posizione, condizione, Vendi/Tieni, Salta/Conferma.
@@ -343,7 +342,11 @@ class _ConfirmCardScreenState extends ConsumerState<ConfirmCardScreen> {
               if (c != Condition.values.first)
                 const SizedBox(width: AppSpacing.s - 1),
               Expanded(
-                child: CompactChip(
+                child: AppChip(
+                  shape: AppChipShape.rounded,
+                  expanded: true,
+                  dense: true,
+                  height: 46,
                   key: ValueKey('condition-${c.code}'),
                   label: c.code,
                   selected: c == d.condition,
@@ -383,7 +386,11 @@ class _ConfirmCardScreenState extends ConsumerState<ConfirmCardScreen> {
       children: [
         for (final p in visible) ...[
           chip(
-            CompactChip(
+            AppChip(
+              shape: AppChipShape.rounded,
+              expanded: true,
+              dense: true,
+              height: 46,
               key: ValueKey('print-${p.scryfallId}'),
               label: l10n.confirmSetAndNumber(p.setLabel, p.collectorNumber),
               selected: p.scryfallId == d.cardPrint.scryfallId,
@@ -393,7 +400,11 @@ class _ConfirmCardScreenState extends ConsumerState<ConfirmCardScreen> {
           const SizedBox(width: AppSpacing.s),
         ],
         chip(
-          CompactChip(
+          AppChip(
+            shape: AppChipShape.rounded,
+            expanded: true,
+            dense: true,
+            height: 46,
             key: const ValueKey('print-other'),
             label: l10n.confirmOtherPrints,
             onTap: () => unawaited(_pickOtherPrint()),

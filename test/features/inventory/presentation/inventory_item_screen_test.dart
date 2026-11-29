@@ -45,7 +45,7 @@ void main() {
     await open(tester, 1);
     expect(find.text('Dettaglio carta'), findsOneWidget);
     expect(find.text('Rhystic Study'), findsOneWidget);
-    expect(find.text('WOT · Enchanting Tales · n. 23'), findsOneWidget);
+    expect(find.text('WOT · Enchanting Tales · n. 25'), findsOneWidget);
     expect(find.text('38,50 €'), findsOneWidget);
     expect(find.text('Trend di mercato'), findsOneWidget);
     expect(find.text('Inglese'), findsOneWidget);

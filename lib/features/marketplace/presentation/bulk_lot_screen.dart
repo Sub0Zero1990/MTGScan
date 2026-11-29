@@ -40,10 +40,7 @@ class BulkLotScreen extends ConsumerWidget {
                       horizontal: AppSpacing.screen,
                     ),
                     children: [
-                      const Align(
-                        alignment: Alignment.centerLeft,
-                        child: DetailBackRow(),
-                      ),
+                      const DetailBackRow(),
                       Text(
                         l10n.listingsBulkLot,
                         style: AppTextStyles.screenTitle,

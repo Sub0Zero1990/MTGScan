@@ -248,4 +248,39 @@ class CoreL10nIt extends CoreL10n {
   String placeholderBody(String owner) {
     return 'Questa schermata arriva con $owner.';
   }
+
+  @override
+  String todoPendingConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count carte da confermare',
+      one: '1 carta da confermare',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoPendingConfirmSubtitle => 'Dall\'ultima scansione a raffica';
+
+  @override
+  String todoSaleTitle(String card, String marketplace) {
+    return '$card venduta su $marketplace';
+  }
+
+  @override
+  String todoSaleSubtitle(String marketplace) {
+    return 'Rimuovila da $marketplace';
+  }
+
+  @override
+  String todoDeckMissingSubtitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count carte mancanti',
+      one: '1 carta mancante',
+    );
+    return '$_temp0';
+  }
 }
