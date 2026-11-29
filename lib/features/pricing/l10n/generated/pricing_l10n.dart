@@ -184,6 +184,36 @@ abstract class PricingL10n {
   /// **'Prezzi non disponibili'**
   String get priceNoData;
 
+  /// No description provided for @priceSaved.
+  ///
+  /// In it, this message translates to:
+  /// **'Prezzo salvato'**
+  String get priceSaved;
+
+  /// No description provided for @priceInvalid.
+  ///
+  /// In it, this message translates to:
+  /// **'Inserisci un prezzo valido, es. 38,50'**
+  String get priceInvalid;
+
+  /// No description provided for @priceItemNotFound.
+  ///
+  /// In it, this message translates to:
+  /// **'Questa carta non è più nell\'inventario.'**
+  String get priceItemNotFound;
+
+  /// No description provided for @priceNoMarketplace.
+  ///
+  /// In it, this message translates to:
+  /// **'Non in vendita su nessun sito'**
+  String get priceNoMarketplace;
+
+  /// No description provided for @priceFieldLabel.
+  ///
+  /// In it, this message translates to:
+  /// **'Prezzo in euro'**
+  String get priceFieldLabel;
+
   /// No description provided for @feesTitle.
   ///
   /// In it, this message translates to:
@@ -225,6 +255,78 @@ abstract class PricingL10n {
   /// In it, this message translates to:
   /// **'Commissioni salvate'**
   String get feesSaved;
+
+  /// No description provided for @feesIntro.
+  ///
+  /// In it, this message translates to:
+  /// **'Servono a stimare quanto incassi davvero. Sono tariffe indicative: controlla quelle aggiornate sul sito di ogni marketplace.'**
+  String get feesIntro;
+
+  /// No description provided for @feesExample.
+  ///
+  /// In it, this message translates to:
+  /// **'Su {gross} incassi {net}'**
+  String feesExample(String gross, String net);
+
+  /// No description provided for @feesMultipliersHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Quanto vale una copia rispetto a una Near Mint.'**
+  String get feesMultipliersHint;
+
+  /// No description provided for @feesStrategies.
+  ///
+  /// In it, this message translates to:
+  /// **'Strategie di prezzo'**
+  String get feesStrategies;
+
+  /// No description provided for @feesQuickDiscount.
+  ///
+  /// In it, this message translates to:
+  /// **'Rapida: sotto il più basso del'**
+  String get feesQuickDiscount;
+
+  /// No description provided for @feesMaxMarkup.
+  ///
+  /// In it, this message translates to:
+  /// **'Massimo: sopra il trend del'**
+  String get feesMaxMarkup;
+
+  /// No description provided for @feesRoundingStep.
+  ///
+  /// In it, this message translates to:
+  /// **'Arrotonda a'**
+  String get feesRoundingStep;
+
+  /// No description provided for @feesRoundingHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Sotto 1 € i prezzi restano al centesimo.'**
+  String get feesRoundingHint;
+
+  /// No description provided for @feesInvalidValue.
+  ///
+  /// In it, this message translates to:
+  /// **'Valore non valido'**
+  String get feesInvalidValue;
+
+  /// No description provided for @feesFixErrors.
+  ///
+  /// In it, this message translates to:
+  /// **'Correggi i valori evidenziati'**
+  String get feesFixErrors;
+
+  /// No description provided for @feesRestoreDefaults.
+  ///
+  /// In it, this message translates to:
+  /// **'Ripristina valori consigliati'**
+  String get feesRestoreDefaults;
+
+  /// No description provided for @feesSave.
+  ///
+  /// In it, this message translates to:
+  /// **'Salva'**
+  String get feesSave;
 }
 
 class _PricingL10nDelegate extends LocalizationsDelegate<PricingL10n> {
