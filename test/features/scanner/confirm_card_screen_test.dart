@@ -218,4 +218,33 @@ void main() {
     );
     expect(find.text('Scatola blu'), findsOneWidget);
   });
+
+  testWidgets('inventario non leggibile: messaggio e Riprova', (tester) async {
+    final failing = _FlakyInventory(
+      items: inventory.items,
+      locations: DemoData.locations,
+      clock: () => DemoData.now,
+    )..fail = true;
+    inventory = failing;
+    await pump(tester, ids: [1, 2]);
+    expect(find.byKey(const ValueKey('confirm-error')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    failing.fail = false;
+    await tester.tap(find.byKey(const ValueKey('confirm-retry')));
+    await tester.pumpAndSettle();
+    expect(find.text('1 di 2'), findsOneWidget);
+    expect(find.text('Rhystic Study'), findsOneWidget);
+  });
+}
+
+class _FlakyInventory extends FakeInventoryRepository {
+  _FlakyInventory({super.items, super.locations, super.clock});
+
+  bool fail = false;
+
+  @override
+  Future<InventoryItem?> getItem(int id) async {
+    if (fail) throw StateError('db');
+    return super.getItem(id);
+  }
 }

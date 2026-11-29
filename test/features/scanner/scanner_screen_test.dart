@@ -310,6 +310,25 @@ void main() {
       expect(find.byKey(const ValueKey('camera-preview')), findsOneWidget);
     });
 
+    testWidgets('primo rifiuto (Android): si può chiedere di nuovo', (
+      tester,
+    ) async {
+      final permission = FakeCameraPermission(
+        CameraPermissionStatus.denied,
+        afterRequest: CameraPermissionStatus.denied,
+      );
+      await pumpCamera(tester, permission);
+      await tester.tap(find.text('Consenti fotocamera'));
+      await tester.pumpAndSettle();
+      expect(find.text('Consenti fotocamera'), findsOneWidget);
+      expect(find.text('Apri impostazioni'), findsNothing);
+      permission.afterRequest = CameraPermissionStatus.granted;
+      await tester.tap(find.text('Consenti fotocamera'));
+      await tester.pumpAndSettle();
+      expect(permission.requests, 2);
+      expect(camera.isRunning, isTrue);
+    });
+
     testWidgets('negato in modo permanente: apri impostazioni', (tester) async {
       final permission = FakeCameraPermission(
         CameraPermissionStatus.denied,

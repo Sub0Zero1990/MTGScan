@@ -222,6 +222,42 @@ void main() {
     expect(feed(_rhystic), isNotNull);
   });
 
+  test('restart (riavvio fotocamera) mantiene la carta bloccata', () {
+    for (var i = 0; i < 3; i++) {
+      feed(_rhystic);
+    }
+    s.restart();
+    expect(s.locked, isNotNull);
+    for (var i = 0; i < 6; i++) {
+      expect(feed(_rhystic), isNull);
+    }
+  });
+
+  test('release: la carta scartata dal chiamante si riaccetta', () {
+    for (var i = 0; i < 3; i++) {
+      feed(_rhystic);
+    }
+    s.release();
+    feed(_rhystic);
+    feed(_rhystic);
+    expect(feed(_rhystic), isNotNull);
+  });
+
+  test('la sequenza non mescola carte diverse lette a metà', () {
+    const titleOnly = OcrReading(title: 'Rhystic Study');
+    const titheNumber = OcrReading(
+      title: 'Rhystic Study',
+      setCode: 'rna',
+      collectorNumber: '22',
+    );
+    feed(_rhystic); // wot 23
+    feed(titleOnly); // compatibile con entrambe
+    // Stesso titolo ma set+numero diversi dal primo frame: si ricomincia.
+    expect(feed(titheNumber), isNull);
+    expect(feed(titheNumber), isNull);
+    expect(feed(titheNumber)?.setCode, 'rna');
+  });
+
   test('levenshtein', () {
     expect(ScanStabilizer.levenshtein('kitten', 'sitting'), 3);
     expect(ScanStabilizer.levenshtein('', 'abc'), 3);

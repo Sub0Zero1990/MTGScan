@@ -19,7 +19,9 @@ import 'mlkit_text_reader.dart';
 ///   altri vengono scartati) e almeno [minFrameInterval] tra due frame
 ///   analizzati, per non scaldare il telefono.
 /// - [stop] ferma lo stream **e rilascia la fotocamera** (background,
-///   schermate sopra lo scanner); [start] la riapre.
+///   schermate sopra lo scanner); [start] la riapre. Le chiamate sono
+///   serializzate e una carta accettata prima di [stop] non viene emessa
+///   dopo; la carta rimasta inquadrata dopo un riavvio non viene riemessa.
 /// - Gli errori di un singolo frame (OCR, catalogo) vengono ignorati.
 ///
 /// Fotocamera e OCR sono dietro [CameraFrameSource] e [OcrTextReader]:
@@ -60,6 +62,15 @@ class MlKitCardRecognizer implements CameraCardRecognizer {
   bool _torch = false;
   DateTime? _lastFrameAt;
 
+  /// [start], [stop] e [dispose] vengono eseguiti uno dopo l'altro: uno
+  /// [stop] chiesto mentre la fotocamera si sta ancora aprendo (app in
+  /// background, schermata sopra lo scanner) la chiude appena aperta.
+  Future<void> _lifecycle = Future<void>.value();
+
+  /// Cambia a ogni [stop]: i frame in elaborazione di una sessione
+  /// precedente non vengono più emessi.
+  int _generation = 0;
+
   /// Frame scartati dal throttling (diagnostica/test).
   int droppedFrames = 0;
 
@@ -75,18 +86,28 @@ class MlKitCardRecognizer implements CameraCardRecognizer {
   bool get isRunning => _running;
 
   @override
-  Future<void> start() async {
+  Future<void> start() => _serialized(() async {
     if (_running || _disposed) return;
     await _source.open();
-    _stabilizer.reset();
+    // Dopo un riavvio la carta bloccata resta tale: se è ancora inquadrata
+    // non viene emessa di nuovo.
+    _stabilizer.restart();
     _lastFrameAt = null;
     _running = true;
-    await _source.startStream(_onFrame);
-    if (_torch) await _source.setTorch(enabled: true);
-  }
+    try {
+      await _source.startStream(_onFrame);
+      if (_torch) await _source.setTorch(enabled: true);
+    } on Object {
+      await _stopNow();
+      rethrow;
+    }
+  });
 
   @override
-  Future<void> stop() async {
+  Future<void> stop() => _serialized(_stopNow);
+
+  Future<void> _stopNow() async {
+    _generation++;
     if (!_running) return;
     _running = false;
     await _source.stopStream();
@@ -100,13 +121,25 @@ class MlKitCardRecognizer implements CameraCardRecognizer {
   }
 
   @override
-  Future<void> dispose() async {
-    if (_disposed) return;
-    await stop();
+  Future<void> dispose() {
+    if (_disposed) return _lifecycle;
+    // Subito: uno start ancora in coda non riapre la fotocamera.
     _disposed = true;
-    await _source.close();
-    await _reader?.close();
-    await _controller.close();
+    return _serialized(() async {
+      try {
+        await _stopNow();
+      } finally {
+        await _source.close();
+        await _reader?.close();
+        await _controller.close();
+      }
+    });
+  }
+
+  Future<void> _serialized(Future<void> Function() action) {
+    final result = _lifecycle.then((_) => action());
+    _lifecycle = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
   }
 
   @override
@@ -122,17 +155,26 @@ class MlKitCardRecognizer implements CameraCardRecognizer {
     }
     _busy = true;
     _lastFrameAt = now;
-    unawaited(_process(image, now));
+    unawaited(_process(image, now, _generation));
   }
 
-  Future<void> _process(InputImage image, DateTime at) async {
+  Future<void> _process(InputImage image, DateTime at, int generation) async {
+    bool current() => _running && generation == _generation;
     try {
       final frame = await _textReader.read(image);
       processedFrames++;
+      if (!current()) return;
       final accepted = _stabilizer.add(_parser.parse(frame), at);
       if (accepted == null) return;
       final card = await _resolver.resolve(accepted);
-      if (_running && !_controller.isClosed) _controller.add(card);
+      if (_controller.isClosed) return;
+      if (current()) {
+        _controller.add(card);
+      } else {
+        // Scanner fermato durante la risoluzione: la carta non è stata
+        // consegnata, quindi al riavvio deve poter essere riconosciuta.
+        _stabilizer.release();
+      }
     } on Object catch (e, st) {
       // Un frame illeggibile non deve fermare lo scanner.
       debugPrint('MlKitCardRecognizer: frame ignorato ($e)\n$st');

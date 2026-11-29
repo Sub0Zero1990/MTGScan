@@ -180,10 +180,25 @@ class ScanSession extends ChangeNotifier {
     final p = _pending;
     if (p == null) return null;
     _pending = null;
-    final item = await _add(p.cardPrint, p.language, p.foil, ItemStatus.toSell);
+    final InventoryItem item;
+    try {
+      item = await _add(p.cardPrint, p.language, p.foil, ItemStatus.toSell);
+    } on Object {
+      _restorePending(p);
+      rethrow;
+    }
     _lastAdded = p.cardPrint;
     _notify();
     return item;
+  }
+
+  /// Dopo un errore dell'inventario il risultato torna nel bottom sheet
+  /// (la carta resta bloccata dallo stabilizzatore: senza questo andrebbe
+  /// tolta e rimessa per riprovare).
+  void _restorePending(ScanResult p) {
+    if (_disposed || _mode != ScanMode.single || _pending != null) return;
+    _pending = p;
+    _notify();
   }
 
   /// Singola → Correggi: riga `pendingConfirm` da aprire in Conferma carta.
@@ -191,12 +206,18 @@ class ScanSession extends ChangeNotifier {
     final p = _pending;
     if (p == null) return null;
     _pending = null;
-    final item = await _add(
-      p.cardPrint,
-      p.language,
-      p.foil,
-      ItemStatus.pendingConfirm,
-    );
+    final InventoryItem item;
+    try {
+      item = await _add(
+        p.cardPrint,
+        p.language,
+        p.foil,
+        ItemStatus.pendingConfirm,
+      );
+    } on Object {
+      _restorePending(p);
+      rethrow;
+    }
     _notify();
     return item.id;
   }

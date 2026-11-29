@@ -77,6 +77,7 @@ class ConfirmSession extends ChangeNotifier {
   List<int> _ids = const [];
   int _index;
   bool _loading = true;
+  bool _loadFailed = false;
   bool _saving = false;
   bool _disposed = false;
   InventoryItem? _item;
@@ -91,8 +92,11 @@ class ConfirmSession extends ChangeNotifier {
   bool get loading => _loading;
   bool get saving => _saving;
 
+  /// L'ultimo caricamento (elenco o riga corrente) è fallito: [retry].
+  bool get loadFailed => _loadFailed;
+
   /// Tutte le righe sono state confermate o saltate (o non ce n'erano).
-  bool get finished => !_loading && _item == null;
+  bool get finished => !_loading && !_loadFailed && _item == null;
   int get index => _index;
   int get total => _ids.length;
 
@@ -109,28 +113,59 @@ class ConfirmSession extends ChangeNotifier {
   bool get conditionEstimated =>
       !_conditionTouched && _draft?.condition == Condition.defaultScanned;
 
+  /// Errori dell'inventario: nessuna eccezione, [loadFailed] e [retry].
   Future<void> load() async {
     _loading = true;
+    _loadFailed = false;
     _notify();
-    final requested = _requestedIds;
-    if (requested != null) {
-      _ids = requested;
-    } else {
-      final pending = await _inventory.getItems(
-        const InventoryFilter(statuses: {ItemStatus.pendingConfirm}),
-      );
-      pending.sort((a, b) {
-        final byDate = a.addedAt.compareTo(b.addedAt);
-        return byDate != 0 ? byDate : a.id.compareTo(b.id);
-      });
-      _ids = [for (final i in pending) i.id];
+    try {
+      final requested = _requestedIds;
+      if (requested != null) {
+        _ids = requested;
+      } else {
+        final pending = await _inventory.getItems(
+          const InventoryFilter(statuses: {ItemStatus.pendingConfirm}),
+        );
+        pending.sort((a, b) {
+          final byDate = a.addedAt.compareTo(b.addedAt);
+          return byDate != 0 ? byDate : a.id.compareTo(b.id);
+        });
+        _ids = [for (final i in pending) i.id];
+      }
+    } on Object catch (e) {
+      _failLoad(e);
+      return;
     }
     if (_index >= _ids.length) _index = 0;
+    _listLoaded = true;
     await _loadCurrent();
   }
 
+  bool _listLoaded = false;
+
+  /// Riprova dopo un errore di caricamento (dalla riga corrente).
+  Future<void> retry() => _listLoaded ? _loadCurrent() : load();
+
+  void _failLoad(Object error) {
+    debugPrint('ConfirmSession: caricamento fallito ($error)');
+    _item = null;
+    _draft = null;
+    _loading = false;
+    _loadFailed = true;
+    _notify();
+  }
+
   Future<void> _loadCurrent() async {
+    try {
+      await _loadCurrentUnsafe();
+    } on Object catch (e) {
+      _failLoad(e);
+    }
+  }
+
+  Future<void> _loadCurrentUnsafe() async {
     _loading = true;
+    _loadFailed = false;
     _item = null;
     _draft = null;
     _notify();

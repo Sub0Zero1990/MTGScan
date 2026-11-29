@@ -52,12 +52,31 @@ Rumore tollerato: `O/o/Q/D→0`, `I/l/i/|/!→1`, `S/s→5`, `B→8`, `Z/z→2`,
 come `·`, `.`, `-` o perso (con set e lingua in maiuscolo); stella letta come
 `*` o `☆`; spazi attorno alla `/`; righe fuse; cifre nei titoli (`L1ghtning`,
 `Rhy5tic`); costo di mana letto come lettere in coda al titolo. Le frazioni
-con totale < 20 (forza/costituzione `3/3`) sono scartate. I set code letti
+con totale < 20 (forza/costituzione `3/3`) sono scartate, salvo numero con
+zeri iniziali (`001/008` di Signature Spellbook, `07/15` di From the Vault:
+F/C non li hanno mai). I set code letti
 male (`W0T`) sono corretti dal resolver confrontando le varianti con
 `CatalogRepository.sets()`.
 
 Lingue: `EN IT DE FR ES PT` (+ `SP` per lo spagnolo), e `JP KO/KR RU CS CT`
 mappate su `CardLanguage` (lingua letta, ma titolo non latino ignorato).
+
+## Titolo e set+numero in disaccordo
+
+`CardResolver`: se la ricerca fuzzy del titolo porta alla stessa carta di
+set+numero, il titolo era solo rumoroso (vale set+numero, confidenza 0,9);
+se il nome trovato somiglia al titolo letto (fino a ~1/3 di errori) vince il
+titolo (numero letto male, confidenza 0,6); altrimenti (riga del testo presa
+per titolo) vince set+numero.
+
+## Ciclo di vita del recognizer
+
+`start`/`stop`/`dispose` sono serializzati: uno `stop` arrivato mentre la
+fotocamera si apre la chiude appena aperta. Una carta risolta dopo `stop`
+non viene emessa (e lo stabilizzatore la sblocca, così al riavvio si
+riconosce di nuovo). Al riavvio lo stabilizzatore mantiene la carta
+bloccata: la carta rimasta inquadrata (ritorno da Conferma carta o dal
+background) non viene aggiunta due volte in Raffica/Lotto.
 
 ## Fatti verificati / da verificare
 

@@ -108,10 +108,20 @@ class OcrParser {
     final slash = t.indexOf('/');
     if (slash >= 0) {
       final total = _digitsFromNoisy(t.substring(slash + 1));
-      // Forza/costituzione (`3/3`) e testo delle regole non sono numeri di
-      // collezione: i set hanno almeno qualche decina di carte.
-      if (total == null || int.parse(total) < _minSetSize) return null;
+      if (total == null) return null;
       t = t.substring(0, slash);
+      // Forza/costituzione (`3/3`) e testo delle regole non sono numeri di
+      // collezione. Con un totale piccolo la frazione vale solo se il numero
+      // ha gli zeri iniziali della cornice M15 (`001/008` di Signature
+      // Spellbook, `07/15` di From the Vault): F/C non li hanno mai.
+      if (int.parse(total) < _minSetSize) {
+        final numerator = _digitsFromNoisy(t);
+        if (numerator == null ||
+            numerator.length < 2 ||
+            !numerator.startsWith('0')) {
+          return null;
+        }
+      }
     }
     return _numberFromNoisy(t);
   }

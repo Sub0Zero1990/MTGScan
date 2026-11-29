@@ -57,7 +57,11 @@ class ScanStabilizer {
       _registerChange();
     }
 
-    if (_streak.isNotEmpty && sameCard(_streak.last, reading) != true) {
+    // Tutta la sequenza deve concordare (non solo l'ultimo frame), così la
+    // fusione non mescola i campi di due carte.
+    if (_streak.isNotEmpty &&
+        (sameCard(_streak.last, reading) != true ||
+            _streak.any((r) => sameCard(r, reading) == false))) {
       _streak.clear();
     }
     _streak.add(reading);
@@ -74,7 +78,23 @@ class ScanStabilizer {
     return accepted;
   }
 
-  /// Dimentica tutto (cambio di modalità, riavvio della fotocamera).
+  /// Riavvio della fotocamera (ritorno dal background o da un'altra
+  /// schermata): dimentica i frame in corso ma **non** la carta bloccata,
+  /// così la carta rimasta inquadrata non viene aggiunta una seconda volta.
+  void restart() {
+    _streak.clear();
+    _changeFrames = 0;
+  }
+
+  /// Annulla l'ultima accettazione (carta accettata ma poi scartata dal
+  /// chiamante): se è ancora inquadrata verrà accettata di nuovo.
+  void release() {
+    _locked = null;
+    _changeFrames = 0;
+    _lastAcceptedAt = null;
+  }
+
+  /// Dimentica tutto, anche la carta bloccata e il cooldown.
   void reset() {
     _streak.clear();
     _locked = null;

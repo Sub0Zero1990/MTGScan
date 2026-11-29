@@ -197,6 +197,22 @@ void main() {
     expect(s.queue.single.cardPrint, DemoData.shock);
     expect(s.lastUnrecognized, isFalse);
   });
+
+  test('Conferma/Correggi falliti: il risultato resta per riprovare', () async {
+    final failing = _FailOnceInventory(clock: () => DemoData.now);
+    final s = ScanSession(
+      inventory: failing,
+      prices: FakePriceService(clock: () => DemoData.now),
+      settings: settings,
+    );
+    addTearDown(s.dispose);
+    await s.onRecognized(rec(DemoData.rhysticStudy));
+    await expectLater(s.confirmPending(), throwsStateError);
+    expect(s.pending?.cardPrint, DemoData.rhysticStudy);
+    final item = await s.confirmPending();
+    expect(item!.status, ItemStatus.toSell);
+    expect(s.pending, isNull);
+  });
 }
 
 class _FailOnceInventory extends FakeInventoryRepository {

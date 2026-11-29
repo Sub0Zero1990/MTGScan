@@ -154,11 +154,15 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
       if (status == CameraPermissionStatus.granted) {
         await _startRecognizer();
       } else {
-        _block(
-          status == CameraPermissionStatus.restricted
-              ? CameraBlockReason.restricted
-              : CameraBlockReason.permanentlyDenied,
-        );
+        // `denied` (Android, primo rifiuto) si può richiedere di nuovo: il
+        // sistema mostra ancora la finestra; solo `permanentlyDenied` porta
+        // alle impostazioni.
+        _block(switch (status) {
+          CameraPermissionStatus.restricted => CameraBlockReason.restricted,
+          CameraPermissionStatus.permanentlyDenied =>
+            CameraBlockReason.permanentlyDenied,
+          _ => CameraBlockReason.needsPermission,
+        });
       }
     } finally {
       _requestingPermission = false;

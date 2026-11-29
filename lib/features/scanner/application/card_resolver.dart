@@ -13,8 +13,12 @@ import 'scan_stabilizer.dart';
 /// 2. **nome fuzzy** (`suggestNames`, accetta anche nomi stampati non
 ///    inglesi) → `printsOfName`, ordinate mettendo prima quelle compatibili
 ///    con set/numero letti;
-/// 3. se titolo e set/numero indicano carte diverse vince il titolo (il
-///    numero è la parte più fragile della lettura) con confidenza bassa.
+/// 3. se titolo e set/numero indicano carte diverse:
+///    - se la ricerca fuzzy del titolo porta alla stessa carta, il titolo
+///      era solo rumoroso e vale set+numero;
+///    - se il nome trovato somiglia al titolo letto vince il titolo (il
+///      numero è la parte più fragile della lettura), con confidenza bassa;
+///    - altrimenti (riga sbagliata presa per titolo) vince set+numero.
 class CardResolver {
   CardResolver(
     this._catalog, {
@@ -46,6 +50,20 @@ class CardResolver {
     }
 
     final byName = title == null ? const <CardPrint>[] : await _byName(reading);
+    if (bySet != null && byName.isNotEmpty) {
+      // Titolo e set+numero in disaccordo.
+      final setName = cardNameKey(bySet.oracleName);
+      if (byName.any((p) => cardNameKey(p.oracleName) == setName)) {
+        // Il titolo era solo rumoroso: la ricerca fuzzy porta alla stessa
+        // carta del set+numero.
+        return _result(reading, [bySet, ...byName], confidence: 0.9);
+      }
+      if (!byName.any((p) => _matchesTitle(p, title!, loose: true))) {
+        // Il nome suggerito non somiglia nemmeno al titolo letto (es. riga
+        // del testo presa per titolo): set+numero è più affidabile.
+        return _result(reading, [bySet, ...byName], confidence: 0.6);
+      }
+    }
     if (byName.isNotEmpty) {
       // Con set/numero contraddetti dal titolo la stampa del set resta in
       // fondo alle candidate.
@@ -214,17 +232,24 @@ class CardResolver {
       (r.setCode != null && p.setCode == r.setCode!.toLowerCase()) ||
       (r.collectorNumber != null && p.collectorNumber == r.collectorNumber);
 
-  static bool _matchesTitle(CardPrint p, String title) {
+  /// Il titolo letto è il nome (stampato o oracle) della stampa, a meno di
+  /// pochi errori OCR; con [loose] ne tollera fino a un terzo (titolo
+  /// rumoroso ma credibile).
+  static bool _matchesTitle(CardPrint p, String title, {bool loose = false}) {
     final t = normalizeCardName(title);
+    bool similar(String a) {
+      if (!loose) return ScanStabilizer.titlesSimilar(a, t);
+      final longest = a.length > t.length ? a.length : t.length;
+      final tolerance = longest < 6 ? 2 : longest ~/ 3;
+      return ScanStabilizer.levenshtein(a, t) <= tolerance;
+    }
+
     for (final name in [p.oracleName, ?p.printedName]) {
       final n = normalizeCardName(name);
       if (n.isEmpty) continue;
       // Carte doppie: basta la prima faccia.
       final front = normalizeCardName(name.split('//').first);
-      if (ScanStabilizer.titlesSimilar(n, t) ||
-          ScanStabilizer.titlesSimilar(front, t)) {
-        return true;
-      }
+      if (similar(n) || similar(front)) return true;
     }
     return false;
   }

@@ -44,6 +44,16 @@ class _BrokenCatalog extends FakeCatalogRepository {
   Future<List<MtgSet>> sets() => throw StateError('rete');
 }
 
+/// Ricerca per nome permissiva come una fuzzy reale: restituisce sempre
+/// qualcosa, anche per un "titolo" che non è un nome di carta.
+class _LooseNamesCatalog extends FakeCatalogRepository {
+  @override
+  Future<List<String>> suggestNames(String query, {int limit = 10}) async {
+    final found = await super.suggestNames(query, limit: limit);
+    return found.isNotEmpty ? found : ['Lightning Bolt'];
+  }
+}
+
 void main() {
   final clock = DemoData.now;
   late CardResolver resolver;
@@ -202,4 +212,34 @@ void main() {
     expect(variants.first, 'w0t');
     expect(variants, contains('wot'));
   });
+
+  test(
+    'riga sbagliata presa per titolo: la ricerca fuzzy non batte set+numero',
+    () async {
+      final r = await CardResolver(_LooseNamesCatalog()).resolve(
+        const OcrReading(
+          title: 'Destroy target permanent',
+          setCode: 'cmm',
+          collectorNumber: '280',
+        ),
+      );
+      expect(r.best, DemoData.beastWithin);
+      expect(r.confidence, 0.6);
+    },
+  );
+
+  test(
+    'titolo rumoroso della stessa carta: set+numero confermati dal nome',
+    () async {
+      final r = await resolver.resolve(
+        const OcrReading(
+          title: 'Rhvstlc Stuoy',
+          setCode: 'wot',
+          collectorNumber: '23',
+        ),
+      );
+      expect(r.best, DemoData.rhysticStudy);
+      expect(r.confidence, 0.9);
+    },
+  );
 }

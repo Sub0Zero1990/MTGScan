@@ -172,6 +172,7 @@ class _ConfirmCardScreenState extends ConsumerState<ConfirmCardScreen> {
             ),
           );
         }
+        if (s.loadFailed) return _errorView(context);
         if (s.finished) return _doneView(context);
         return Column(
           children: [
@@ -436,6 +437,45 @@ class _ConfirmCardScreenState extends ConsumerState<ConfirmCardScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Inventario non leggibile: messaggio e Riprova (la carta già
+  /// confermata resta salvata).
+  Widget _errorView(BuildContext context) {
+    final l10n = ScannerL10n.of(context);
+    return SafeArea(
+      child: Column(
+        children: [
+          DetailHeader(title: l10n.confirmTitle, onBack: _close),
+          Expanded(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
+                child: Text(
+                  context.l10n.errorGeneric,
+                  key: const ValueKey('confirm-error'),
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.sectionTitle,
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screen,
+              0,
+              AppSpacing.screen,
+              AppSpacing.xxl,
+            ),
+            child: PrimaryButton(
+              key: const ValueKey('confirm-retry'),
+              label: l10n.scannerRetry,
+              onPressed: () => unawaited(_session.retry()),
+            ),
+          ),
+        ],
       ),
     );
   }

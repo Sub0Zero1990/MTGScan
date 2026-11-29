@@ -70,6 +70,24 @@ void main() {
       expect(OcrParser.collectorNumberFromToken('R'), isNull);
     });
 
+    test('set piccoli: frazioni con numero a zeri iniziali (non F/C)', () {
+      // Signature Spellbook, From the Vault (cornice M15): "001/008".
+      expect(OcrParser.collectorNumberFromToken('001/008'), '1');
+      expect(OcrParser.collectorNumberFromToken('07/15'), '7');
+      // Forza/costituzione non hanno zeri iniziali.
+      expect(OcrParser.collectorNumberFromToken('0/4'), isNull);
+      expect(OcrParser.collectorNumberFromToken('2/2'), isNull);
+      final r = const OcrParser().parseText(
+        'Jace, the Mind Sculptor 2UU\n'
+        'Legendary Planeswalker — Jace\n'
+        '001/008 M\n'
+        'SS1 • EN Jason Chan',
+      );
+      expect(r.setCode, 'ss1');
+      expect(r.collectorNumber, '1');
+      expect(r.title, 'Jace, the Mind Sculptor');
+    });
+
     test('languageFromToken', () {
       expect(OcrParser.languageFromToken('EN'), CardLanguage.en);
       expect(OcrParser.languageFromToken('1T'), CardLanguage.it);

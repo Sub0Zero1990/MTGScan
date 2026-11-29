@@ -176,4 +176,68 @@ void main() {
     expect(s.item!.id, 2);
     expect(s.saving, isFalse);
   });
+
+  test('errore dell\'inventario nel caricamento: errore e Riprova', () async {
+    final failing = _FailingInventory(
+      items: inventory.items,
+      locations: DemoData.locations,
+      clock: () => DemoData.now,
+    );
+    final s = ConfirmSession(
+      inventory: failing,
+      catalog: FakeCatalogRepository(),
+      prices: FakePriceService(clock: () => DemoData.now),
+      settings: settings,
+      itemIds: const [1, 2],
+    );
+    addTearDown(s.dispose);
+    failing.failGetItem = true;
+    await s.load();
+    expect(s.loading, isFalse);
+    expect(s.loadFailed, isTrue);
+    expect(s.finished, isFalse);
+    failing.failGetItem = false;
+    await s.retry();
+    expect(s.loadFailed, isFalse);
+    expect(s.item?.id, 1);
+  });
+
+  test('errore dopo un salvataggio riuscito: la carta resta salvata', () async {
+    final failing = _FailingInventory(
+      items: inventory.items,
+      locations: DemoData.locations,
+      clock: () => DemoData.now,
+    );
+    final s = ConfirmSession(
+      inventory: failing,
+      catalog: FakeCatalogRepository(),
+      prices: FakePriceService(clock: () => DemoData.now),
+      settings: settings,
+      itemIds: const [1, 2],
+    );
+    addTearDown(s.dispose);
+    await s.load();
+    failing.failGetItem = true;
+    final saved = await s.confirm();
+    expect(saved!.status, ItemStatus.toSell);
+    expect(s.confirmedCount, 1);
+    expect(s.loadFailed, isTrue);
+    expect(s.saving, isFalse);
+    failing.failGetItem = false;
+    await s.retry();
+    expect(s.item?.id, 2);
+    expect(s.position, 2);
+  });
+}
+
+class _FailingInventory extends FakeInventoryRepository {
+  _FailingInventory({super.items, super.locations, super.clock});
+
+  bool failGetItem = false;
+
+  @override
+  Future<InventoryItem?> getItem(int id) async {
+    if (failGetItem) throw StateError('db');
+    return super.getItem(id);
+  }
 }
