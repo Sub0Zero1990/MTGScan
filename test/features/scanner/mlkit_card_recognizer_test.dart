@@ -154,6 +154,18 @@ OcrFrame grid1(List<PrintedLine> card) =>
 
 int processedFramesOf(MlKitCardRecognizer r) => r.processedFrames;
 
+/// Conta le ricerche per nome (le ricerche fuzzy remote di Scryfall nel
+/// catalogo vero).
+class _SuggestCountingCatalog extends FakeCatalogRepository {
+  final List<String> queries = [];
+
+  @override
+  Future<List<String>> suggestNames(String query, {int limit = 10}) {
+    if (query != 'a') queries.add(query);
+    return super.suggestNames(query, limit: limit);
+  }
+}
+
 class _CountingCatalog extends FakeCatalogRepository {
   int lookups = 0;
 
@@ -578,6 +590,59 @@ void main() {
       expect(recognizer.health, RecognizerHealth.ok);
       reader.gate!.complete();
       reader.gate = null;
+    });
+
+    test('testo attorno diverso a ogni frame: nessuna ricerca per nome '
+        'anticipata', () async {
+      final catalog = _SuggestCountingCatalog();
+      final noisy = _ScriptedReader([
+        'Booster Night Alpha',
+        'Tavolo Verde Grande',
+        'Mazzo Blu Rosso',
+        'Torneo Del Sabato',
+        'Scatola Nera Lucida',
+        'Bustine Gioco Carte',
+      ]);
+      final r = MlKitCardRecognizer(
+        catalog: catalog,
+        frameSource: source,
+        textReader: noisy,
+        timingLogs: false,
+        clock: () => now,
+      );
+      addTearDown(r.dispose);
+      await r.start();
+      await frames(6);
+      await pumpEventQueue();
+      expect(noisy.reads, 6);
+      expect(catalog.queries, isEmpty);
+    });
+
+    test('titolo senza riga collezionista: cercato dal secondo frame '
+        'concorde', () async {
+      final catalog = _SuggestCountingCatalog();
+      final titleOnly = _ScriptedReader(['Rhystic Study\nEnchantment']);
+      final r = MlKitCardRecognizer(
+        catalog: catalog,
+        frameSource: source,
+        textReader: titleOnly,
+        timingLogs: false,
+        clock: () => now,
+      );
+      addTearDown(r.dispose);
+      final got = <RecognizedCard>[];
+      final s = r.recognitions.listen(got.add);
+      addTearDown(s.cancel);
+      await r.start();
+      await frames(1);
+      await pumpEventQueue();
+      expect(catalog.queries, isEmpty);
+      await frames(1);
+      await pumpEventQueue();
+      expect(catalog.queries, isNotEmpty);
+      await frames(1);
+      await pumpEventQueue();
+      expect(got.single.best, DemoData.rhysticStudy);
     });
 
     test('la stampa viene cercata già dalla prima lettura', () async {

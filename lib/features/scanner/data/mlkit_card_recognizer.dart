@@ -38,8 +38,8 @@ const bool kScannerTimingLogs = bool.fromEnvironment(
 ///   successivi, con la rotazione dei metadati +90°/+270°/+180°
 ///   ([OrientationScheduler]); una sola lettura OCR per frame.
 /// - **Velocità**: ogni lettura buona avvia subito la risoluzione nel
-///   catalogo ([CardResolver.prefetch]), così all'accettazione la stampa è
-///   già pronta; le carte accettate insieme si risolvono in parallelo e
+///   catalogo ([CardResolver.prefetch]; il solo titolo dal secondo frame
+///   che lo legge), così all'accettazione la stampa è già pronta; le carte accettate insieme si risolvono in parallelo e
 ///   vengono emesse nell'ordine dello stabilizzatore, senza bloccare l'OCR.
 /// - [stop] ferma lo stream **e rilascia la fotocamera** (background,
 ///   schermate sopra lo scanner); [start] la riapre. Le chiamate sono
@@ -162,6 +162,7 @@ class MlKitCardRecognizer implements CameraCardRecognizer {
     // inquadrate non vengono emesse di nuovo.
     _stabilizer.restart();
     _orientation.reset();
+    _previousReadings.clear();
     _lastFrameAt = null;
     _busy = false;
     _running = true;
@@ -306,7 +307,11 @@ class MlKitCardRecognizer implements CameraCardRecognizer {
       ];
       _orientation.report(offset, found: readings.isNotEmpty);
       // Risoluzione speculativa: all'accettazione la stampa è già pronta.
-      readings.forEach(_resolver.prefetch);
+      final previous = _previousReadings[offset] ?? const [];
+      for (final r in readings) {
+        if (_worthPrefetching(r, previous)) _resolver.prefetch(r);
+      }
+      _previousReadings[offset] = readings;
       accepted = _stabilizer.addFrame(readings, at, view: offset);
       if (timingLogs) {
         debugPrint(
@@ -326,6 +331,21 @@ class MlKitCardRecognizer implements CameraCardRecognizer {
     }
     if (accepted.isNotEmpty) _emit(accepted, generation);
   }
+
+  /// Letture dell'ultimo frame di ogni rotazione (per [_worthPrefetching]).
+  final Map<int, List<OcrReading>> _previousReadings = {};
+
+  /// Una lettura con set + numero (riga collezionista: quasi certamente una
+  /// carta) si risolve subito; una con il solo titolo solo se l'ultimo
+  /// frame con la stessa rotazione ha letto lo stesso titolo. Il testo attorno alle carte
+  /// (scatole, cartellini), letto ogni volta un po' diverso, farebbe
+  /// altrimenti una ricerca per nome a ogni frame, che nel catalogo vero
+  /// può diventare una ricerca fuzzy su Scryfall (2 al secondo, in coda
+  /// davanti a quelle delle carte vere). Le letture solo titolo servono 3
+  /// frame per l'accettazione: il prefetch dal secondo è ancora in anticipo.
+  static bool _worthPrefetching(OcrReading r, List<OcrReading> previous) =>
+      (r.setCode != null && r.collectorNumber != null) ||
+      previous.any((p) => ScanStabilizer.sameCard(p, r) == true);
 
   void _recordOcrError(Object e, StackTrace st) {
     _report(_monitor.ocrFailed(_clock()));

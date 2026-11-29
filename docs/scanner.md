@@ -37,10 +37,13 @@ fotocamera 1080p NV21 ──(wantsFrame: un frame alla volta)──▶ InputImag
   ──▶ rotazione di prova (+0/+90/+270/+180, OrientationScheduler)
   ──▶ ML Kit Text Recognition (latino, frame intero) ──▶ OcrFrame (righe con angoli)
   ──▶ CardClusterer ──▶ una OcrFrame per carta, in coordinate della carta
-  ──▶ OcrParser (per carta) ──▶ OcrReading[]  ──▶ CardResolver.prefetch (subito)
+  ──▶ OcrParser (per carta) ──▶ OcrReading[]  ──▶ CardResolver.prefetch (subito*)
   ──▶ ScanStabilizer.addFrame ──▶ letture accettate
   ──▶ CardResolver.resolve (in parallelo, già in cache) ──▶ RecognizedCard, una per evento
 ```
+
+\* con set + numero subito; con il solo titolo dal secondo frame che legge
+lo stesso titolo (vedi Velocità).
 
 Lo scanner decide l'anteprima dal tipo del recognizer: con un
 `CameraCardRecognizer` (ML Kit) mostra la fotocamera e chiede il permesso;
@@ -194,7 +197,7 @@ nell'inquadratura e la sua aggiunta, senza perdere precisione.
 | OCR | ML Kit sul frame intero, una rotazione per frame | 100–300 ms per frame (telefono) |
 | Clustering + parser | puro Dart | ~1–5 ms |
 | Stabilizzazione | 2 frame (lettura forte) / 3 frame | 2–3 OCR |
-| Risoluzione | `prefetch` dalla prima lettura, cache LRU (set+numero+lingua, titolo, nome), `warmUp` di set e indice dei nomi all'avvio; carte dello stesso frame in parallelo | ~0 ms all'accettazione se il prefetch è finito |
+| Risoluzione | `prefetch` dalla prima lettura con set + numero (solo titolo: dal secondo frame che lo legge, così il testo attorno, letto ogni volta diverso, non fa una ricerca per nome, cioè una fuzzy su Scryfall a 2/s, a ogni frame), cache LRU (set+numero+lingua, titolo, nome), `warmUp` di set e indice dei nomi all'avvio; carte dello stesso frame in parallelo | ~0 ms all'accettazione se il prefetch è finito |
 | Sessione | scrittura in ordine, prezzo dopo | non blocca |
 
 Stima: carta dritta, lettura forte → ~2–3 OCR ≈ 0,3–0,9 s dal primo frame
