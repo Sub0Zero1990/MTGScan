@@ -17,6 +17,17 @@ Map<String, Object?> _catalogFixture(String name) => (jsonDecode(
   File('test/features/catalog/fixtures/$name').readAsStringSync(),
 ) as Map).cast<String, Object?>();
 
+String? _homeToSell(WidgetTester tester) => tester
+    .widget<Text>(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('home-stat-toSell')),
+            matching: find.byType(Text),
+          )
+          .first,
+    )
+    .data;
+
 /// Flusso 2 (WP-H): import di un mazzo incollato → protezione delle carte
 /// → esclusione dal piano annunci, sul grafo reale (catalogo Scryfall con
 /// fixture registrate, Drift in memoria).
@@ -98,6 +109,15 @@ void main() {
     expect(find.text('1 copia tenuta per Control'), findsOneWidget);
     expect(find.text('2 carte pronte'), findsOneWidget);
 
+    // Home: card gialla e contatore "Da vendere" contano le stesse copie
+    // (al netto della Rhystic esclusa e della Sol Ring trattenuta).
+    container.read(appRouterProvider).go(AppRoutes.home);
+    await tester.pumpAndSettle();
+    expect(find.text('2 carte con prezzo suggerito'), findsOneWidget);
+    expect(_homeToSell(tester), '2');
+    container.read(appRouterProvider).go(AppRoutes.listings);
+    await tester.pumpAndSettle();
+
     // Export per Cardmarket: la carta protetta non c'è.
     await tester.tap(find.text('Esporta file per Cardmarket'));
     await tester.pumpAndSettle();
@@ -112,6 +132,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Serve ad Control'), findsNothing);
     expect(find.text('4 carte pronte'), findsOneWidget);
+    container.read(appRouterProvider).go(AppRoutes.home);
+    await tester.pumpAndSettle();
+    expect(find.text('4 carte con prezzo suggerito'), findsOneWidget);
+    expect(_homeToSell(tester), '4');
 
     expect(env.cardTrader.requests, isEmpty);
     await env.dispose(tester);
