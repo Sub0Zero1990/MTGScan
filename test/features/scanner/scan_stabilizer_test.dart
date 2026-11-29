@@ -420,5 +420,74 @@ void main() {
       expect(a.firstSeenAt, start);
       expect(a.frames, 3);
     });
+
+    group('lettura sbagliata di una carta che resta inquadrata', () {
+      const misreadNumber = OcrReading(
+        title: 'Rhystic Study',
+        setCode: 'wot',
+        collectorNumber: '28',
+        language: CardLanguage.en,
+      );
+      const misreadTitle = OcrReading(title: 'Rhvstlc Sludv');
+
+      test('numero letto male per molti frame: nessun doppione', () {
+        frame([_rhystic, _tithe]);
+        expect(frame([_rhystic, _tithe]), hasLength(2));
+        for (var i = 0; i < 6; i++) {
+          expect(frame([misreadNumber, _tithe]), isEmpty, reason: 'frame $i');
+        }
+        expect(m.lockedCards, hasLength(2));
+        // Di nuovo letta bene: ancora la stessa copia.
+        for (var i = 0; i < 4; i++) {
+          expect(frame([_rhystic, _tithe]), isEmpty);
+        }
+        expect(m.lockedCards, hasLength(2));
+      });
+
+      test(
+        'titolo molto rumoroso senza riga collezionista: nessun doppione',
+        () {
+          frame([_rhystic]);
+          expect(frame([_rhystic]), hasLength(1));
+          for (var i = 0; i < 6; i++) {
+            expect(frame([misreadTitle]), isEmpty, reason: 'frame $i');
+          }
+          expect(frame([_rhystic]), isEmpty);
+        },
+      );
+
+      test('carta diversa con titolo simile al posto di quella bloccata: '
+          'accettata dopo un po\'', () {
+        const blast = OcrReading(title: 'Lightning Blast');
+        const bolt = OcrReading(title: 'Lightning Bolt');
+        frame([bolt]);
+        frame([bolt]);
+        expect(frame([bolt]), ['Lightning Bolt']);
+        final got = <String?>[];
+        for (var i = 0; i < 20; i++) {
+          got.addAll(frame([blast]));
+        }
+        expect(got, ['Lightning Blast']);
+      });
+
+      test('due stampe diverse dello stesso set con lo stesso nome, insieme: '
+          'due carte', () {
+        const forest1 = OcrReading(
+          title: 'Forest',
+          setCode: 'dmu',
+          collectorNumber: '277',
+        );
+        const forest2 = OcrReading(
+          title: 'Forest',
+          setCode: 'dmu',
+          collectorNumber: '278',
+        );
+        frame([forest1]);
+        expect(frame([forest1]), ['Forest']);
+        frame([forest1, forest2]);
+        expect(frame([forest1, forest2]), ['Forest']);
+        expect(m.lockedCards, hasLength(2));
+      });
+    });
   });
 }

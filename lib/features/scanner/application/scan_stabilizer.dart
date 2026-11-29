@@ -38,6 +38,10 @@ class AcceptedReading {
 ///   e rimessa sì; la stessa carta non viene riaccettata prima di
 ///   [cooldown] dall'accettazione precedente (sfarfallio dell'OCR). Il
 ///   cooldown vale per carta: carte diverse non si aspettano a vicenda;
+/// - una lettura sbagliata di una carta bloccata che resta inquadrata
+///   (numero letto male, titolo molto rumoroso: stesso set e titolo simile)
+///   la tiene bloccata invece di diventare una carta nuova, per al più
+///   [maxLookalikeFrames] frame di fila senza la lettura giusta;
 /// - **due copie della stessa carta** inquadrate insieme (due letture
 ///   concordi nello stesso frame) sono due accettazioni; se una copia si
 ///   aggiunge mentre l'altra resta inquadrata viene accettata dopo
@@ -59,6 +63,7 @@ class ScanStabilizer {
     this.releaseFrames = 3,
     this.missTolerance = 1,
     this.cooldown = const Duration(milliseconds: 1200),
+    this.maxLookalikeFrames = 8,
   }) : assert(requiredAgreeingFrames >= 1),
        assert(strongAgreeingFrames >= 1),
        assert(releaseFrames >= 1),
@@ -69,6 +74,10 @@ class ScanStabilizer {
   final int releaseFrames;
   final int missTolerance;
   final Duration cooldown;
+
+  /// Frame di fila in cui una lettura simile ma discorde (stesso set,
+  /// titolo simile) tiene viva una carta bloccata non letta.
+  final int maxLookalikeFrames;
 
   final List<_Track> _tracks = [];
 
@@ -123,10 +132,33 @@ class ScanStabilizer {
       }
     }
 
+    // 1b. Lettura sbagliata di una carta bloccata ancora inquadrata (numero
+    //     letto male, titolo molto rumoroso): se la carta non è stata letta
+    //     in questo frame la lettura simile la tiene viva invece di
+    //     diventare un doppione. Al più per [maxLookalikeFrames] frame di
+    //     fila: una carta diversa con un nome simile messa al suo posto
+    //     viene accettata poco dopo.
+    final kept = <_Track>{};
+    final lookalike = <_Track>{};
+    unmatched.removeWhere((r) {
+      for (final t in _tracks) {
+        if (!t.isLocked ||
+            observed.containsKey(t) ||
+            kept.contains(t) ||
+            t.lookalikeFrames >= maxLookalikeFrames ||
+            !_looksLike(t.accepted.first, r)) {
+          continue;
+        }
+        kept.add(t);
+        lookalike.add(t);
+        return true;
+      }
+      return false;
+    });
+
     // 2. Letture non confrontabili (solo titolo contro solo set+numero):
     //    tengono viva l'unica traccia compatibile non ancora vista, senza
     //    contare come conferma; altrimenti sono una carta nuova.
-    final kept = <_Track>{};
     final created = <_Track>[];
     for (final r in unmatched) {
       final compatible = [
@@ -161,10 +193,12 @@ class ScanStabilizer {
       if (seen != null) {
         t
           ..views.add(view)
-          ..misses = 0;
+          ..misses = 0
+          ..lookalikeFrames = 0;
         accepted.addAll(_observe(t, seen, at));
       } else if (kept.contains(t)) {
         t.misses = 0;
+        if (lookalike.contains(t)) t.lookalikeFrames++;
       } else if (t.views.contains(view)) {
         t.misses++;
         if (t.isLocked) {
@@ -310,6 +344,19 @@ class ScanStabilizer {
     return k.isEmpty ? null : k;
   }
 
+  /// [r] potrebbe essere una lettura sbagliata di [a]: titoli simili a meno
+  /// di un terzo dei caratteri e nessun set diverso.
+  static bool _looksLike(OcrReading a, OcrReading r) {
+    final ta = _titleKey(a);
+    final tr = _titleKey(r);
+    if (ta == null || tr == null) return false;
+    final sa = a.setCode?.toLowerCase();
+    final sr = r.setCode?.toLowerCase();
+    if (sa != null && sr != null && sa != sr) return false;
+    final longest = math.max(ta.length, tr.length);
+    return levenshtein(ta, tr) <= math.max(2, longest ~/ 3);
+  }
+
   /// `true` stessa carta, `false` carta diversa, `null` non confrontabile
   /// (es. una lettura ha solo il titolo e l'altra solo set + numero).
   static bool? sameCard(OcrReading a, OcrReading b) {
@@ -409,6 +456,9 @@ class _Track {
   int misses = 0;
   int over = 0;
   int under = 0;
+
+  /// Frame di fila tenuta viva solo da letture simili ma discordi.
+  int lookalikeFrames = 0;
 
   bool get isLocked => accepted.isNotEmpty;
 

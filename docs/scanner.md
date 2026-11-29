@@ -124,6 +124,14 @@ titolo simile), non dalla posizione:
   mentre le altre restano bloccate;
 - **cooldown per carta** (1,2 s): la stessa carta non si riaccetta subito
   dopo uno sfarfallio; carte diverse non si aspettano a vicenda;
+- una **lettura sbagliata** di una carta bloccata che resta inquadrata
+  (numero letto male per qualche frame, titolo molto rumoroso: stesso set,
+  titolo simile a meno di 1/3 dei caratteri) la tiene bloccata invece di
+  diventare un doppione, per al più 8 frame di fila senza la lettura
+  giusta (una carta diversa con un nome simile messa al suo posto viene
+  accettata poco dopo); se la carta è letta nello stesso frame la lettura
+  diversa è un'altra carta (due stampe dello stesso set con lo stesso
+  nome);
 - **due copie della stessa carta** inquadrate insieme (due letture concordi
   nello stesso frame) sono due carte; una copia che si aggiunge mentre
   l'altra resta inquadrata viene accettata dopo 3 frame con una copia in
