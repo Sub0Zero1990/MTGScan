@@ -1,0 +1,84 @@
+[
+  {
+    "id": 733001,
+    "code": "20261128abcd",
+    "transaction_code": "abcd1234",
+    "order_as": "seller",
+    "state": "paid",
+    "size": 2,
+    "packing_number": 12,
+    "presale": false,
+    "created_at": "2026-11-28T09:59:00.000Z",
+    "paid_at": "2026-11-28T10:00:00.000Z",
+    "sent_at": null,
+    "cancelled_at": null,
+    "seller_total": {"cents": 3970, "currency": "EUR"},
+    "seller_subtotal": {"cents": 3970, "currency": "EUR"},
+    "seller_fee_amount": {"cents": 270, "currency": "EUR"},
+    "seller": {"id": 98765, "username": "me"},
+    "buyer": {"id": 11111, "username": "buyer_one"},
+    "order_items": [
+      {
+        "id": 9900001, "product_id": 555001, "blueprint_id": 260001, "category_id": 1, "game_id": 1,
+        "name": "Rhystic Study", "expansion": "Wilds of Eldraine: Enchanting Tales", "quantity": 1,
+        "seller_price": {"cents": 3850, "currency": "EUR"},
+        "properties": {"condition": "Near Mint", "mtg_language": "en", "mtg_foil": false},
+        "mkm_id": 727001, "tcg_player_id": 510001, "scryfall_id": "0b7c1a3e-0000-4000-8000-00000000a001",
+        "user_data_field": "mtgscanner:item:1"
+      },
+      {
+        "id": 9900002, "product_id": 555002, "blueprint_id": 210187, "category_id": 1, "game_id": 1,
+        "name": "Lightning Bolt", "expansion": "Commander Legends: Battle for Baldur's Gate", "quantity": 1,
+        "seller_price": {"cents": 120, "currency": "EUR"},
+        "properties": {"condition": "Near Mint", "mtg_language": "it", "mtg_foil": false},
+        "mkm_id": 650187, "scryfall_id": "0b7c1a3e-0000-4000-8000-00000000b187",
+        "user_data_field": "mtgscanner:item:4"
+      }
+    ]
+  },
+  {
+    "id": 733002,
+    "code": "20261128efgh",
+    "order_as": "seller",
+    "state": "canceled",
+    "created_at": "2026-11-28T11:00:00.000Z",
+    "paid_at": "2026-11-28T11:00:00.000Z",
+    "seller": {"id": 98765, "username": "me"},
+    "order_items": [
+      {
+        "id": 9900003, "product_id": 555003, "blueprint_id": 260002, "name": "Smothering Tithe", "quantity": 1,
+        "seller_price": {"cents": 2490, "currency": "EUR"}
+      }
+    ]
+  },
+  {
+    "id": 732000,
+    "code": "20261101ijkl",
+    "order_as": "seller",
+    "state": "done",
+    "created_at": "2026-11-01T08:00:00.000Z",
+    "paid_at": "2026-11-01T08:00:00.000Z",
+    "seller": {"id": 98765, "username": "me"},
+    "order_items": [
+      {
+        "id": 9800001, "product_id": 540000, "blueprint_id": 260002, "name": "Smothering Tithe", "quantity": 1,
+        "seller_price": {"cents": 2400, "currency": "EUR"}
+      }
+    ]
+  },
+  {
+    "id": 733003,
+    "code": "20261128mnop",
+    "order_as": "seller",
+    "state": "hub_pending",
+    "created_at": "2026-11-28T12:30:00.000Z",
+    "paid_at": null,
+    "seller": {"id": 98765, "username": "me"},
+    "order_items": [
+      {
+        "id": 9900004, "product_id": 555010, "blueprint_id": 260002, "name": "Smothering Tithe", "quantity": 1,
+        "seller_price": {"cents": 2490, "currency": "EUR"}
+      }
+    ]
+  }
+]

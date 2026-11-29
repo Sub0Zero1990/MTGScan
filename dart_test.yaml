@@ -1,0 +1,5 @@
+# Tag dei test. I golden si rigenerano con:
+#   flutter test --update-goldens --tags golden
+tags:
+  golden:
+    description: Golden test (confronto immagini, font reali caricati).

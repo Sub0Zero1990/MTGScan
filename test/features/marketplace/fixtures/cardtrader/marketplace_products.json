@@ -1,0 +1,60 @@
+{
+  "260001": [
+    {
+      "id": 101000001, "blueprint_id": 260001, "name_en": "Rhystic Study", "quantity": 1,
+      "price": {"cents": 2000, "currency": "EUR"}, "description": "",
+      "properties_hash": {"condition": "Near Mint", "mtg_language": "en", "mtg_foil": false, "signed": true, "altered": false},
+      "expansion": {"id": 4102, "code": "wot", "name_en": "Wilds of Eldraine: Enchanting Tales"},
+      "user": {"id": 1, "username": "seller_a", "can_sell_via_hub": true, "country_code": "IT", "user_type": "normal"},
+      "graded": false, "on_vacation": false, "bundle_size": 1
+    },
+    {
+      "id": 101000002, "blueprint_id": 260001, "name_en": "Rhystic Study", "quantity": 2,
+      "price": {"cents": 3000, "currency": "EUR"}, "description": "",
+      "properties_hash": {"condition": "Slightly Played", "mtg_language": "en", "mtg_foil": false, "signed": false, "altered": false},
+      "graded": false, "on_vacation": false, "bundle_size": 1
+    },
+    {
+      "id": 101000003, "blueprint_id": 260001, "name_en": "Rhystic Study", "quantity": 1,
+      "price": {"cents": 3500, "currency": "EUR"}, "description": "",
+      "properties_hash": {"condition": "Near Mint", "mtg_language": "it", "mtg_foil": false, "signed": false, "altered": false},
+      "graded": false, "on_vacation": false, "bundle_size": 1
+    },
+    {
+      "id": 101000004, "blueprint_id": 260001, "name_en": "Rhystic Study", "quantity": 1,
+      "price": {"cents": 3600, "currency": "EUR"}, "description": "",
+      "properties_hash": {"condition": "Near Mint", "mtg_language": "en", "mtg_foil": false, "signed": false, "altered": false},
+      "graded": false, "on_vacation": false, "bundle_size": 1
+    },
+    {
+      "id": 101000005, "blueprint_id": 260001, "name_en": "Rhystic Study", "quantity": 3,
+      "price": {"cents": 3800, "currency": "EUR"}, "description": "",
+      "properties_hash": {"condition": "Near Mint", "mtg_language": "en", "mtg_foil": false, "signed": false, "altered": false},
+      "graded": false, "on_vacation": false, "bundle_size": 1
+    },
+    {
+      "id": 101000006, "blueprint_id": 260001, "name_en": "Rhystic Study", "quantity": 1,
+      "price": {"cents": 4001, "currency": "EUR"}, "description": "",
+      "properties_hash": {"condition": "Mint", "mtg_language": "en", "mtg_foil": false, "signed": false, "altered": false},
+      "graded": false, "on_vacation": false, "bundle_size": 1
+    },
+    {
+      "id": 101000007, "blueprint_id": 260001, "name_en": "Rhystic Study", "quantity": 1,
+      "price": {"cents": 1000, "currency": "EUR"}, "description": "",
+      "properties_hash": {"condition": "Near Mint", "mtg_language": "en", "mtg_foil": false, "signed": false, "altered": false},
+      "graded": true, "on_vacation": false, "bundle_size": 1
+    },
+    {
+      "id": 101000008, "blueprint_id": 260001, "name_en": "Rhystic Study", "quantity": 1,
+      "price": {"cents": 5200, "currency": "EUR"}, "description": "",
+      "properties_hash": {"condition": "Near Mint", "mtg_language": "en", "mtg_foil": true, "signed": false, "altered": false},
+      "graded": false, "on_vacation": false, "bundle_size": 1
+    },
+    {
+      "id": 101000009, "blueprint_id": 260001, "name_en": "Rhystic Study", "quantity": 1,
+      "price": {"cents": 1500, "currency": "USD"}, "description": "",
+      "properties_hash": {"condition": "Near Mint", "mtg_language": "en", "mtg_foil": false, "signed": false, "altered": false},
+      "graded": false, "on_vacation": false, "bundle_size": 1
+    }
+  ]
+}

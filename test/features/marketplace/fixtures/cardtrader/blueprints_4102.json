@@ -1,0 +1,81 @@
+[
+  {
+    "id": 260001,
+    "name": "Rhystic Study",
+    "version": null,
+    "game_id": 1,
+    "category_id": 1,
+    "expansion_id": 4102,
+    "fixed_properties": {"mtg_rarity": "Mythic", "collector_number": "023"},
+    "editable_properties": [
+      {
+        "name": "condition",
+        "type": "string",
+        "default_value": "Near Mint",
+        "possible_values": ["Near Mint", "Slightly Played", "Moderately Played", "Played", "Poor"]
+      },
+      {
+        "name": "mtg_language",
+        "type": "string",
+        "default_value": "en",
+        "possible_values": ["en", "it", "fr", "de", "es", "pt", "jp"]
+      },
+      {
+        "name": "mtg_foil",
+        "type": "boolean",
+        "default_value": "false",
+        "possible_values": [true, false]
+      },
+      {"name": "signed", "type": "boolean", "default_value": "false", "possible_values": [true, false]},
+      {"name": "altered", "type": "boolean", "default_value": "false", "possible_values": [true, false]}
+    ],
+    "card_market_ids": [727001],
+    "tcg_player_id": 510001,
+    "scryfall_id": "0b7c1a3e-0000-4000-8000-00000000a001",
+    "image_url": "https://cardtrader.com/uploads/blueprints/image/260001/preview_rhystic-study.jpg",
+    "back_image": null
+  },
+  {
+    "id": 260002,
+    "name": "Smothering Tithe",
+    "version": null,
+    "game_id": 1,
+    "category_id": 1,
+    "expansion_id": 4102,
+    "fixed_properties": {"mtg_rarity": "Mythic", "collector_number": "024"},
+    "editable_properties": [
+      {
+        "name": "condition",
+        "type": "string",
+        "default_value": "Near Mint",
+        "possible_values": ["Mint", "Near Mint", "Slightly Played", "Moderately Played", "Played", "Heavily Played", "Poor"]
+      },
+      {
+        "name": "mtg_language",
+        "type": "string",
+        "default_value": "en",
+        "possible_values": ["en"]
+      },
+      {
+        "name": "mtg_foil",
+        "type": "boolean",
+        "default_value": "false",
+        "possible_values": [false]
+      }
+    ],
+    "card_market_ids": [727002],
+    "scryfall_id": "0b7c1a3e-0000-4000-8000-00000000a002"
+  },
+  {
+    "id": 260099,
+    "name": "Wilds of Eldraine Enchanting Tales Display",
+    "version": null,
+    "game_id": 1,
+    "category_id": 3,
+    "expansion_id": 4102,
+    "fixed_properties": {},
+    "editable_properties": [],
+    "card_market_ids": [],
+    "scryfall_id": null
+  }
+]

@@ -1,0 +1,25 @@
+{
+ "id": "gen-test-0001",
+ "provider": "Anthropic",
+ "model": "anthropic/claude-haiku-5.5",
+ "object": "chat.completion",
+ "created": 1796000000,
+ "choices": [
+  {
+   "logprobs": null,
+   "finish_reason": "length",
+   "native_finish_reason": "length",
+   "index": 0,
+   "message": {
+    "role": "assistant",
+    "content": "Ecco le idee: {\"ideas\": [{\"title\": \"Atraxa\", \"cards\": [{\"name\": \"Sol Ring\", \"quantity\": 1}",
+    "refusal": null
+   }
+  }
+ ],
+ "usage": {
+  "prompt_tokens": 812,
+  "completion_tokens": 950,
+  "total_tokens": 1762
+ }
+}

@@ -1,0 +1,245 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mtg_scanner/core/domain/domain.dart';
+import 'package:mtg_scanner/features/scanner/application/card_resolver.dart';
+import 'package:mtg_scanner/features/scanner/application/ocr_parser.dart';
+
+import '../../fakes/fakes.dart';
+
+/// Catalogo senza elenco dei set (es. offline al primo avvio).
+class _NoSetsCatalog extends FakeCatalogRepository {
+  int lookups = 0;
+
+  @override
+  Future<List<MtgSet>> sets() async => const [];
+
+  @override
+  Future<CardPrint?> printBySetAndNumber(
+    String setCode,
+    String collectorNumber, {
+    CardLanguage? language,
+  }) {
+    lookups++;
+    return super.printBySetAndNumber(
+      setCode,
+      collectorNumber,
+      language: language,
+    );
+  }
+}
+
+/// Catalogo che fallisce sempre (rete assente, 5xx).
+class _BrokenCatalog extends FakeCatalogRepository {
+  @override
+  Future<CardPrint?> printBySetAndNumber(
+    String setCode,
+    String collectorNumber, {
+    CardLanguage? language,
+  }) => throw StateError('rete');
+
+  @override
+  Future<List<String>> suggestNames(String query, {int limit = 10}) =>
+      throw StateError('rete');
+
+  @override
+  Future<List<MtgSet>> sets() => throw StateError('rete');
+}
+
+/// Ricerca per nome permissiva come una fuzzy reale: restituisce sempre
+/// qualcosa, anche per un "titolo" che non è un nome di carta.
+class _LooseNamesCatalog extends FakeCatalogRepository {
+  @override
+  Future<List<String>> suggestNames(String query, {int limit = 10}) async {
+    final found = await super.suggestNames(query, limit: limit);
+    return found.isNotEmpty ? found : ['Lightning Bolt'];
+  }
+}
+
+void main() {
+  final clock = DemoData.now;
+  late CardResolver resolver;
+
+  setUp(() {
+    resolver = CardResolver(FakeCatalogRepository(), clock: () => clock);
+  });
+
+  test(
+    'set + numero + lingua: stampa esatta, altre stampe come candidate',
+    () async {
+      final r = await resolver.resolve(
+        const OcrReading(
+          title: 'Rhystic Study',
+          setCode: 'wot',
+          collectorNumber: '25',
+          language: CardLanguage.en,
+        ),
+      );
+      expect(r.best, DemoData.rhysticStudy);
+      expect(r.candidates.map((p) => p.setCode), ['wot', 'j22', 'pcy']);
+      expect(r.confidence, 0.95);
+      expect(r.recognizedAt, clock);
+    },
+  );
+
+  test('set + numero senza titolo: confidenza un po\' più bassa', () async {
+    final r = await resolver.resolve(
+      const OcrReading(setCode: 'cmm', collectorNumber: '280'),
+    );
+    expect(r.best, DemoData.beastWithin);
+    expect(r.confidence, 0.85);
+  });
+
+  test(
+    'set code con confusione OCR (W0T) corretto con l\'elenco dei set',
+    () async {
+      final r = await resolver.resolve(
+        const OcrParser().parseText('Rhystic Study\n025/271 R\nW0T • EN'),
+      );
+      expect(r.best, DemoData.rhysticStudy);
+    },
+  );
+
+  test('senza elenco dei set prova comunque poche varianti', () async {
+    final catalog = _NoSetsCatalog();
+    final r = await CardResolver(catalog)
+        .resolve(const OcrReading(setCode: 'w0t', collectorNumber: '25'));
+    expect(r.best, DemoData.rhysticStudy);
+    expect(catalog.lookups, lessThanOrEqualTo(4));
+  });
+
+  test(
+    'stampa nella lingua letta assente: ripiega sulla stampa del set',
+    () async {
+      final r = await resolver.resolve(
+        const OcrReading(
+          title: 'Rhystic Study',
+          setCode: 'wot',
+          collectorNumber: '25',
+          language: CardLanguage.it,
+        ),
+      );
+      expect(r.best, DemoData.rhysticStudy);
+      // La lingua fisica resta quella letta.
+      expect(r.reading.language, CardLanguage.it);
+    },
+  );
+
+  test('solo titolo (cornice vecchia): ricerca fuzzy del nome', () async {
+    final r = await resolver.resolve(const OcrReading(title: 'Rhystic Studv'));
+    expect(r.best?.oracleName, 'Rhystic Study');
+    expect(r.candidates, hasLength(3));
+    expect(r.confidence, 0.7);
+  });
+
+  test('titolo + numero (8th–M14): il numero sceglie la stampa', () async {
+    final r = await resolver.resolve(
+      const OcrParser().parseText(
+        'Rhystic Study\nEnchantment\n'
+        '™ & © 2000 Wizards of the Coast, Inc. 45/143',
+      ),
+    );
+    expect(r.best, DemoData.rhysticStudyPcy);
+    expect(r.confidence, 0.8);
+  });
+
+  test('nome stampato in italiano', () async {
+    final r = await resolver.resolve(
+      const OcrReading(title: 'Fulmine', language: CardLanguage.it),
+    );
+    expect(r.best, DemoData.lightningBoltIt);
+  });
+
+  test('titolo e numero in contrasto: vince il titolo', () async {
+    final r = await resolver.resolve(
+      const OcrReading(
+        title: 'Rhystic Study',
+        setCode: 'cmm',
+        collectorNumber: '81',
+      ),
+    );
+    expect(r.best?.oracleName, 'Rhystic Study');
+    expect(r.candidates.last, DemoData.cyclonicRift);
+    expect(r.confidence, 0.6);
+  });
+
+  test(
+    'set + numero noti ma titolo sconosciuto: resta la stampa del set',
+    () async {
+      final r = await resolver.resolve(
+        const OcrReading(
+          title: 'Qwxzv Blorp',
+          setCode: 'cmm',
+          collectorNumber: '81',
+        ),
+      );
+      expect(r.best, DemoData.cyclonicRift);
+      expect(r.confidence, 0.6);
+    },
+  );
+
+  test('niente di riconoscibile: nessuna stampa', () async {
+    final r = await resolver.resolve(const OcrReading(title: 'Qwxzv Blorp'));
+    expect(r.best, isNull);
+    expect(r.candidates, isEmpty);
+    expect(r.confidence, 0);
+  });
+
+  test('errori del catalogo: nessuna eccezione, carta non risolta', () async {
+    final r = await CardResolver(_BrokenCatalog()).resolve(
+      const OcrReading(
+        title: 'Rhystic Study',
+        setCode: 'wot',
+        collectorNumber: '25',
+      ),
+    );
+    expect(r.best, isNull);
+  });
+
+  test('candidate senza duplicati e limitate', () async {
+    final r = await CardResolver(FakeCatalogRepository(), maxCandidates: 2)
+        .resolve(
+          const OcrReading(
+            title: 'Rhystic Study',
+            setCode: 'pcy',
+            collectorNumber: '45',
+          ),
+        );
+    expect(r.candidates, [DemoData.rhysticStudyPcy, DemoData.rhysticStudy]);
+  });
+
+  test('varianti del set code: prima quella letta', () async {
+    final variants = await CardResolver(_NoSetsCatalog())
+        .setCodeVariants('W0T');
+    expect(variants.first, 'w0t');
+    expect(variants, contains('wot'));
+  });
+
+  test(
+    'riga sbagliata presa per titolo: la ricerca fuzzy non batte set+numero',
+    () async {
+      final r = await CardResolver(_LooseNamesCatalog()).resolve(
+        const OcrReading(
+          title: 'Destroy target permanent',
+          setCode: 'cmm',
+          collectorNumber: '280',
+        ),
+      );
+      expect(r.best, DemoData.beastWithin);
+      expect(r.confidence, 0.6);
+    },
+  );
+
+  test(
+    'titolo rumoroso della stessa carta: set+numero confermati dal nome',
+    () async {
+      final r = await resolver.resolve(
+        const OcrReading(
+          title: 'Rhvstlc Stuoy',
+          setCode: 'wot',
+          collectorNumber: '25',
+        ),
+      );
+      expect(r.best, DemoData.rhysticStudy);
+      expect(r.confidence, 0.9);
+    },
+  );
+}
