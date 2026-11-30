@@ -19,7 +19,9 @@ import 'widgets/quick_swipe_row.dart';
 import 'widgets/quick_undo_snack_bar.dart';
 
 /// Inventario (p. 5 del mockup): titolo con il totale delle carte, ricerca,
-/// filtri Tutte / Da vendere / Da tenere / In mazzo e lista delle righe.
+/// filtri Tutte / Da vendere / Da tenere / In mazzo, barra "N carte da
+/// confermare" (mostra solo quelle; Rivedi → Conferma carta) e lista delle
+/// righe.
 /// Al tocco di una riga si apre il dettaglio con la modifica.
 ///
 /// Azioni rapide (oltre a Conferma carta):
@@ -277,7 +279,10 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
       InventoryTab.toSell => l10n.inventoryFilterToSell,
       InventoryTab.toKeep => l10n.inventoryFilterToKeep,
       InventoryTab.inDeck => l10n.inventoryFilterInDeck,
+      InventoryTab.pending => l10n.inventoryFilterAll,
     };
+    final pendingCount = stats?.count(ItemStatus.pendingConfirm) ?? 0;
+    final pendingFilter = filter.tab == InventoryTab.pending;
 
     return PopScope(
       // Indietro esce prima dalla selezione.
@@ -348,7 +353,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      for (final tab in InventoryTab.values) ...[
+                      for (final tab in InventoryTab.chips) ...[
                         if (tab.index > 0) const SizedBox(width: AppSpacing.s),
                         AppChip(
                           padding: const EdgeInsets.symmetric(
@@ -364,6 +369,27 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                   ),
                 ),
               ),
+              if (pendingCount > 0 || pendingFilter)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.screen,
+                    AppSpacing.s,
+                    AppSpacing.screen,
+                    0,
+                  ),
+                  child: _PendingBar(
+                    count: pendingCount,
+                    active: pendingFilter,
+                    onToggle: () => notifier.selectTab(
+                      pendingFilter ? InventoryTab.all : InventoryTab.pending,
+                    ),
+                    onReview: _selecting || pendingCount == 0
+                        ? null
+                        : () => unawaited(
+                            context.push<Object?>(AppRoutes.confirm()),
+                          ),
+                  ),
+                ),
               const SizedBox(height: AppSpacing.s),
               Expanded(
                 // Durante l'aggiornamento (nuova ricerca) resta visibile
@@ -474,6 +500,135 @@ class _RowsList extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Barra "N carte da confermare" sopra la lista: un tocco mostra solo
+/// quelle (filtro [InventoryTab.pending], combinabile con la ricerca), un
+/// altro torna a tutte. Con il filtro attivo c'è anche **Rivedi**
+/// (Conferma carta "1 di N" su tutte le carte da confermare).
+class _PendingBar extends StatelessWidget {
+  const _PendingBar({
+    required this.count,
+    required this.active,
+    required this.onToggle,
+    required this.onReview,
+  });
+
+  final int count;
+  final bool active;
+  final VoidCallback onToggle;
+  final VoidCallback? onReview;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = InventoryL10n.of(context);
+    final review = onReview;
+    final text = active
+        ? l10n.inventoryPendingActive(count)
+        : l10n.inventoryPendingBanner(count);
+    return Material(
+      color: active ? AppColors.accentSurface : AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.button,
+        side: BorderSide(
+          color: active ? AppColors.accentMuted : AppColors.divider,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              button: true,
+              toggled: active,
+              label: active ? l10n.inventoryPendingShowAll : null,
+              child: InkWell(
+                key: const ValueKey('inventory-pending-filter'),
+                onTap: onToggle,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.m,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.pending_actions,
+                          size: 20,
+                          color: active
+                              ? AppColors.accent
+                              : AppColors.textSecondary,
+                        ),
+                        const SizedBox(width: AppSpacing.s),
+                        Expanded(
+                          child: Text(
+                            text,
+                            key: const ValueKey('inventory-pending-text'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.label.copyWith(
+                              color: AppColors.textPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        if (active)
+                          const ExcludeSemantics(
+                            child: Icon(
+                              Icons.close,
+                              size: 20,
+                              color: AppColors.textSecondary,
+                            ),
+                          )
+                        else ...[
+                          ExcludeSemantics(
+                            child: Text(
+                              l10n.inventoryPendingShow,
+                              style: AppTextStyles.label.copyWith(
+                                color: AppColors.accent,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          const ExcludeSemantics(
+                            child: Icon(
+                              Icons.chevron_right,
+                              size: 20,
+                              color: AppColors.accent,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (active && review != null) ...[
+            Container(width: 1, height: 24, color: AppColors.accentMuted),
+            TextButton(
+              key: const ValueKey('inventory-pending-review'),
+              onPressed: review,
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.accent,
+                minimumSize: const Size(64, 48),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.m),
+              ),
+              child: Text(
+                l10n.inventoryPendingReview,
+                style: AppTextStyles.label.copyWith(
+                  color: AppColors.accent,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

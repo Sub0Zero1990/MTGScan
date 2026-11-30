@@ -562,6 +562,36 @@ abstract class InventoryL10n {
   /// **'{count, plural, =1{Rimuovi 1 copia} other{Rimuovi {count} copie}}'**
   String inventorySwipeRemoveCopies(int count);
 
+  /// No description provided for @inventoryPendingBanner.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 carta da confermare} other{{count} carte da confermare}}'**
+  String inventoryPendingBanner(int count);
+
+  /// No description provided for @inventoryPendingShow.
+  ///
+  /// In it, this message translates to:
+  /// **'Mostra'**
+  String get inventoryPendingShow;
+
+  /// No description provided for @inventoryPendingActive.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =0{Nessuna carta da confermare} other{Da confermare: {count}}}'**
+  String inventoryPendingActive(int count);
+
+  /// No description provided for @inventoryPendingReview.
+  ///
+  /// In it, this message translates to:
+  /// **'Rivedi'**
+  String get inventoryPendingReview;
+
+  /// No description provided for @inventoryPendingShowAll.
+  ///
+  /// In it, this message translates to:
+  /// **'Mostra tutte le carte'**
+  String get inventoryPendingShowAll;
+
   /// No description provided for @inventoryA11yConfirm.
   ///
   /// In it, this message translates to:

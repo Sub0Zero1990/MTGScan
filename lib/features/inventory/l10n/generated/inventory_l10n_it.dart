@@ -328,6 +328,37 @@ class InventoryL10nIt extends InventoryL10n {
   }
 
   @override
+  String inventoryPendingBanner(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count carte da confermare',
+      one: '1 carta da confermare',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get inventoryPendingShow => 'Mostra';
+
+  @override
+  String inventoryPendingActive(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Da confermare: $count',
+      zero: 'Nessuna carta da confermare',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get inventoryPendingReview => 'Rivedi';
+
+  @override
+  String get inventoryPendingShowAll => 'Mostra tutte le carte';
+
+  @override
   String inventoryA11yConfirm(String status) {
     return 'Conferma come $status';
   }

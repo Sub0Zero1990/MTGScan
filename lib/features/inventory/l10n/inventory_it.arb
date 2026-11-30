@@ -92,6 +92,13 @@
   "@inventorySwipeRemove": {"placeholders": {"count": {"type": "int"}}},
   "inventorySwipeRemoveCopies": "{count, plural, =1{Rimuovi 1 copia} other{Rimuovi {count} copie}}",
   "@inventorySwipeRemoveCopies": {"placeholders": {"count": {"type": "int"}}},
+  "inventoryPendingBanner": "{count, plural, =1{1 carta da confermare} other{{count} carte da confermare}}",
+  "@inventoryPendingBanner": {"placeholders": {"count": {"type": "int"}}},
+  "inventoryPendingShow": "Mostra",
+  "inventoryPendingActive": "{count, plural, =0{Nessuna carta da confermare} other{Da confermare: {count}}}",
+  "@inventoryPendingActive": {"placeholders": {"count": {"type": "int"}}},
+  "inventoryPendingReview": "Rivedi",
+  "inventoryPendingShowAll": "Mostra tutte le carte",
   "inventoryA11yConfirm": "Conferma come {status}",
   "@inventoryA11yConfirm": {"placeholders": {"status": {"type": "String"}}}
 }

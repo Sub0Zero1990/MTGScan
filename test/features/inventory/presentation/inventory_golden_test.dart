@@ -35,6 +35,28 @@ void main() {
     );
   });
 
+  testWidgets('Inventario: solo le carte da confermare', (tester) async {
+    usePhoneSurface(tester);
+    await pumpTestApp(tester, initialLocation: AppRoutes.inventory);
+    await tester.tap(find.byKey(const ValueKey('inventory-pending-filter')));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MtgScannerApp),
+      matchesGoldenFile('goldens/inventory_pending.png'),
+    );
+  });
+
+  testWidgets('Inventario: barra da confermare a 320 dp', (tester) async {
+    usePhoneSurface(tester, size: const Size(320, 640));
+    await pumpTestApp(tester, initialLocation: AppRoutes.inventory);
+    await tester.tap(find.byKey(const ValueKey('inventory-pending-filter')));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MtgScannerApp),
+      matchesGoldenFile('goldens/inventory_pending_320.png'),
+    );
+  });
+
   testWidgets('Inventario: swipe (conferma e rimuovi)', (tester) async {
     usePhoneSurface(tester);
     await pumpTestApp(tester, initialLocation: AppRoutes.inventory);

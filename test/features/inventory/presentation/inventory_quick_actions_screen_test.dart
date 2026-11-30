@@ -5,8 +5,10 @@ import 'package:mtg_scanner/core/di/providers.dart';
 import 'package:mtg_scanner/core/domain/domain.dart';
 import 'package:mtg_scanner/core/router/routes.dart';
 import 'package:mtg_scanner/core/widgets/widgets.dart';
+import 'package:mtg_scanner/features/inventory/application/inventory_controllers.dart';
 import 'package:mtg_scanner/features/inventory/application/quick_confirm_settings.dart';
 import 'package:mtg_scanner/features/inventory/presentation/inventory_item_screen.dart';
+import 'package:mtg_scanner/features/scanner/presentation/confirm_card_screen.dart';
 
 import '../../../fakes/fakes.dart';
 
@@ -453,6 +455,116 @@ void main() {
         expect(size.height, greaterThanOrEqualTo(48), reason: key);
         expect(size.width, greaterThanOrEqualTo(48), reason: key);
       }
+    });
+  });
+
+  group('barra "Da confermare"', () {
+    Finder bar() => find.byKey(const ValueKey('inventory-pending-filter'));
+    String barText(WidgetTester tester) => tester
+        .widget<Text>(find.byKey(const ValueKey('inventory-pending-text')))
+        .data!;
+    bool chipSelected(WidgetTester tester, InventoryTab tab) => tester
+        .widget<AppChip>(find.byKey(ValueKey('inventory-tab-${tab.name}')))
+        .selected;
+
+    testWidgets('mostra solo le carte da confermare e torna a tutte', (
+      tester,
+    ) async {
+      await pumpInventory(tester);
+      expect(barText(tester), '2 carte da confermare');
+      expect(find.text('Mostra'), findsOneWidget);
+      await tester.tap(bar());
+      await tester.pumpAndSettle();
+      expect(barText(tester), 'Da confermare: 2');
+      expect(row(1), findsOneWidget);
+      expect(row(4), findsOneWidget);
+      expect(row(2), findsNothing);
+      expect(row(3), findsNothing);
+      for (final tab in InventoryTab.chips) {
+        expect(chipSelected(tester, tab), isFalse, reason: tab.name);
+      }
+
+      // Lo swipe a destra la toglie dal filtro.
+      await swipeRight(tester, 1);
+      expect(row(1), findsNothing);
+      expect(barText(tester), 'Da confermare: 1');
+
+      await tester.tap(bar());
+      await tester.pumpAndSettle();
+      expect(barText(tester), '1 carta da confermare');
+      expect(chipSelected(tester, InventoryTab.all), isTrue);
+      expect(row(2), findsOneWidget);
+    });
+
+    testWidgets('Seleziona tutte + Da tenere conferma tutte le carte da '
+        'confermare; la barra resta finché si esce dal filtro', (tester) async {
+      await pumpInventory(tester);
+      await tester.tap(bar());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('inventory-select')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('inventory-select-all')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('inventory-action-toKeep')));
+      await tester.pumpAndSettle();
+      expect(statusOf(1), ItemStatus.toKeep);
+      expect(statusOf(4), ItemStatus.toKeep);
+      expect(statusOf(2), ItemStatus.toSell, reason: 'non era nel filtro');
+      expect(barText(tester), 'Nessuna carta da confermare');
+      expect(
+        find.byKey(const ValueKey('inventory-pending-review')),
+        findsNothing,
+      );
+      await tester.tap(bar());
+      await tester.pumpAndSettle();
+      expect(bar(), findsNothing, reason: 'nessuna carta da confermare');
+    });
+
+    testWidgets('Rivedi apre Conferma carta', (tester) async {
+      await pumpInventory(tester);
+      await tester.tap(bar());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('inventory-pending-review')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ConfirmCardScreen), findsOneWidget);
+    });
+
+    testWidgets('senza carte da confermare la barra non c\'è', (tester) async {
+      inventory = FakeInventoryRepository(
+        items: [item(2, DemoData.lightningBoltIt, ItemStatus.toSell)],
+        clock: () => DemoData.now,
+      );
+      await pumpInventory(tester);
+      expect(bar(), findsNothing);
+    });
+
+    testWidgets('accessibile: pulsante di almeno 48 dp con stato', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpInventory(tester);
+      expect(tester.getSize(bar()).height, greaterThanOrEqualTo(48));
+      await tester.tap(bar());
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(bar()),
+        matchesSemantics(
+          isButton: true,
+          hasToggledState: true,
+          isToggled: true,
+          hasTapAction: true,
+          hasFocusAction: true,
+          isFocusable: true,
+          label: 'Mostra tutte le carte\nDa confermare: 2',
+        ),
+      );
+      expect(
+        tester
+            .getSize(find.byKey(const ValueKey('inventory-pending-review')))
+            .height,
+        greaterThanOrEqualTo(48),
+      );
+      handle.dispose();
     });
   });
 

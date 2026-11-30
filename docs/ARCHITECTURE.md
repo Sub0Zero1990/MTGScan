@@ -262,7 +262,10 @@ descrive i comportamenti che il reale deve replicare.
     "Conferma tutte" e swipe → `InventoryQuickActions` (sotto).
   - Le `pendingConfirm` restano in inventario finché non confermate: la
     Home le mostra nel "Da fare" (`AppRoutes.confirm()` senza id = tutte
-    le `pendingConfirm`), l'Inventario con il badge "Da confermare".
+    le `pendingConfirm`), l'Inventario con il badge "Da confermare" e la
+    barra "N carte da confermare" sopra la lista (`InventoryTab.pending`,
+    non un chip: un quinto chip non entra a 320 dp; con il filtro attivo
+    "Rivedi" → `AppRoutes.confirm()`).
   - Prezzo (`PriceService.snapshot`) dopo la scrittura, senza bloccare la
     carta successiva.
 - **Conferma rapida (C, usata anche da B).** `InventoryQuickActions`

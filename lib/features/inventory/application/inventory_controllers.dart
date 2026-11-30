@@ -11,9 +11,16 @@ enum InventoryTab {
   all(null),
   toSell({ItemStatus.toSell}),
   toKeep({ItemStatus.toKeep}),
-  inDeck({ItemStatus.inDeck});
+  inDeck({ItemStatus.inDeck}),
+
+  /// Solo le carte "Da confermare": non è un chip, si attiva dalla barra
+  /// "N carte da confermare" sopra la lista.
+  pending({ItemStatus.pendingConfirm});
 
   const InventoryTab(this.statuses);
+
+  /// I chip della riga dei filtri.
+  static const chips = [all, toSell, toKeep, inDeck];
 
   /// `null` = [ItemStatus.owned].
   final Set<ItemStatus>? statuses;
