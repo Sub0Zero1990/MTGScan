@@ -317,6 +317,17 @@ class InventoryL10nIt extends InventoryL10n {
   }
 
   @override
+  String inventorySwipeRemoveCopies(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Rimuovi $count copie',
+      one: 'Rimuovi 1 copia',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String inventoryA11yConfirm(String status) {
     return 'Conferma come $status';
   }

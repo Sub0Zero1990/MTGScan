@@ -271,9 +271,14 @@ descrive i comportamenti che il reale deve replicare.
   di default o `toKeep`, scelta in Impostazioni).
   - **Swipe a destra** (Inventario e lista dello scanner, solo
     `pendingConfirm`) e **Conferma tutte** → `setStatus(id, stato)`
-    (atomico, con merge); Annulla → `setStatus(id, pendingConfirm)`, o, se
-    la riga aveva assorbito un'altra riga, `adjustQuantity(id, -n)` +
-    `addItem(bozza pendingConfirm)`.
+    (atomico, con merge). Dopo un merge la riga risultante tiene prezzo,
+    marketplace, note e `addedAt` (il più vecchio) della riga che c'era già
+    (`updateItem` subito dopo). Annulla → `setStatus(id, stato di prima)`,
+    o, se la riga aveva assorbito un'altra riga, `updateItem` (copie e
+    campi della riga assorbita) + `addItem(bozza di prima)` con i suoi
+    annunci riportati (`saveListing`); le righe assorbite da un'altra
+    dello stesso gruppo si seguono. Una riga modificata altrove nel
+    frattempo (stato, prezzo, note, marketplace) non si tocca.
   - **Selezione multipla** dell'Inventario: "Da vendere" / "Da tenere"
     con `setStatus` su righe da confermare e già confermate; le righe
     **`inDeck` non si toccano** (le gestisce `DeckInventorySync`;

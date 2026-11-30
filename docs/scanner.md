@@ -268,8 +268,14 @@ basso, trascinabile, con la fotocamera ferma finché è aperta):
   sole righe ancora da confermare, con lo stato della **conferma rapida**
   delle Impostazioni; messaggio "N carte: Da vendere" con Annulla;
 - **swipe** come nell'Inventario: a destra conferma una carta da
-  confermare (stato della conferma rapida), a sinistra rimuove la riga
-  intera; Annulla nel messaggio breve (dentro la lista, sopra i pulsanti).
+  confermare (stato della conferma rapida), a sinistra toglie **solo le
+  copie scansionate** in questa sessione (`adjustQuantity(id, -n)`;
+  l'etichetta dice "Rimuovi N copie" se la riga ne ha altre; se la riga
+  ha solo copie della sessione, come nell'Inventario: `deleteItem` con
+  ripristino degli annunci). Le copie già presenti prima, o quelle della
+  riga identica su cui una conferma le ha portate, restano. Annulla nel
+  messaggio breve (dentro la lista, sopra i pulsanti) rimette le copie
+  nella riga (`addItem`, con merge).
 
 Le azioni sono quelle dell'Inventario (`InventoryQuickActions`, vedi
 `docs/ARCHITECTURE.md` §4.2): stessa semantica di merge, righe in mazzo e

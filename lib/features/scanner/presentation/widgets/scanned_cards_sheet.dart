@@ -42,8 +42,8 @@ Future<void> showScannedCardsSheet(
 /// dal vivo, conteggio e totale. Tocco su una carta → Conferma carta per
 /// quella; **Rivedi tutte** → Conferma carta "1 di N"; **Conferma tutte**
 /// → le righe ancora da confermare con lo stato della conferma rapida;
-/// swipe come nell'Inventario (destra conferma, sinistra rimuove), con
-/// Annulla.
+/// swipe come nell'Inventario (destra conferma, sinistra rimuove le copie
+/// scansionate, non le altre copie della riga), con Annulla.
 class ScannedCardsSheet extends ConsumerStatefulWidget {
   const ScannedCardsSheet({
     super.key,
@@ -134,7 +134,6 @@ class _ScannedCardsSheetState extends ConsumerState<ScannedCardsSheet> {
     final id = row.item.id;
     final l10n = InventoryL10n.of(context);
     final name = row.item.cardPrint.oracleName;
-    final copies = row.item.quantity;
     final ScanRemoval? removal;
     try {
       removal = await _session.remove(id);
@@ -147,6 +146,7 @@ class _ScannedCardsSheetState extends ConsumerState<ScannedCardsSheet> {
       await _unhide(id);
       return;
     }
+    final copies = removal.copies;
     _showResult(
       copies == 1
           ? l10n.inventoryRemovedCard(name)
@@ -296,6 +296,9 @@ class _ScannedCardsSheetState extends ConsumerState<ScannedCardsSheet> {
                           ? () => unawaited(_confirm(row, status))
                           : null,
                       onRemove: () => _remove(row),
+                      // Solo le copie scansionate: le altre della riga
+                      // (già presenti prima) restano.
+                      removeCopies: row.copies,
                       child: InventoryRowTile(
                         row: InventoryRow(
                           item: row.item,

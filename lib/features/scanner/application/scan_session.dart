@@ -54,12 +54,22 @@ class ScannedRow {
   bool get pending => item.status == ItemStatus.pendingConfirm;
 }
 
-/// Righe tolte dalla lista con lo swipe a sinistra, per l'Annulla.
+/// Copie tolte dalla lista con lo swipe a sinistra, per l'Annulla: la
+/// riga intera ([removal], se conteneva solo copie di questa sessione)
+/// oppure solo le copie della sessione ([part]).
 class ScanRemoval {
-  ScanRemoval._(this.removal, this.entries);
+  ScanRemoval._(this.entries, {this.removal, this.part});
 
-  final QuickRemoval removal;
+  final QuickRemoval? removal;
+
+  /// Le copie della sessione tolte da una riga che ne aveva altre.
+  final InventoryItemDraft? part;
   final List<ScannedEntry> entries;
+
+  /// Copie rimosse.
+  int get copies => part?.quantity ?? removal?.copies ?? 0;
+
+  bool _restored = false;
 }
 
 /// Stato di una sessione dello scanner (una apertura della schermata),
@@ -400,8 +410,11 @@ class ScanSession extends ChangeNotifier {
     await refresh();
   }
 
-  /// Swipe a sinistra: rimuove la riga [itemId] (tutte le copie) e la
-  /// toglie dalla sessione. `null` se la riga non c'era più.
+  /// Swipe a sinistra: toglie dall'inventario le copie di questa sessione
+  /// nella riga [itemId] e le toglie dalla lista. Le altre copie della riga
+  /// (già presenti prima, o di una riga identica in cui una conferma le ha
+  /// portate) restano: la lista riguarda solo le carte scansionate. `null`
+  /// se la riga non c'era più.
   Future<ScanRemoval?> remove(int itemId) async {
     final taken = [
       for (final e in _entries)
@@ -411,21 +424,40 @@ class ScanSession extends ChangeNotifier {
     // una riga sparita (toglierebbe le voci prima di poterle ridare con
     // l'Annulla).
     unawaited(_watching.remove(itemId)?.cancel());
-    final QuickRemoval removal;
+    final ScanRemoval removal;
     try {
-      removal = await _actions.remove([itemId]);
+      final item = await _inventory.getItem(itemId);
+      if (item == null || taken.isEmpty) {
+        await _retrack(itemId);
+        return null;
+      }
+      if (taken.length < item.quantity) {
+        await _inventory.adjustQuantity(itemId, -taken.length);
+        removal = ScanRemoval._(
+          taken,
+          part: InventoryQuickActions.draftOf(item)
+              .copyWith(quantity: taken.length),
+        );
+        // La riga resta, ma senza copie della sessione esce dalla lista.
+        _live.remove(itemId);
+        _moveEntries(itemId, null);
+        _notify();
+        return removal;
+      }
+      final whole = await _actions.remove([itemId]);
+      if (whole.isEmpty) {
+        await _retrack(itemId);
+        return null;
+      }
+      removal = ScanRemoval._(taken, removal: whole);
     } on Object {
       await _retrack(itemId);
       rethrow;
     }
-    if (removal.isEmpty) {
-      await _retrack(itemId);
-      return null;
-    }
     _live.remove(itemId);
     _moveEntries(itemId, null);
     _notify();
-    return ScanRemoval._(removal, taken);
+    return removal;
   }
 
   /// Dopo una rimozione non riuscita: torna a seguire la riga, o la toglie
@@ -442,11 +474,20 @@ class ScanSession extends ChangeNotifier {
     _notify();
   }
 
-  /// Annulla di [remove]: la riga torna (nuovo id) con le sue copie.
+  /// Annulla di [remove] (una volta sola): le copie tornano nella riga da
+  /// cui erano uscite, o la riga torna (nuovo id) se era stata tolta.
   Future<void> undoRemove(ScanRemoval removal) async {
-    final restored = await _actions.restore(removal.removal);
-    if (restored.isEmpty || _disposed) return;
-    final item = restored.single;
+    if (removal._restored) return;
+    removal._restored = true;
+    final InventoryItem item;
+    if (removal.part case final part?) {
+      item = await _inventory.addItem(part);
+    } else {
+      final restored = await _actions.restore(removal.removal!);
+      if (restored.isEmpty) return;
+      item = restored.single;
+    }
+    if (_disposed) return;
     _entries
       ..addAll([for (final e in removal.entries) e.copyWith(itemId: item.id)])
       ..sort((a, b) => a.id.compareTo(b.id));

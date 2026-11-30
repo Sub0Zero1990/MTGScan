@@ -13,7 +13,8 @@ import '../../l10n/generated/inventory_l10n.dart';
 ///   `null`): conferma con lo stato della conferma rapida
 ///   ([confirmStatus]); la riga resta dov'è e cambia badge;
 /// - **swipe a sinistra**: rimuove la riga ([onRemove], tutte le copie:
-///   l'etichetta lo dice). Chi usa la riga deve toglierla dalla lista
+///   l'etichetta lo dice) o, con [removeCopies], solo quelle copie (lista
+///   dello scanner: le copie scansionate). Chi usa la riga deve toglierla dalla lista
 ///   **subito** in [onRemove] (l'eliminazione vera arriva dopo, dallo
 ///   stream del repository).
 ///
@@ -29,6 +30,7 @@ class QuickSwipeRow extends StatelessWidget {
     this.onConfirm,
     this.onRemove,
     this.enabled = true,
+    this.removeCopies,
   });
 
   final InventoryItem item;
@@ -42,6 +44,9 @@ class QuickSwipeRow extends StatelessWidget {
   final VoidCallback? onRemove;
   final bool enabled;
 
+  /// Copie tolte dallo swipe a sinistra, se non tutta la riga.
+  final int? removeCopies;
+
   /// Swipe a destra possibile per questa riga.
   static bool canConfirm(InventoryItem item) =>
       item.status == ItemStatus.pendingConfirm;
@@ -50,7 +55,10 @@ class QuickSwipeRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = InventoryL10n.of(context);
     final statusLabel = context.l10n.itemStatus(confirmStatus);
-    final removeLabel = l10n.inventorySwipeRemove(item.quantity);
+    final part = removeCopies;
+    final removeLabel = part != null && part < item.quantity
+        ? l10n.inventorySwipeRemoveCopies(part)
+        : l10n.inventorySwipeRemove(item.quantity);
     final confirm = enabled ? onConfirm : null;
     final remove = enabled ? onRemove : null;
     final direction = switch ((confirm != null, remove != null)) {

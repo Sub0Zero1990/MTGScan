@@ -556,6 +556,12 @@ abstract class InventoryL10n {
   /// **'{count, plural, =1{Rimuovi} other{Rimuovi tutte ({count})}}'**
   String inventorySwipeRemove(int count);
 
+  /// No description provided for @inventorySwipeRemoveCopies.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{Rimuovi 1 copia} other{Rimuovi {count} copie}}'**
+  String inventorySwipeRemoveCopies(int count);
+
   /// No description provided for @inventoryA11yConfirm.
   ///
   /// In it, this message translates to:

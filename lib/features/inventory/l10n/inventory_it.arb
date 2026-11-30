@@ -90,6 +90,8 @@
   "inventoryUndo": "Annulla",
   "inventorySwipeRemove": "{count, plural, =1{Rimuovi} other{Rimuovi tutte ({count})}}",
   "@inventorySwipeRemove": {"placeholders": {"count": {"type": "int"}}},
+  "inventorySwipeRemoveCopies": "{count, plural, =1{Rimuovi 1 copia} other{Rimuovi {count} copie}}",
+  "@inventorySwipeRemoveCopies": {"placeholders": {"count": {"type": "int"}}},
   "inventoryA11yConfirm": "Conferma come {status}",
   "@inventoryA11yConfirm": {"placeholders": {"status": {"type": "String"}}}
 }

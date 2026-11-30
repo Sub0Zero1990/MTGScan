@@ -379,6 +379,35 @@ void main() {
       expect(buttonText(tester, 'scan-list-title'), 'Carte scansionate (3)');
     });
 
+    testWidgets('swipe a sinistra su una riga con copie di prima: toglie '
+        'solo quelle scansionate (etichetta e messaggio)', (tester) async {
+      await inventory.addItem(
+        InventoryItemDraft(
+          cardPrint: DemoData.solRing,
+          language: DemoData.solRing.lang,
+          condition: Condition.defaultScanned,
+          status: ItemStatus.pendingConfirm,
+          quantity: 2,
+        ),
+      );
+      await pump(tester);
+      await emit(tester, DemoData.solRing);
+      await openList(tester);
+      final sol = idOf(DemoData.solRing);
+      await tester.drag(swipe(sol), const Offset(-120, 0));
+      await tester.pump();
+      expect(find.text('Rimuovi 1 copia'), findsOneWidget);
+      await tester.pumpAndSettle();
+      await tester.drag(swipe(sol), const Offset(-300, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Sol Ring rimossa'), findsOneWidget);
+      expect(inventory.items.single.quantity, 2);
+      await tester.tap(find.byKey(const ValueKey('quick-undo')));
+      await tester.pumpAndSettle();
+      expect(inventory.items.single.quantity, 3);
+      expect(row(sol), findsOneWidget);
+    });
+
     testWidgets('la lista aperta segue l\'inventario dal vivo', (tester) async {
       await pump(tester);
       await emit(tester, DemoData.rhysticStudy);

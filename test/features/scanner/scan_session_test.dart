@@ -338,6 +338,67 @@ void main() {
       },
     );
 
+    test('rimuovi una riga con copie già presenti prima: tolte solo quelle '
+        'scansionate; Annulla le rimette', () async {
+      // Una copia rimasta da confermare da una scansione precedente.
+      final old = await inventory.addItem(
+        InventoryItemDraft(
+          cardPrint: DemoData.solRing,
+          language: DemoData.solRing.lang,
+          condition: Condition.defaultScanned,
+          status: ItemStatus.pendingConfirm,
+          addedAt: DemoData.now.subtract(const Duration(days: 7)),
+        ),
+      );
+      await session.onRecognized(rec(DemoData.solRing));
+      await session.onRecognized(rec(DemoData.solRing));
+      expect(inventory.items.single.quantity, 3);
+      expect(session.rows.single.copies, 2);
+
+      final removal = await session.remove(old.id);
+      await pumpEventQueue();
+      expect(removal!.copies, 2);
+      expect(inventory.items.single.id, old.id);
+      expect(inventory.items.single.quantity, 1, reason: 'la copia di prima');
+      expect(inventory.items.single.addedAt, old.addedAt);
+      expect(session.count, 0);
+      expect(session.rows, isEmpty);
+
+      await session.undoRemove(removal);
+      await session.undoRemove(removal);
+      await pumpEventQueue();
+      expect(inventory.items.single.quantity, 3);
+      expect(session.count, 2);
+      expect(session.rows.single.copies, 2);
+    });
+
+    test('rimuovi una carta confermata su una riga in vendita più grande: '
+        'resta il resto della riga', () async {
+      await inventory.addItem(
+        InventoryItemDraft(
+          cardPrint: DemoData.shock,
+          language: DemoData.shock.lang,
+          condition: Condition.defaultScanned,
+          status: ItemStatus.toSell,
+          quantity: 9,
+        ),
+      );
+      await session.onRecognized(rec(DemoData.shock));
+      await session.confirmAll(ItemStatus.toSell);
+      await pumpEventQueue();
+      final row = session.rows.single;
+      expect(row.item.quantity, 10);
+      expect(row.copies, 1);
+      final removal = await session.remove(row.item.id);
+      await pumpEventQueue();
+      expect(inventory.items.single.quantity, 9);
+      expect(inventory.items.single.status, ItemStatus.toSell);
+      await session.undoRemove(removal!);
+      await pumpEventQueue();
+      expect(inventory.items.single.quantity, 10);
+      expect(session.rows.single.copies, 1);
+    });
+
     test('rimozione non riuscita: la riga resta nella lista', () async {
       final failing = _FailDeleteInventory(clock: () => DemoData.now);
       final s = newSession(failing);
