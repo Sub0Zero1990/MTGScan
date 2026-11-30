@@ -438,6 +438,53 @@ void main() {
       expect(verifier.checks, 3);
     });
 
+    test('indice locale non ancora pronto: il titolo si riconosce al '
+        'controllo dopo 2 s; un errore vale "nessun match"', () async {
+      var now = DemoData.now;
+      final catalog = _LateIndexCatalog();
+      final verifier = LocalTitleVerifier(catalog, clock: () => now);
+      expect(verifier.verified('Rhystic Study'), isNull);
+      await pumpEventQueue();
+      catalog.ready = true;
+      expect(verifier.verified('Rhystic Study'), isNull);
+      now = now.add(const Duration(seconds: 2));
+      expect(verifier.verified('Rhystic Study'), isNull);
+      await pumpEventQueue();
+      expect(verifier.verified('Rhystic Study'), 'Rhystic Study');
+      catalog.fail = true;
+      expect(await verifier.check('Sol Ring'), isNull);
+    });
+
+    test('check di un titolo non in cache (anche con la verifica già in '
+        'corso) finisce: prima restava in attesa per sempre', () async {
+      final verifier = LocalTitleVerifier(FakeCatalogRepository());
+      expect(verifier.verified('Sol Ring'), isNull);
+      await expectLater(
+        verifier.check('Sol Ring').timeout(const Duration(seconds: 1)),
+        completion('Sol Ring'),
+      );
+      await expectLater(
+        verifier.check('Shock').timeout(const Duration(seconds: 1)),
+        completion('Shock'),
+      );
+    });
+
+    test('la cache dei titoli ha un limite', () async {
+      final verifier = LocalTitleVerifier(
+        FakeCatalogRepository(),
+        cacheSize: 3,
+      );
+      for (final t in ['Rhystic Study', 'Sol Ring', 'Shock', 'Lava Spike']) {
+        await verifier.check(t);
+      }
+      expect(verifier.checks, 4);
+      await verifier.check('Lava Spike');
+      expect(verifier.checks, 4);
+      // La più vecchia è uscita dalla cache: si ricontrolla.
+      await verifier.check('Rhystic Study');
+      expect(verifier.checks, 5);
+    });
+
     test('al più maxInFlight verifiche insieme', () async {
       final verifier = LocalTitleVerifier(
         FakeCatalogRepository(),
@@ -450,4 +497,16 @@ void main() {
       await pumpEventQueue();
     });
   });
+}
+
+/// Indice locale dei nomi che diventa pronto (o dà errore) a comando.
+class _LateIndexCatalog extends FakeCatalogRepository {
+  bool ready = false;
+  bool fail = false;
+
+  @override
+  Future<String?> localCardName(String title) async {
+    if (fail) throw StateError('db');
+    return ready ? super.localCardName(title) : null;
+  }
 }

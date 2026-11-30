@@ -63,8 +63,11 @@ class LocalTitleVerifier {
     return _check(key, title);
   }
 
-  Future<String?> _check(String key, String title) =>
-      _inFlight[key] ??= () async {
+  // Il callback di `whenComplete` non deve restituire il future stesso
+  // (`_inFlight.remove` lo restituirebbe): `whenComplete` lo aspetterebbe
+  // e la verifica non finirebbe mai.
+  Future<String?> _check(String key, String title) => _inFlight[key] ??=
+      () async {
         checks++;
         String? name;
         try {
@@ -79,5 +82,7 @@ class LocalTitleVerifier {
           _results.remove(_results.keys.first);
         }
         return name;
-      }().whenComplete(() => _inFlight.remove(key));
+      }().whenComplete(() {
+        _inFlight.remove(key);
+      });
 }
