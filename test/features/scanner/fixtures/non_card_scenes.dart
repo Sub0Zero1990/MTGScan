@@ -162,6 +162,121 @@ OcrFrame japaneseCard({bool collector = true}) => scene([
   ),
 ]);
 
+/// Pagina di una rivista su Magic: intestazione con il nome esatto di una
+/// carta ("Shock"), l'illustrazione sotto (nessun testo) e poi il testo
+/// dell'articolo, più piccolo, con "creature" nelle frasi: ha la forma del
+/// titolo di una carta ma non la riga del tipo.
+OcrFrame magazinePage() => OcrFrame([
+  noiseLine('Shock', 120, 100, h: 40),
+  ..._column(
+    const [
+      'The best creature removal of the format',
+      'is still the cheapest one: two damage',
+      'for a single red mana, at instant speed',
+      'Every deck in the top eight played four',
+      'copies and nobody regretted it',
+    ],
+    120,
+    560,
+    h: 18,
+  ),
+]);
+
+/// Rivista italiana: titolo con il nome di una carta, foto sotto, un
+/// occhiello con il trattino ("Intervista — …"), una frase con "Terra" e
+/// la data del numero (`11/2024`) in basso a sinistra, alla distanza di
+/// una riga collezionista: titolo, "tipo" e "riga collezionista" ci sono
+/// tutti, ma il tipo non è una riga del tipo.
+OcrFrame italianMagazine() => OcrFrame([
+  noiseLine('Counterspell', 100, 80, h: 36),
+  noiseLine('Intervista — Mario Rossi', 100, 584, h: 20),
+  ..._column(
+    const [
+      'La Terra vista dal campione italiano',
+      'del torneo di sabato scorso a Bologna',
+      'racconta come ha costruito il mazzo',
+    ],
+    100,
+    640,
+    h: 18,
+  ),
+  noiseLine('11/2024', 80, 1010, h: 16),
+]);
+
+/// Lista di un mazzo su carta: una riga per carta, con le quantità.
+OcrFrame deckListOnPaper() => OcrFrame(
+  _column(
+    const [
+      'Burn - FNM',
+      '4 Lightning Bolt',
+      '4 Shock',
+      '4 Goblin Guide',
+      '4 Monastery Swiftspear',
+      '2 Sol Ring',
+      'Sideboard',
+      '3 Counterspell',
+    ],
+    160,
+    140,
+    h: 30,
+    spacing: 1.7,
+  ),
+);
+
+/// Bustina di Modern Horizons 3 (il codice del set stampato da solo,
+/// il codice prodotto e la lingua per esteso).
+OcrFrame boosterWrapper() => OcrFrame([
+  noiseLine('MAGIC', 300, 100, h: 60),
+  noiseLine('THE GATHERING', 260, 170, h: 30),
+  noiseLine('MODERN HORIZONS 3', 220, 500, h: 44),
+  noiseLine('PLAY BOOSTER', 300, 560, h: 30),
+  noiseLine('MH3', 120, 1300, h: 24),
+  noiseLine('14 CARDS', 120, 1340, h: 20),
+  noiseLine('ENGLISH', 600, 1340, h: 20),
+  noiseLine('D12345 EN', 120, 1380, h: 14),
+  noiseLine('© 2024 Wizards of the Coast', 120, 1400, h: 14),
+]);
+
+/// Scontrino di un negozio.
+OcrFrame receipt() => OcrFrame(
+  _column(
+    const [
+      'GAMES & CARDS SRL',
+      'Via Roma 12 Bologna',
+      'MTG MH3 PLAY BOOSTER 1 x 5,90',
+      'BUSTE 100 PZ 1 x 8,50',
+      'IVA 22%',
+      'TOTALE EUR 14,40',
+      '12/11/2024 18:42',
+      'CASSA 02 OP. 0123',
+    ],
+    200,
+    200,
+    h: 22,
+  ),
+);
+
+/// Cartellini dei prezzi con set e numero (senza la riga `SET • LINGUA`
+/// di una carta): `WOT 25 €3,50`, `DOM 12 EN`, `MH3 123`.
+OcrFrame priceStickers() => OcrFrame([
+  noiseLine('Rhystic Study', 100, 200, h: 26),
+  noiseLine('WOT 25 €3,50', 100, 240, h: 22),
+  noiseLine('Llanowar Elves', 600, 200, h: 26),
+  noiseLine('DOM 12 EN', 600, 240, h: 22),
+  noiseLine('Ragavan', 100, 700, h: 26),
+  noiseLine('MH3 123', 100, 740, h: 22),
+  noiseLine('€ 45,00', 100, 780, h: 26),
+]);
+
+/// Volantino con un indirizzo web scritto senza spazio dopo il punto
+/// (`clb.it`) e un numero sulla stessa riga: un codice set esistente con
+/// la "lingua" `it` e un numero, ma in minuscolo, non come sulle carte.
+OcrFrame flyerWithUrl() => OcrFrame([
+  noiseLine('Torneo del venerdì', 120, 100, h: 40),
+  noiseLine('Iscrizioni: 187 posti su clb.it', 120, 300, h: 22),
+  noiseLine('Premi per tutti i partecipanti', 120, 340, h: 22),
+]);
+
 /// Tutte le scene senza carte (per i test che le provano tutte).
 Map<String, OcrFrame> nonCardScenes() => {
   'pagina di libro': bookPage(),
@@ -173,4 +288,11 @@ Map<String, OcrFrame> nonCardScenes() => {
   'pedina': tokenCard(),
   'emblema': emblemCard(),
   'carta giapponese senza riga collezionista': japaneseCard(collector: false),
+  'rivista con il nome di una carta': magazinePage(),
+  'rivista italiana con data in basso': italianMagazine(),
+  'lista del mazzo su carta': deckListOnPaper(),
+  'bustina': boosterWrapper(),
+  'scontrino': receipt(),
+  'cartellini con set e numero': priceStickers(),
+  'volantino con un indirizzo web': flyerWithUrl(),
 };

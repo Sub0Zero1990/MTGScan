@@ -13,7 +13,7 @@ const _gate = CardEvidenceGate();
 const _clusterer = CardClusterer();
 const _parser = OcrParser();
 
-const _knownSets = {'wot', 'rna', 'cmm', 'clb', '10e'};
+const _knownSets = {'wot', 'rna', 'cmm', 'clb', '10e', 'dom', 'mh3', 'war'};
 bool _known(String set) => _knownSets.contains(set.toLowerCase());
 bool _noSets(String _) => false;
 
@@ -212,14 +212,35 @@ void main() {
       });
     }
 
-    test('solo la scatola di cereali ha la forma di un titolo (poi la '
-        'scarta l\'indice locale dei nomi)', () {
+    test('nessuna ha nemmeno la forma di un titolo con la riga del tipo '
+        '(nessun controllo dell\'indice locale)', () {
       final titled = {
         for (final MapEntry(key: name, value: frame) in nonCardScenes().entries)
           for (final (r, e) in _assess(frame))
-            if (e == CardEvidence.title) '$name: ${r.title}',
+            if (e != CardEvidence.none) '$name: ${r.title} → $e',
       };
-      expect(titled, {'scatola di cereali: Crunchy Oats'});
+      expect(titled, isEmpty);
+    });
+
+    test('rivista: intestazione con il nome di una carta e foto sotto, ma '
+        'nessuna riga del tipo → niente', () {
+      // Prima della correzione: CardEvidence.title, poi "Shock" verificato
+      // sull'indice locale e aggiunto.
+      expect(_byTitle(magazinePage()), {'Shock': CardEvidence.none});
+    });
+
+    test('rivista italiana: titolo, occhiello con il trattino, "Terra" e '
+        'data al posto della riga collezionista → niente', () {
+      // Prima della correzione: CardEvidence.structure (ricerca fuzzy su
+      // Scryfall di "Counterspell" e carta aggiunta).
+      expect(_byTitle(italianMagazine()), {'Counterspell': CardEvidence.none});
+    });
+
+    test('indirizzo web con un codice set e un numero sulla riga: niente', () {
+      for (final (r, e) in _assess(flyerWithUrl())) {
+        expect(r.setCode, isNull, reason: '$r');
+        expect(e, CardEvidence.none);
+      }
     });
 
     test('cartellino con il nome di una carta: niente forma del titolo', () {
@@ -265,6 +286,19 @@ void main() {
       'Mágica Instantânea',
       'Basic Land — Forest',
       'Tribal Instant — Goblin',
+      // Prima parola letta male (bordo), tedesco composto, francese con i
+      // due punti, cornici antiche.
+      'l Creature — Elf Druid',
+      'Artefaktkreatur — Konstrukt',
+      'Legendäre Artefaktkreatur — Golem',
+      'Créature : elfe et druide',
+      'Summon Elves',
+      'Enchant Creature',
+      'Mono Artifact',
+      'Interrupt',
+      'World Enchantment',
+      'Creatura Artefatto — Costrutto',
+      'Terra Base — Foresta',
     ]) {
       expect(CardEvidenceGate.isTypeLine(t), isTrue, reason: t);
     }
@@ -272,6 +306,13 @@ void main() {
       'creates a 3/3 green Beast creature token.',
       'Whenever an opponent casts a spell, you may',
       'Every creature in the forest was asleep tonight again',
+      'Every creature in the forest was asleep',
+      'The best creature removal of the format',
+      'La Terra vista dal campione italiano',
+      'Intervista — Mario Rossi',
+      'Capitolo — La foresta',
+      'Mono-Red Burn',
+      'Island of the dead',
       'Crunchy Oats',
       'Marco: ci vediamo alle 8?',
       'Commander Deck',

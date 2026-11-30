@@ -749,14 +749,29 @@ void main() {
       });
     }
 
-    test('scatola di cereali: il marchio con la forma di un titolo si '
-        'controlla solo sull\'indice locale', () async {
+    test('scatola di cereali: il marchio senza riga del tipo non si '
+        'controlla nemmeno sull\'indice locale', () async {
       await run(cerealBox());
-      expect(catalog.localChecks.toSet(), {'Crunchy Oats'});
-      // Un controllo ogni 2 s al massimo (8 frame = 3,2 s).
+      expect(catalog.localChecks, isEmpty);
+      expect(got, isEmpty);
+      expect(catalog.remote, isEmpty);
+    });
+
+    test('titolo sconosciuto con la forma giusta: un controllo locale ogni '
+        '2 s al massimo', () async {
+      await run(grid1(m15Card(title: 'Quixotic Wanderer')));
+      expect(catalog.localChecks.toSet(), {'Quixotic Wanderer'});
+      // 8 frame = 3,2 s.
       expect(catalog.localChecks.length, lessThanOrEqualTo(2));
       expect(got, isEmpty);
       expect(catalog.remote, isEmpty);
+    });
+
+    test('rivista con il nome esatto di una carta (nell\'indice) e una foto '
+        'sotto: nessun controllo, nessun evento', () async {
+      await run(magazinePage());
+      expect(catalog.localChecks, isEmpty);
+      expect(got, isEmpty);
     });
 
     test('carta giapponese: set + numero con la lingua letta, nessuna '

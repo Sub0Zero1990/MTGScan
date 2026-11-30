@@ -12,8 +12,8 @@ enum CardEvidence {
   none,
 
   /// Solo un titolo con la forma del titolo di una carta (una riga corta,
-  /// la più grande, con lo spazio vuoto dell'illustrazione sotto e testo
-  /// più piccolo più in basso): vale solo se l'indice **locale** dei nomi
+  /// la più grande, con lo spazio vuoto dell'illustrazione sotto e la riga
+  /// del tipo più in basso, ma senza riga collezionista): vale solo se l'indice **locale** dei nomi
   /// lo riconosce con sicurezza (`CatalogRepository.localCardName`); mai
   /// una ricerca su Scryfall.
   title,
@@ -56,8 +56,10 @@ enum CardEvidence {
 ///    una riga nella zona dell'illustrazione → [CardEvidence.structure];
 /// 4. **forma del titolo**: riga corta (≤ 40 caratteri), la più alta della
 ///    carta, nessuna riga nella zona dell'illustrazione (fino a 9 altezze
-///    di titolo sotto) e testo più piccolo più in basso (9–30 altezze) →
-///    [CardEvidence.title];
+///    di titolo sotto), testo più piccolo più in basso (9–30 altezze) e la
+///    **riga del tipo** alla sua distanza (come per la struttura: una
+///    pagina di rivista con un'intestazione e una foto sotto non ce l'ha)
+///    → [CardEvidence.title];
 /// 5. altrimenti [CardEvidence.none].
 ///
 /// Le righe senza posizione (testo semplice, solo test e demo) seguono
@@ -104,7 +106,7 @@ class CardEvidenceGate {
         _artLines(lines, t) <= 1) {
       return CardEvidence.structure;
     }
-    if (_looksLikeTitle(lines, t)) return CardEvidence.title;
+    if (type != null && _looksLikeTitle(lines, t)) return CardEvidence.title;
     return CardEvidence.none;
   }
 
@@ -236,18 +238,49 @@ class CardEvidenceGate {
     return words;
   }
 
-  /// Riga del tipo: una parola di tipo (`Creature`, `Istantaneo`,
-  /// `Kreatur`…) oppure `Tipo — Sottotipo` (trattino lungo, o corto tra
-  /// spazi) con poche parole prima del trattino.
+  /// Riga del tipo: **inizia** con una parola di tipo (`Creature`,
+  /// `Legendary`, `Istantaneo`, `Kreatur`, `Artefaktkreatur`…), oppure
+  /// `Tipo — Sottotipo` (trattino lungo, o corto tra spazi) con al più tre
+  /// parole prima del trattino, di cui una di tipo.
+  ///
+  /// Una parola di tipo in mezzo alla frase ("The best creature removal",
+  /// "La Terra vista dal…") o un trattino qualunque ("Intervista — Mario
+  /// Rossi") non bastano: è il testo di una rivista o di un libro, non la
+  /// riga del tipo di una carta.
   static bool isTypeLine(String text) {
     final words = _typeLikeWords(text);
     if (words == null) return false;
-    if (words.any(_typeWords.contains)) return true;
+    // Un carattere isolato all'inizio è il bordo o un simbolo letto male.
+    final start = words.indexWhere((w) => w.length > 1);
+    if (start < 0) return false;
+    if (_isTypeWord(words[start])) return true;
+    if (_artifactPrefixes.contains(words[start]) &&
+        start + 1 < words.length &&
+        _isTypeWord(words[start + 1])) {
+      return true;
+    }
     final dash = _dash.firstMatch(text);
     if (dash == null) return false;
     final before = normalizeCardName(text.substring(0, dash.start));
-    return before.isNotEmpty && before.split(' ').length <= 3;
+    if (before.isEmpty) return false;
+    final beforeWords = before.split(' ');
+    return beforeWords.length <= 3 && beforeWords.any(_isTypeWord);
   }
+
+  /// Parola di tipo, anche composta alla tedesca (`artefaktkreatur`,
+  /// `schneekreatur`: finisce con una parola di tipo lunga).
+  static bool _isTypeWord(String word) =>
+      _typeWords.contains(word) ||
+      (word.length > 7 && _longTypeWords.any(word.endsWith));
+
+  /// `Mono Artifact`, `Poly Artifact`, `Continuous Artifact` (Alpha–Quarta
+  /// edizione): valgono solo seguite da una parola di tipo.
+  static const Set<String> _artifactPrefixes = {'mono', 'poly', 'continuous'};
+
+  static final List<String> _longTypeWords = [
+    for (final w in _typeWords)
+      if (w.length >= 6) w,
+  ];
 
   /// Riga del tipo di una pedina o di un emblema (`Token Creature —
   /// Goblin`, `Pedina Creatura — Goblin`, `Ficha de criatura — Bestia`,
@@ -272,7 +305,10 @@ class CardEvidenceGate {
     // EN
     'artifact', 'creature', 'enchantment', 'instant', 'sorcery', 'land',
     'planeswalker', 'battle', 'legendary', 'basic', 'tribal', 'kindred',
-    'snow',
+    'snow', 'world',
+    // Cornici di Alpha–Quarta edizione: `Summon Elves`, `Enchant
+    // Creature`, `Interrupt` (`Mono Artifact`: vedi [_artifactPrefixes]).
+    'summon', 'enchant', 'interrupt',
     // IT
     'artefatto', 'creatura', 'incantesimo', 'istantaneo', 'stregoneria',
     'terra', 'battaglia', 'leggendario', 'leggendaria', 'tribale',
