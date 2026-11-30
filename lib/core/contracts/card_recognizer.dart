@@ -12,7 +12,9 @@ abstract interface class CardRecognizer {
   /// non di nuovo finché resta inquadrata; tolta e rimessa è una nuova
   /// copia. Due copie della stessa carta inquadrate insieme sono due
   /// eventi. Le carte stabilizzate nello stesso frame arrivano una dopo
-  /// l'altra.
+  /// l'altra. Solo carte vere: le scritte che non sono carte (scatole,
+  /// libri, cartellini) non producono eventi né ricerche; un evento senza
+  /// `best` è una carta vista con certezza ma non trovata nel catalogo.
   Stream<RecognizedCard> get recognitions;
 
   /// Stato del riconoscimento del testo mentre il recognizer è avviato
