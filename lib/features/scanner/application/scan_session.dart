@@ -403,17 +403,43 @@ class ScanSession extends ChangeNotifier {
   /// Swipe a sinistra: rimuove la riga [itemId] (tutte le copie) e la
   /// toglie dalla sessione. `null` se la riga non c'era più.
   Future<ScanRemoval?> remove(int itemId) async {
-    final removal = await _actions.remove([itemId]);
-    if (removal.isEmpty) return null;
     final taken = [
       for (final e in _entries)
         if (e.itemId == itemId) e,
     ];
-    _live.remove(itemId);
+    // La rimozione è nostra: lo stream della riga non deve trattarla come
+    // una riga sparita (toglierebbe le voci prima di poterle ridare con
+    // l'Annulla).
     unawaited(_watching.remove(itemId)?.cancel());
+    final QuickRemoval removal;
+    try {
+      removal = await _actions.remove([itemId]);
+    } on Object {
+      await _retrack(itemId);
+      rethrow;
+    }
+    if (removal.isEmpty) {
+      await _retrack(itemId);
+      return null;
+    }
+    _live.remove(itemId);
     _moveEntries(itemId, null);
     _notify();
     return ScanRemoval._(removal, taken);
+  }
+
+  /// Dopo una rimozione non riuscita: torna a seguire la riga, o la toglie
+  /// se non c'è più.
+  Future<void> _retrack(int itemId) async {
+    final item = await _inventory.getItem(itemId);
+    if (_disposed) return;
+    if (item == null) {
+      _live.remove(itemId);
+      _moveEntries(itemId, null);
+    } else {
+      _track(item);
+    }
+    _notify();
   }
 
   /// Annulla di [remove]: la riga torna (nuovo id) con le sue copie.

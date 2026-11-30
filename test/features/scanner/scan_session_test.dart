@@ -323,6 +323,33 @@ void main() {
       expect(inventory.items, hasLength(2));
     });
 
+    test(
+      'rimuovi l\'unica riga e Annulla: le copie tornano nella lista',
+      () async {
+        await session.onRecognized(rec(DemoData.solRing));
+        await session.onRecognized(rec(DemoData.solRing));
+        final removal = await session.remove(session.itemIds.single);
+        await pumpEventQueue();
+        expect(session.count, 0);
+        await session.undoRemove(removal!);
+        await pumpEventQueue();
+        expect(session.count, 2);
+        expect(session.rows.single.item.quantity, 2);
+      },
+    );
+
+    test('rimozione non riuscita: la riga resta nella lista', () async {
+      final failing = _FailDeleteInventory(clock: () => DemoData.now);
+      final s = newSession(failing);
+      await s.onRecognized(rec(DemoData.solRing));
+      await expectLater(s.remove(s.itemIds.single), throwsStateError);
+      expect(s.count, 1);
+      // Di nuovo seguita dal vivo.
+      await failing.setStatus(s.itemIds.single, ItemStatus.toKeep);
+      await pumpEventQueue();
+      expect(s.rows.single.item.status, ItemStatus.toKeep);
+    });
+
     test('rimuovi una riga già sparita: null', () async {
       await session.onRecognized(rec(DemoData.solRing));
       final id = session.itemIds.single;
@@ -490,4 +517,12 @@ class _FailAdjustInventory extends FakeInventoryRepository {
     if (fail) throw StateError('db');
     return super.adjustQuantity(id, delta);
   }
+}
+
+/// `deleteItem` fallisce sempre.
+class _FailDeleteInventory extends FakeInventoryRepository {
+  _FailDeleteInventory({super.clock}) : super(items: const []);
+
+  @override
+  Future<void> deleteItem(int id) async => throw StateError('db');
 }
