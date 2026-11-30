@@ -115,6 +115,13 @@ class OcrParser {
   static final RegExp _hasLetter = RegExp('[A-Za-z]');
   static final RegExp _upperOrDigit = RegExp(r'^[A-Z0-9]+$');
   static const Set<String> _separators = {'•', '★', '.', '-', '–', ','};
+
+  /// Separatori che si trovano solo sulle righe collezionista (il pallino
+  /// e la stella dei foil): con questi la riga vale anche in minuscolo.
+  static const Set<String> _strongSeparators = {'•', '★'};
+
+  /// Codice lingua in maiuscolo (`l` letta al posto di `I`: `lT`).
+  static final RegExp _upperLang = RegExp(r'^[A-Z0-9l|]+$');
   static const Set<String> _rarities = {'C', 'U', 'R', 'M', 'S', 'L', 'T', 'P'};
 
   static bool _isSetToken(String t) =>
@@ -253,9 +260,11 @@ class OcrParser {
       final langToken = tokens[j];
       final language = languageFromToken(langToken);
       if (language == null) continue;
-      if (sep == null &&
-          !(_upperOrDigit.hasMatch(set) && _upperOrDigit.hasMatch(langToken))) {
-        // Senza separatore servono maiuscole (evita "and it" nel testo).
+      if ((sep == null || !_strongSeparators.contains(sep)) &&
+          !(_upperOrDigit.hasMatch(set) && _upperLang.hasMatch(langToken))) {
+        // Senza pallino o stella servono maiuscole, come sulle carte: evita
+        // "and it" nel testo e gli indirizzi web e le frasi con un punto
+        // senza spazio (`clb.it`, `war.It`).
         continue;
       }
       return _SetLanguageMatch(
