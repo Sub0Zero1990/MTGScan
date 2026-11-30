@@ -28,6 +28,14 @@ abstract interface class CatalogRepository {
   /// Accetta anche nomi stampati in lingue latine non inglesi.
   Future<List<String>> suggestNames(String query, {int limit = 10});
 
+  /// Nome oracle per [title] (titolo letto dall'OCR) solo se l'indice
+  /// **locale** dei nomi ha un match sicuro: nome quasi identico, oracle o
+  /// stampato, e non ambiguo. **Mai richieste di rete**: `null` se non c'è
+  /// un match sicuro o se l'indice locale non è ancora pronto. Lo scanner
+  /// lo usa per verificare un titolo letto senza la struttura di una carta,
+  /// così un testo qualunque non diventa una ricerca fuzzy su Scryfall.
+  Future<String?> localCardName(String title);
+
   /// Miglior stampa "di default" per un nome (fuzzy), come
   /// `cards/named?fuzzy`. `null` se non trovata.
   Future<CardPrint?> bestPrintForName(String name, {CardLanguage? language});
