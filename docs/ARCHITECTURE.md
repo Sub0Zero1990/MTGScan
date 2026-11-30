@@ -321,7 +321,7 @@ costruttore**):
 | `/settings/locations` | `LocationsScreen()` | `features/inventory/presentation/locations_screen.dart` | C |
 | `/settings/locations?select=1` | `LocationsScreen(selectMode: true)`: al tocco fa `context.pop(storageLocation)` | `features/inventory/presentation/locations_screen.dart` | C |
 | `/settings/backup` | `BackupScreen()` | `features/inventory/presentation/backup_screen.dart` | C |
-| `/scan?mode=` | `ScannerScreen(initialMode:)` | `features/scanner/presentation/scanner_screen.dart` | B |
+| `/scan` | `ScannerScreen()` (un vecchio `?mode=` viene ignorato) | `features/scanner/presentation/scanner_screen.dart` | B |
 | `/confirm?ids=&index=` | `ConfirmCardScreen(itemIds:, initialIndex:)` | `features/scanner/presentation/confirm_card_screen.dart` | B |
 | `/catalog/search?q=&select=1` | `CardSearchScreen(initialQuery:, selectMode:)` (in `selectMode` fa `context.pop(cardPrint)`) | `features/catalog/presentation/card_search_screen.dart` | A |
 | `/price/:itemId` | `PriceScreen(itemId:)` | `features/pricing/presentation/price_screen.dart` | D |

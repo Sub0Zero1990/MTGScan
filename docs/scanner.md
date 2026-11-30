@@ -118,9 +118,9 @@ carta (mm dall'inizio del titolo) e `h` = altezza della riga del titolo.
 | Prova | Regola | Cosa succede |
 |---|---|---|
 | — (pedina/emblema) | una riga del tipo che inizia con `Token`/`Emblem` (`Pedina`, `Emblema`, `Spielstein`, `Jeton`, `Emblème`, `Ficha`) seguita da un tipo o da `—` | nessuna ricerca, nessun evento: non sono carte da collezione e la loro riga collezionista porterebbe a un'altra carta del set |
-| `collector` | set **esistente** nell'elenco dei set (anche con le confusioni OCR `0`/`O`, `1`/`I`, `5`/`S`…) + numero `1`–`9999` (+ lettera) + lingua (`SET • LINGUA`) | ricerca per set+numero (e per nome se il titolo non torna); se non si trova → "non riconosciuta" |
-| `structure` | titolo + gruppo collezionista abbinati dal clusterer (~78 mm, allineati, stessa direzione e scala) + **riga del tipo** 9–28 `h` sotto il titolo, alta 0,45–1,25 `h`, allineata a sinistra (una parola di tipo in EN/IT/DE/FR/ES/PT, o `Tipo — Sottotipo`; mai cifre né punto finale, al più 7 parole); titolo alto 1,5–6 mm; al più una riga nella zona dell'illustrazione | come sopra (anche la ricerca fuzzy di Scryfall se il nome non è nell'indice locale) |
-| `title` | solo un titolo con la forma del titolo di una carta: riga ≤ 40 caratteri, la più alta della carta (nessuna riga > 1,2 `h`), **nessuna riga** nella zona dell'illustrazione (da sotto il titolo a 9 `h`) e testo più piccolo (≤ 0,95 `h`) tra 9 e 30 `h` sotto | solo se l'indice **locale** dei nomi ha un match sicuro (`CatalogRepository.localCardName`, mai rete); poi solo le stampe di quel nome; se non si trova nessuna stampa non viene emessa |
+| `collector` | set **esistente** nell'elenco dei set (anche con le confusioni OCR `0`/`O`, `1`/`I`, `5`/`S`…) + numero `1`–`9999` (+ lettera) + lingua (`SET • LINGUA`; con un punto, un trattino o niente al posto del pallino solo in maiuscolo, come sulle carte: `clb.it` o `war.It` in un testo non valgono) | ricerca per set+numero (e per nome se il titolo non torna); se non si trova → "non riconosciuta" |
+| `structure` | titolo + gruppo collezionista abbinati dal clusterer (~78 mm, allineati, stessa direzione e scala) + **riga del tipo** 9–28 `h` sotto il titolo, alta 0,45–1,25 `h`, allineata a sinistra (**inizia** con una parola di tipo in EN/IT/DE/FR/ES/PT, anche composta come `Artefaktkreatur` o delle cornici antiche `Summon`/`Enchant`/`Interrupt`/`Mono Artifact`, oppure `Tipo — Sottotipo` con un tipo prima del trattino; mai cifre né punto finale, al più 7 parole: "The best creature removal", "La Terra vista…", "Intervista — Mario Rossi" non lo sono); titolo alto 1,5–6 mm; al più una riga nella zona dell'illustrazione | come sopra (anche la ricerca fuzzy di Scryfall se il nome non è nell'indice locale) |
+| `title` | solo un titolo con la forma del titolo di una carta: riga ≤ 40 caratteri, la più alta della carta (nessuna riga > 1,2 `h`), **nessuna riga** nella zona dell'illustrazione (da sotto il titolo a 9 `h`), testo più piccolo (≤ 0,95 `h`) tra 9 e 30 `h` sotto e la **riga del tipo** come per `structure` (senza riga collezionista: cornici antiche, riga collezionista illeggibile) | solo se l'indice **locale** dei nomi ha un match sicuro (`CatalogRepository.localCardName`, mai rete); poi solo le stampe di quel nome; se non si trova nessuna stampa non viene emessa |
 | `none` | tutto il resto | niente: nessuna ricerca, nessun evento, nessun "non riconosciuta" |
 
 - Il titolo da verificare passa da `LocalTitleVerifier`: sincrono per la
@@ -153,14 +153,25 @@ nome di una carta, "creature" e un trattino nel testo, numero di pagina
 `12/345` dove sarebbe la riga collezionista), scatola di cereali, schermo
 del telefono, cartellino del prezzo (`Lightning Bolt` + `CLB 187` +
 prezzo), scatola di bustine e deck box, il riquadro delle regole da solo,
-pedina, emblema, carta giapponese senza riga collezionista: nessuna
-ricerca remota e nessun evento (`mlkit_card_recognizer_test.dart`, con un
-catalogo che conta le richieste); solo il marchio della scatola di cereali
-ha la forma di un titolo e viene scartato dall'indice locale.
+pedina, emblema, carta giapponese senza riga collezionista, pagina di
+rivista con l'intestazione "Shock" e una foto sotto, rivista italiana con
+titolo, occhiello "Intervista — …" e data `11/2024` al posto della riga
+collezionista, lista di un mazzo su carta, bustina, scontrino, cartellini
+con set e numero (`WOT 25 €3,50`, `DOM 12 EN`, `MH3 123`), volantino con
+`187 … clb.it`: nessuna ricerca remota, nessun controllo dell'indice
+locale e nessun evento (`mlkit_card_recognizer_test.dart`, con un
+catalogo che conta le richieste). Carte vere con cornici particolari
+(antica senza riga collezionista, 8th–M14, terra full-art, avventura,
+retro di una bifronte, foil, italiana con il solo titolo) in
+`card_evidence_test.dart`.
 
 Limiti noti: un'intestazione grande con il nome esatto di una carta,
-spazio vuoto sotto e testo piccolo più in basso (es. un poster) passa la
-verifica locale e viene aggiunta; una carta con testo dentro
+spazio vuoto sotto e una riga che inizia con un tipo più in basso (es. un
+poster di una carta) passa la verifica locale e viene aggiunta; un testo
+in maiuscolo con un codice set e una lingua (`ALL IT TAKES`) con un
+numero nella riga sopra, o un cartellino che riproduce una riga
+collezionista (`138 MH2 • EN`), vale come set + numero; il controllo del
+numero è solo `1`–`9999` (non il numero di carte del set); una carta con testo dentro
 l'illustrazione e la sola riga del titolo leggibile aspetta un frame in
 cui quel testo non viene letto; le Saghe e le carte con il testo a
 sinistra dell'illustrazione si riconoscono solo con set + numero.
@@ -240,7 +251,9 @@ schermi stretti si rimpiccioliscono invece di andare a capo):
 Dopo ogni carta, al posto di "Inquadra una o più carte", un messaggio breve
 ("Lightning Bolt aggiunta", "… nel lotto bulk", "… da confermare") con
 **Annulla** (`adjustQuantity(-1)`: toglie solo quella copia, anche se la
-riga era già in inventario); sparisce dopo 4 s o alla carta successiva.
+riga era già in inventario; una volta sola anche con un doppio tocco, e
+mai per una carta già confermata); sparisce dopo 4 s o alla carta
+successiva.
 Non copre l'inquadratura né i pannelli. "Carta non riconosciuta" compare
 solo per una carta con una prova forte (vedi sopra) che il catalogo non
 trova.
