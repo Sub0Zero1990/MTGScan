@@ -1,0 +1,354 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mtg_scanner/core/domain/domain.dart';
+import 'package:mtg_scanner/features/scanner/application/card_clusterer.dart';
+import 'package:mtg_scanner/features/scanner/application/card_evidence.dart';
+import 'package:mtg_scanner/features/scanner/application/ocr_frame.dart';
+import 'package:mtg_scanner/features/scanner/application/ocr_parser.dart';
+import 'package:mtg_scanner/features/scanner/application/scan_stabilizer.dart';
+
+import 'fixtures/card_scenes.dart';
+import 'fixtures/non_card_scenes.dart';
+
+const _gate = CardEvidenceGate();
+const _clusterer = CardClusterer();
+const _parser = OcrParser();
+
+const _knownSets = {'wot', 'rna', 'cmm', 'clb', '10e'};
+bool _known(String set) => _knownSets.contains(set.toLowerCase());
+bool _noSets(String _) => false;
+
+/// Letture del frame (una per carta trovata) con la loro prova.
+List<(OcrReading, CardEvidence)> _assess(
+  OcrFrame frame, {
+  bool Function(String) isKnownSet = _known,
+}) => [
+  for (final c in _clusterer.cluster(frame))
+    if (_parser.parse(c.frame) case final r
+        when !ScanStabilizer.isEmptyReading(r))
+      (r, _gate.assess(c, r, isKnownSet: isKnownSet)),
+];
+
+/// `titolo → prova`, solo per le letture con un titolo o set+numero.
+Map<String, CardEvidence> _byTitle(
+  OcrFrame frame, {
+  bool Function(String) isKnownSet = _known,
+}) => {
+  for (final (r, e) in _assess(frame, isKnownSet: isKnownSet))
+    r.title ?? '${r.setCode} ${r.collectorNumber}': e,
+};
+
+List<PrintedLine> _titleOnly(List<PrintedLine> card) => [
+  for (final l in card)
+    if (!RegExp(r'^(\d|[A-Z] \d|[A-Z0-9]{3} [•★])').hasMatch(l.text)) l,
+];
+
+void main() {
+  group('carte vere', () {
+    final layouts = <String, OcrFrame Function()>{
+      'una carta dritta': () =>
+          scene([PlacedCard(rhysticCard(), origin: const OcrPoint(200, 300))]),
+      'griglia 2×2 a contatto': () {
+        const s = 6.0;
+        return scene([
+          for (final (i, c) in [
+            rhysticCard(),
+            titheCard(),
+            beastCard(),
+            boltCard(),
+          ].indexed)
+            PlacedCard(
+              c,
+              origin: OcrPoint(30 + (i % 2) * 63 * s, 300 + (i ~/ 2) * 88 * s),
+              pxPerMm: s,
+            ),
+        ]);
+      },
+      'orientamenti diversi nello stesso frame': () => scene([
+        PlacedCard(rhysticCard(), origin: const OcrPoint(60, 200), pxPerMm: 5),
+        PlacedCard(
+          titheCard(),
+          origin: const OcrPoint(1000, 300),
+          pxPerMm: 5,
+          angle: 90,
+        ),
+        PlacedCard(
+          beastCard(),
+          origin: const OcrPoint(400, 1700),
+          pxPerMm: 5,
+          angle: 180,
+        ),
+        PlacedCard(
+          bearsCard(),
+          origin: const OcrPoint(1100, 1300),
+          pxPerMm: 5,
+          angle: 270,
+        ),
+      ]),
+      'con testo attorno': () => scene(
+        [
+          PlacedCard(rhysticCard(), origin: const OcrPoint(80, 400)),
+          PlacedCard(boltCard(), origin: const OcrPoint(560, 420)),
+        ],
+        noise: [
+          noiseLine('MAGIC THE GATHERING', 40, 60, h: 40),
+          noiseLine('Booster Draft Night', 300, 160),
+          noiseLine('Prezzo 4,50 euro', 900, 1100, h: 20),
+          noiseLine('Corn Flakes', 700, 1800, h: 50, angle: 12),
+        ],
+      ),
+    };
+
+    for (final MapEntry(key: name, value: frame) in layouts.entries) {
+      test('$name: set + numero → collector; senza elenco dei set → '
+          'structure', () {
+        final withSets = _assess(frame());
+        final cards = withSets.where((e) => e.$2 != CardEvidence.none);
+        expect(cards, isNotEmpty);
+        expect(
+          cards.map((e) => e.$2),
+          everyElement(CardEvidence.collector),
+          reason: '$withSets',
+        );
+        final noSets = _assess(frame(), isKnownSet: _noSets);
+        expect(
+          noSets.where((e) => e.$2 != CardEvidence.none).map((e) => e.$2),
+          everyElement(CardEvidence.structure),
+          reason: '$noSets',
+        );
+        // Il rumore attorno non diventa mai una prova.
+        for (final (r, e) in withSets) {
+          if (e == CardEvidence.none) {
+            expect(r.collectorNumber, isNull, reason: '$r');
+          }
+        }
+      });
+    }
+
+    for (final order in CornerOrder.values) {
+      for (final angle in [0.0, 90.0, 180.0, 270.0, 7.0, -11.0, 95.0]) {
+        test('carta ruotata di $angle° (${order.name}): structure', () {
+          final frame = scene(
+            [
+              PlacedCard(
+                bearsCard(),
+                origin: const OcrPoint(700, 700),
+                angle: angle,
+              ),
+            ],
+            order: order,
+            withAngle: order == CornerOrder.text,
+          );
+          expect(_byTitle(frame, isKnownSet: _noSets), {
+            'Grizzly Bears': CardEvidence.structure,
+          });
+          expect(_byTitle(frame), {'Grizzly Bears': CardEvidence.collector});
+        });
+      }
+    }
+
+    for (final angle in [0.0, 90.0, 180.0, 270.0, 12.0]) {
+      test('solo titolo (riga collezionista illeggibile), $angle°: forma del '
+          'titolo', () {
+        final frame = scene([
+          PlacedCard(
+            _titleOnly(rhysticCard()),
+            origin: const OcrPoint(600, 600),
+            angle: angle,
+          ),
+        ]);
+        expect(_byTitle(frame), {'Rhystic Study': CardEvidence.title});
+      });
+    }
+
+    test('solo titolo, più carte insieme', () {
+      final frame = scene([
+        PlacedCard(_titleOnly(rhysticCard()), origin: const OcrPoint(40, 200)),
+        PlacedCard(_titleOnly(titheCard()), origin: const OcrPoint(520, 200)),
+        PlacedCard(
+          _titleOnly(beastCard()),
+          origin: const OcrPoint(40, 850),
+          angle: 90,
+        ),
+      ]);
+      expect(_byTitle(frame), {
+        'Rhystic Study': CardEvidence.title,
+        'Smothering Tithe': CardEvidence.title,
+        'Beast Within': CardEvidence.title,
+      });
+    });
+
+    test('solo riga collezionista (titolo illeggibile): set esistente', () {
+      final card = [
+        for (final l in rhysticCard())
+          if (l.text != 'Rhystic Study') l,
+      ];
+      final frame = scene([PlacedCard(card, origin: const OcrPoint(300, 300))]);
+      expect(_byTitle(frame), {'wot 25': CardEvidence.collector});
+      expect(_byTitle(frame, isKnownSet: _noSets), {
+        'wot 25': CardEvidence.none,
+      });
+    });
+
+    test('carta giapponese: lingua e set+numero letti, titolo ignorato', () {
+      final readings = _assess(japaneseCard());
+      final (r, e) = readings.single;
+      expect(r.title, isNull);
+      expect(r.language, CardLanguage.ja);
+      expect(e, CardEvidence.collector);
+    });
+  });
+
+  group('scritte che non sono carte', () {
+    for (final MapEntry(key: name, value: frame) in nonCardScenes().entries) {
+      test('$name: nessuna prova forte', () {
+        final readings = _assess(frame);
+        for (final (r, e) in readings) {
+          expect(e.isStrong, isFalse, reason: '$r → $e');
+        }
+        // Anche senza l'elenco dei set.
+        for (final (r, e) in _assess(frame, isKnownSet: _noSets)) {
+          expect(e.isStrong, isFalse, reason: '$r → $e');
+        }
+      });
+    }
+
+    test('solo la scatola di cereali ha la forma di un titolo (poi la '
+        'scarta l\'indice locale dei nomi)', () {
+      final titled = {
+        for (final MapEntry(key: name, value: frame) in nonCardScenes().entries)
+          for (final (r, e) in _assess(frame))
+            if (e == CardEvidence.title) '$name: ${r.title}',
+      };
+      expect(titled, {'scatola di cereali: Crunchy Oats'});
+    });
+
+    test('cartellino con il nome di una carta: niente forma del titolo', () {
+      expect(
+        _assess(priceLabel()).map((e) => e.$2),
+        everyElement(CardEvidence.none),
+      );
+    });
+  });
+
+  group('testo senza posizioni (test e demo)', () {
+    CardEvidence plain(String text) {
+      final frame = OcrFrame.fromText(text);
+      final cluster = _clusterer.cluster(frame).single;
+      return _gate.assess(cluster, _parser.parse(frame), isKnownSet: _known);
+    }
+
+    test('set + numero, titolo + tipo + numero, titolo + tipo', () {
+      expect(
+        plain('Rhystic Study 2U\nEnchantment\n025/271 R\nWOT • EN'),
+        CardEvidence.collector,
+      );
+      expect(
+        plain('Rhystic Study 2U\nEnchantment\n025/271 R\nXYZ • EN'),
+        CardEvidence.structure,
+      );
+      expect(plain('Rhystic Study\nEnchantment'), CardEvidence.title);
+      expect(plain('Booster Night Alpha'), CardEvidence.none);
+      expect(plain('Lightning Bolt\nNear Mint\n€ 1,20'), CardEvidence.none);
+    });
+  });
+
+  test('riga del tipo', () {
+    for (final t in [
+      'Enchantment',
+      'Creature — Human Wizard',
+      'Legendary Creature — Elf Druid',
+      'Creatura — Orso',
+      'Istantaneo',
+      'Kreatur — Bär',
+      'Éphémère',
+      'Criatura — Oso',
+      'Mágica Instantânea',
+      'Basic Land — Forest',
+      'Tribal Instant — Goblin',
+    ]) {
+      expect(CardEvidenceGate.isTypeLine(t), isTrue, reason: t);
+    }
+    for (final t in [
+      'creates a 3/3 green Beast creature token.',
+      'Whenever an opponent casts a spell, you may',
+      'Every creature in the forest was asleep tonight again',
+      'Crunchy Oats',
+      'Marco: ci vediamo alle 8?',
+      'Commander Deck',
+      '',
+    ]) {
+      expect(CardEvidenceGate.isTypeLine(t), isFalse, reason: t);
+    }
+  });
+
+  test('riga del tipo di pedine ed emblemi', () {
+    for (final t in [
+      'Token Creature — Goblin',
+      'Pedina Creatura — Goblin',
+      'Ficha de criatura — Bestia',
+      'Jeton créature — Gobelin',
+      'Emblem — Chandra',
+      'Token',
+    ]) {
+      expect(CardEvidenceGate.isTokenTypeLine(t), isTrue, reason: t);
+    }
+    for (final t in [
+      'Creature — Goblin',
+      'token with lifelink.',
+      'ficha de criatura Bestia verde 3/3 con',
+      'Treasure token.',
+      'Tokens you control have haste',
+    ]) {
+      expect(CardEvidenceGate.isTokenTypeLine(t), isFalse, reason: t);
+    }
+  });
+
+  test('numero plausibile', () {
+    expect(CardEvidenceGate.isPlausibleNumber('25'), isTrue);
+    expect(CardEvidenceGate.isPlausibleNumber('123a'), isTrue);
+    expect(CardEvidenceGate.isPlausibleNumber('0'), isFalse);
+    expect(CardEvidenceGate.isPlausibleNumber('12345'), isFalse);
+  });
+
+  test('costo: clustering + parser + prova su ~100 righe', () {
+    const s = 4.0;
+    final frame = scene(
+      [
+        for (var i = 0; i < 9; i++)
+          PlacedCard(
+            [rhysticCard(), titheCard(), beastCard()][i % 3],
+            origin: OcrPoint(10 + (i % 3) * 65 * s, 10 + (i ~/ 3) * 90 * s),
+            pxPerMm: s,
+          ),
+      ],
+      noise: [
+        for (var i = 0; i < 26; i++)
+          noiseLine('Rumore $i qui', 900.0 + i, 40.0 * i, h: 14),
+      ],
+    );
+    final clusters = _clusterer.cluster(frame);
+    final readings = [for (final c in clusters) _parser.parse(c.frame)];
+    const runs = 2000;
+    final sw = Stopwatch()..start();
+    var strong = 0;
+    for (var run = 0; run < runs; run++) {
+      strong = 0;
+      for (var i = 0; i < clusters.length; i++) {
+        if (_gate
+            .assess(clusters[i], readings[i], isKnownSet: _known)
+            .isStrong) {
+          strong++;
+        }
+      }
+    }
+    sw.stop();
+    final perFrameUs = sw.elapsedMicroseconds / runs;
+    // ignore: avoid_print
+    print(
+      'CardEvidenceGate: ${frame.lines.length} righe, ${clusters.length} '
+      'carte → $strong forti in ${perFrameUs.toStringAsFixed(0)} µs',
+    );
+    expect(strong, 9);
+    expect(perFrameUs, lessThan(5000));
+  });
+}
