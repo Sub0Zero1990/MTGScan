@@ -318,11 +318,14 @@ class ScanSession extends ChangeNotifier {
     _notify();
   }
 
-  /// Sposta le voci della riga [from] su [to] (`null`: le toglie).
-  void _moveEntries(int from, int? to) {
+  /// Sposta le voci della riga [from] su [to] (`null`: le toglie); con
+  /// [only] solo quelle voci.
+  void _moveEntries(int from, int? to, {Set<int>? only}) {
     for (var i = _entries.length - 1; i >= 0; i--) {
       final e = _entries[i];
-      if (e.itemId != from) continue;
+      if (e.itemId != from || (only != null && !only.contains(e.id))) {
+        continue;
+      }
       if (to == null) {
         _entries.removeAt(i);
         if (_feedback?.id == e.id) _feedback = null;
@@ -388,24 +391,40 @@ class ScanSession extends ChangeNotifier {
     Iterable<int> itemIds,
     ItemStatus status,
   ) async {
-    final result = await _actions.setStatus(itemIds, status, onlyPending: true);
+    final ids = {...itemIds};
+    // Le copie della sessione in ogni riga prima della conferma: con
+    // l'Annulla tornano indietro solo quelle (una riga della sessione già
+    // confermata e assorbita dal merge tiene le sue).
+    final owned = {
+      for (final id in ids)
+        id: {
+          for (final e in _entries)
+            if (e.itemId == id) e.id,
+        },
+    };
+    final result = await _actions.setStatus(ids, status, onlyPending: true);
+    _confirmedEntries[result] = owned;
     await refresh();
     return result;
   }
+
+  /// Copie della sessione per riga al momento di ogni conferma rapida.
+  final _confirmedEntries = Expando<Map<int, Set<int>>>('confirmedEntries');
 
   /// "Conferma tutte": tutte le righe della sessione ancora da confermare.
   Future<QuickStatusResult> confirmAll(ItemStatus status) =>
       confirm(pendingItemIds, status);
 
   /// Annulla una conferma rapida (le copie tornano da confermare; se una
-  /// riga aveva assorbito altre copie, quelle della sessione seguono la
-  /// riga in cui tornano).
+  /// riga aveva assorbito altre copie, le copie confermate della sessione
+  /// seguono la riga in cui tornano, quelle assorbite restano).
   Future<void> undoConfirm(QuickStatusResult result) async {
+    final owned = _confirmedEntries[result];
     final moved = await _actions.undoStatus(result);
     for (final MapEntry(key: from, value: to) in moved.entries) {
       final item = await _inventory.getItem(to);
       if (item != null) _track(item);
-      _moveEntries(from, to);
+      _moveEntries(from, to, only: owned?[from]);
     }
     await refresh();
   }

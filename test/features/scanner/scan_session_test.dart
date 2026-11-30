@@ -399,6 +399,32 @@ void main() {
       expect(session.rows.single.copies, 1);
     });
 
+    test('conferma su una riga della sessione già confermata e Annulla: '
+        'ogni copia torna nella sua riga', () async {
+      await session.onRecognized(rec(DemoData.solRing));
+      await session.confirmAll(ItemStatus.toSell);
+      // Seconda copia dopo la conferma: riga nuova da confermare.
+      await session.onRecognized(rec(DemoData.solRing));
+      await pumpEventQueue();
+      expect(session.rows, hasLength(2));
+      final result = await session.confirmAll(ItemStatus.toSell);
+      await pumpEventQueue();
+      expect(session.rows.single.item.quantity, 2);
+      expect(session.count, 2);
+
+      await session.undoConfirm(result);
+      await pumpEventQueue();
+      expect(
+        {for (final i in inventory.items) i.status: i.quantity},
+        {ItemStatus.toSell: 1, ItemStatus.pendingConfirm: 1},
+      );
+      expect(session.count, 2);
+      expect(
+        {for (final r in session.rows) r.item.status: r.copies},
+        {ItemStatus.toSell: 1, ItemStatus.pendingConfirm: 1},
+      );
+    });
+
     test('rimozione non riuscita: la riga resta nella lista', () async {
       final failing = _FailDeleteInventory(clock: () => DemoData.now);
       final s = newSession(failing);
