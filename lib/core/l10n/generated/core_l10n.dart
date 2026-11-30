@@ -540,7 +540,7 @@ abstract class CoreL10n {
   /// No description provided for @todoPendingConfirmSubtitle.
   ///
   /// In it, this message translates to:
-  /// **'Dall\'ultima scansione a raffica'**
+  /// **'Dall\'ultima scansione'**
   String get todoPendingConfirmSubtitle;
 
   /// No description provided for @todoSaleTitle.

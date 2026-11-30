@@ -16,38 +16,6 @@ class ScannerL10nIt extends ScannerL10n {
   String get scannerCardFramed => 'Carta inquadrata';
 
   @override
-  String get scannerCardRecognized => 'Carta riconosciuta';
-
-  @override
-  String get scannerModeSingle => 'Singola';
-
-  @override
-  String get scannerModeBurst => 'Raffica';
-
-  @override
-  String get scannerModeLot => 'Lotto';
-
-  @override
-  String get scannerFix => 'Correggi';
-
-  @override
-  String get scannerConfirm => 'Conferma';
-
-  @override
-  String get scannerQueue => 'In coda';
-
-  @override
-  String scannerQueueSummary(int count, String total) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count carte',
-      one: '1 carta',
-    );
-    return '$_temp0 · $total';
-  }
-
-  @override
   String scannerReviewCards(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -57,25 +25,6 @@ class ScannerL10nIt extends ScannerL10n {
     );
     return '$_temp0';
   }
-
-  @override
-  String scannerLotCounter(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count carte nel lotto',
-      one: '1 carta nel lotto',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String scannerLotTotal(String total) {
-    return 'Totale lotto $total';
-  }
-
-  @override
-  String get scannerTorch => 'Flash';
 
   @override
   String get scannerClose => 'Chiudi scanner';
@@ -160,20 +109,6 @@ class ScannerL10nIt extends ScannerL10n {
   String get scannerAimCards => 'Inquadra una o più carte';
 
   @override
-  String scannerCardsRecognized(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count carte riconosciute',
-      one: 'Carta riconosciuta',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get scannerGroupDismiss => 'Annulla';
-
-  @override
   String get scannerOcrUnavailable =>
       'Riconoscimento del testo non disponibile';
 
@@ -187,29 +122,6 @@ class ScannerL10nIt extends ScannerL10n {
 
   @override
   String get scannerOcrNoFrames => 'La fotocamera non sta inviando immagini.';
-
-  @override
-  String scannerAdded(String name) {
-    return '$name aggiunta all\'inventario';
-  }
-
-  @override
-  String scannerSetAndNumber(String set, String number) {
-    return '$set · n. $number';
-  }
-
-  @override
-  String scannerCardDetails(String language, String foil, String condition) {
-    return '$language · $foil · $condition';
-  }
-
-  @override
-  String get scannerQueueEmpty =>
-      'Le carte riconosciute finiscono qui: le rivedi alla fine.';
-
-  @override
-  String get scannerLotEmpty =>
-      'Le carte vanno dritte nel lotto bulk, senza conferma.';
 
   @override
   String get scannerTorchOn => 'Accendi il flash';
@@ -272,4 +184,72 @@ class ScannerL10nIt extends ScannerL10n {
 
   @override
   String get confirmNoPrice => 'Prezzo non disponibile';
+
+  @override
+  String get scannerQuickOptions => 'Opzioni rapide';
+
+  @override
+  String get scannerConfirmCards => 'Conferma';
+
+  @override
+  String get scannerConfirmCardsOn =>
+      'Conferma le carte: attiva. Le carte riconosciute si rivedono in Conferma carta.';
+
+  @override
+  String get scannerConfirmCardsOff =>
+      'Conferma le carte: disattivata. Le carte vanno subito nell\'inventario.';
+
+  @override
+  String get scannerDestinationToSell => 'Da vendere';
+
+  @override
+  String get scannerDestinationBulk => 'Lotto bulk';
+
+  @override
+  String scannerToConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count da confermare',
+      one: '1 da confermare',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String scannerAddedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count carte aggiunte',
+      one: '1 carta aggiunta',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String scannerAddedToSell(String name) {
+    return '$name aggiunta';
+  }
+
+  @override
+  String scannerAddedToBulk(String name) {
+    return '$name nel lotto bulk';
+  }
+
+  @override
+  String scannerAddedToConfirm(String name) {
+    return '$name da confermare';
+  }
+
+  @override
+  String get scannerUndo => 'Annulla';
+
+  @override
+  String scannerTotal(String total) {
+    return 'Totale $total';
+  }
+
+  @override
+  String get confirmBulk => 'Lotto bulk';
 }

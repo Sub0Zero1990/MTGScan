@@ -106,77 +106,11 @@ abstract class ScannerL10n {
   /// **'Carta inquadrata'**
   String get scannerCardFramed;
 
-  /// No description provided for @scannerCardRecognized.
-  ///
-  /// In it, this message translates to:
-  /// **'Carta riconosciuta'**
-  String get scannerCardRecognized;
-
-  /// No description provided for @scannerModeSingle.
-  ///
-  /// In it, this message translates to:
-  /// **'Singola'**
-  String get scannerModeSingle;
-
-  /// No description provided for @scannerModeBurst.
-  ///
-  /// In it, this message translates to:
-  /// **'Raffica'**
-  String get scannerModeBurst;
-
-  /// No description provided for @scannerModeLot.
-  ///
-  /// In it, this message translates to:
-  /// **'Lotto'**
-  String get scannerModeLot;
-
-  /// No description provided for @scannerFix.
-  ///
-  /// In it, this message translates to:
-  /// **'Correggi'**
-  String get scannerFix;
-
-  /// No description provided for @scannerConfirm.
-  ///
-  /// In it, this message translates to:
-  /// **'Conferma'**
-  String get scannerConfirm;
-
-  /// No description provided for @scannerQueue.
-  ///
-  /// In it, this message translates to:
-  /// **'In coda'**
-  String get scannerQueue;
-
-  /// No description provided for @scannerQueueSummary.
-  ///
-  /// In it, this message translates to:
-  /// **'{count, plural, =1{1 carta} other{{count} carte}} · {total}'**
-  String scannerQueueSummary(int count, String total);
-
   /// No description provided for @scannerReviewCards.
   ///
   /// In it, this message translates to:
   /// **'{count, plural, =1{Rivedi 1 carta} other{Rivedi {count} carte}}'**
   String scannerReviewCards(int count);
-
-  /// No description provided for @scannerLotCounter.
-  ///
-  /// In it, this message translates to:
-  /// **'{count, plural, =1{1 carta nel lotto} other{{count} carte nel lotto}}'**
-  String scannerLotCounter(int count);
-
-  /// No description provided for @scannerLotTotal.
-  ///
-  /// In it, this message translates to:
-  /// **'Totale lotto {total}'**
-  String scannerLotTotal(String total);
-
-  /// No description provided for @scannerTorch.
-  ///
-  /// In it, this message translates to:
-  /// **'Flash'**
-  String get scannerTorch;
 
   /// No description provided for @scannerClose.
   ///
@@ -316,18 +250,6 @@ abstract class ScannerL10n {
   /// **'Inquadra una o più carte'**
   String get scannerAimCards;
 
-  /// No description provided for @scannerCardsRecognized.
-  ///
-  /// In it, this message translates to:
-  /// **'{count, plural, =1{Carta riconosciuta} other{{count} carte riconosciute}}'**
-  String scannerCardsRecognized(int count);
-
-  /// No description provided for @scannerGroupDismiss.
-  ///
-  /// In it, this message translates to:
-  /// **'Annulla'**
-  String get scannerGroupDismiss;
-
   /// No description provided for @scannerOcrUnavailable.
   ///
   /// In it, this message translates to:
@@ -351,36 +273,6 @@ abstract class ScannerL10n {
   /// In it, this message translates to:
   /// **'La fotocamera non sta inviando immagini.'**
   String get scannerOcrNoFrames;
-
-  /// No description provided for @scannerAdded.
-  ///
-  /// In it, this message translates to:
-  /// **'{name} aggiunta all\'inventario'**
-  String scannerAdded(String name);
-
-  /// No description provided for @scannerSetAndNumber.
-  ///
-  /// In it, this message translates to:
-  /// **'{set} · n. {number}'**
-  String scannerSetAndNumber(String set, String number);
-
-  /// No description provided for @scannerCardDetails.
-  ///
-  /// In it, this message translates to:
-  /// **'{language} · {foil} · {condition}'**
-  String scannerCardDetails(String language, String foil, String condition);
-
-  /// No description provided for @scannerQueueEmpty.
-  ///
-  /// In it, this message translates to:
-  /// **'Le carte riconosciute finiscono qui: le rivedi alla fine.'**
-  String get scannerQueueEmpty;
-
-  /// No description provided for @scannerLotEmpty.
-  ///
-  /// In it, this message translates to:
-  /// **'Le carte vanno dritte nel lotto bulk, senza conferma.'**
-  String get scannerLotEmpty;
 
   /// No description provided for @scannerTorchOn.
   ///
@@ -483,6 +375,90 @@ abstract class ScannerL10n {
   /// In it, this message translates to:
   /// **'Prezzo non disponibile'**
   String get confirmNoPrice;
+
+  /// No description provided for @scannerQuickOptions.
+  ///
+  /// In it, this message translates to:
+  /// **'Opzioni rapide'**
+  String get scannerQuickOptions;
+
+  /// No description provided for @scannerConfirmCards.
+  ///
+  /// In it, this message translates to:
+  /// **'Conferma'**
+  String get scannerConfirmCards;
+
+  /// No description provided for @scannerConfirmCardsOn.
+  ///
+  /// In it, this message translates to:
+  /// **'Conferma le carte: attiva. Le carte riconosciute si rivedono in Conferma carta.'**
+  String get scannerConfirmCardsOn;
+
+  /// No description provided for @scannerConfirmCardsOff.
+  ///
+  /// In it, this message translates to:
+  /// **'Conferma le carte: disattivata. Le carte vanno subito nell\'inventario.'**
+  String get scannerConfirmCardsOff;
+
+  /// No description provided for @scannerDestinationToSell.
+  ///
+  /// In it, this message translates to:
+  /// **'Da vendere'**
+  String get scannerDestinationToSell;
+
+  /// No description provided for @scannerDestinationBulk.
+  ///
+  /// In it, this message translates to:
+  /// **'Lotto bulk'**
+  String get scannerDestinationBulk;
+
+  /// No description provided for @scannerToConfirm.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 da confermare} other{{count} da confermare}}'**
+  String scannerToConfirm(int count);
+
+  /// No description provided for @scannerAddedCount.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 carta aggiunta} other{{count} carte aggiunte}}'**
+  String scannerAddedCount(int count);
+
+  /// No description provided for @scannerAddedToSell.
+  ///
+  /// In it, this message translates to:
+  /// **'{name} aggiunta'**
+  String scannerAddedToSell(String name);
+
+  /// No description provided for @scannerAddedToBulk.
+  ///
+  /// In it, this message translates to:
+  /// **'{name} nel lotto bulk'**
+  String scannerAddedToBulk(String name);
+
+  /// No description provided for @scannerAddedToConfirm.
+  ///
+  /// In it, this message translates to:
+  /// **'{name} da confermare'**
+  String scannerAddedToConfirm(String name);
+
+  /// No description provided for @scannerUndo.
+  ///
+  /// In it, this message translates to:
+  /// **'Annulla'**
+  String get scannerUndo;
+
+  /// No description provided for @scannerTotal.
+  ///
+  /// In it, this message translates to:
+  /// **'Totale {total}'**
+  String scannerTotal(String total);
+
+  /// No description provided for @confirmBulk.
+  ///
+  /// In it, this message translates to:
+  /// **'Lotto bulk'**
+  String get confirmBulk;
 }
 
 class _ScannerL10nDelegate extends LocalizationsDelegate<ScannerL10n> {

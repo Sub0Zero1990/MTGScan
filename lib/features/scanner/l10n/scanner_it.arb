@@ -2,24 +2,6 @@
   "@@locale": "it",
   "scannerCameraPreview": "Anteprima fotocamera",
   "scannerCardFramed": "Carta inquadrata",
-  "scannerCardRecognized": "Carta riconosciuta",
-  "scannerModeSingle": "Singola",
-  "scannerModeBurst": "Raffica",
-  "scannerModeLot": "Lotto",
-  "scannerFix": "Correggi",
-  "scannerConfirm": "Conferma",
-  "scannerQueue": "In coda",
-  "scannerQueueSummary": "{count, plural, =1{1 carta} other{{count} carte}} · {total}",
-  "@scannerQueueSummary": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "total": {
-        "type": "String"
-      }
-    }
-  },
   "scannerReviewCards": "{count, plural, =1{Rivedi 1 carta} other{Rivedi {count} carte}}",
   "@scannerReviewCards": {
     "placeholders": {
@@ -28,23 +10,6 @@
       }
     }
   },
-  "scannerLotCounter": "{count, plural, =1{1 carta nel lotto} other{{count} carte nel lotto}}",
-  "@scannerLotCounter": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "scannerLotTotal": "Totale lotto {total}",
-  "@scannerLotTotal": {
-    "placeholders": {
-      "total": {
-        "type": "String"
-      }
-    }
-  },
-  "scannerTorch": "Flash",
   "scannerClose": "Chiudi scanner",
   "scannerCameraPermissionTitle": "Serve la fotocamera",
   "scannerCameraPermissionBody": "Per riconoscere le carte MTG Scanner deve usare la fotocamera. Le immagini restano sul telefono.",
@@ -82,54 +47,10 @@
   "confirmSave": "Conferma",
   "confirmDone": "Tutte le carte sono state confermate",
   "scannerAimCards": "Inquadra una o più carte",
-  "scannerCardsRecognized": "{count, plural, =1{Carta riconosciuta} other{{count} carte riconosciute}}",
-  "@scannerCardsRecognized": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "scannerGroupDismiss": "Annulla",
   "scannerOcrUnavailable": "Riconoscimento del testo non disponibile",
   "scannerOcrFailing": "Il riconoscimento del testo non riesce a leggere le immagini della fotocamera.",
   "scannerOcrUnsupportedFrames": "La fotocamera invia immagini in un formato che il riconoscimento non sa leggere.",
   "scannerOcrNoFrames": "La fotocamera non sta inviando immagini.",
-  "scannerAdded": "{name} aggiunta all'inventario",
-  "@scannerAdded": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "scannerSetAndNumber": "{set} · n. {number}",
-  "@scannerSetAndNumber": {
-    "placeholders": {
-      "set": {
-        "type": "String"
-      },
-      "number": {
-        "type": "String"
-      }
-    }
-  },
-  "scannerCardDetails": "{language} · {foil} · {condition}",
-  "@scannerCardDetails": {
-    "placeholders": {
-      "language": {
-        "type": "String"
-      },
-      "foil": {
-        "type": "String"
-      },
-      "condition": {
-        "type": "String"
-      }
-    }
-  },
-  "scannerQueueEmpty": "Le carte riconosciute finiscono qui: le rivedi alla fine.",
-  "scannerLotEmpty": "Le carte vanno dritte nel lotto bulk, senza conferma.",
   "scannerTorchOn": "Accendi il flash",
   "scannerTorchOff": "Spegni il flash",
   "scannerOpenSettings": "Apri impostazioni",
@@ -163,5 +84,61 @@
     }
   },
   "confirmClose": "Chiudi",
-  "confirmNoPrice": "Prezzo non disponibile"
+  "confirmNoPrice": "Prezzo non disponibile",
+  "scannerQuickOptions": "Opzioni rapide",
+  "scannerConfirmCards": "Conferma",
+  "scannerConfirmCardsOn": "Conferma le carte: attiva. Le carte riconosciute si rivedono in Conferma carta.",
+  "scannerConfirmCardsOff": "Conferma le carte: disattivata. Le carte vanno subito nell'inventario.",
+  "scannerDestinationToSell": "Da vendere",
+  "scannerDestinationBulk": "Lotto bulk",
+  "scannerToConfirm": "{count, plural, =1{1 da confermare} other{{count} da confermare}}",
+  "@scannerToConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scannerAddedCount": "{count, plural, =1{1 carta aggiunta} other{{count} carte aggiunte}}",
+  "@scannerAddedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scannerAddedToSell": "{name} aggiunta",
+  "@scannerAddedToSell": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scannerAddedToBulk": "{name} nel lotto bulk",
+  "@scannerAddedToBulk": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scannerAddedToConfirm": "{name} da confermare",
+  "@scannerAddedToConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scannerUndo": "Annulla",
+  "scannerTotal": "Totale {total}",
+  "@scannerTotal": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmBulk": "Lotto bulk"
 }

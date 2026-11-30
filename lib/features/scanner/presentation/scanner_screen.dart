@@ -20,18 +20,21 @@ import 'widgets/recognizer_warning.dart';
 import 'widgets/scanner_panels.dart';
 import 'widgets/viewfinder.dart';
 
-/// Scanner a tutto schermo (mockup pp. 2–3): anteprima con la guida ai
-/// bordi (le carte si riconoscono ovunque, anche più d'una), flash,
-/// modalità Singola / Raffica / Lotto, pannello dei risultati e avviso se
-/// il riconoscimento del testo non funziona.
+/// Scanner a tutto schermo (mockup pp. 2–3), una sola modalità: anteprima
+/// con la guida ai bordi (le carte si riconoscono ovunque, anche più
+/// d'una), flash, opzioni rapide (Conferma on/off, Da vendere / Lotto
+/// bulk), messaggio breve con Annulla dopo ogni carta, pannello delle carte
+/// da confermare o aggiunte e avviso se il riconoscimento del testo non
+/// funziona.
 ///
 /// La fotocamera vera (e il permesso) entrano in gioco solo se il
 /// recognizer è un [CameraCardRecognizer]; con il recognizer finto (test,
 /// demo) l'anteprima è il segnaposto del mockup.
 class ScannerScreen extends ConsumerStatefulWidget {
-  const ScannerScreen({super.key, this.initialMode = ScanMode.single});
+  const ScannerScreen({super.key});
 
-  final ScanMode initialMode;
+  /// Durata del messaggio breve dopo un'aggiunta.
+  static const feedbackDuration = Duration(seconds: 4);
 
   @override
   ConsumerState<ScannerScreen> createState() => _ScannerScreenState();
@@ -51,7 +54,6 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
   _CameraState _camera = _CameraState.starting;
   CameraBlockReason? _blockReason;
   bool _torch = false;
-  bool _busy = false;
 
   /// Fotocamera fermata perché sopra c'è un'altra schermata.
   bool _navigating = false;
@@ -60,6 +62,8 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
   bool _backgrounded = false;
   bool _requestingPermission = false;
   CardPrint? _lastSeen;
+  Timer? _feedbackTimer;
+  int? _timedFeedback;
 
   bool get _usesCamera => _recognizer is CameraCardRecognizer;
 
@@ -71,8 +75,7 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
       inventory: ref.read(inventoryRepositoryProvider),
       prices: ref.read(priceServiceProvider),
       settings: ref.read(settingsStoreProvider),
-      mode: widget.initialMode,
-    );
+    )..addListener(_onSessionChanged);
     _subscription = _recognizer.recognitions.listen(_onRecognized);
     _health = _recognizer.health;
     _healthSubscription = _recognizer.healthChanges.listen((h) {
@@ -88,7 +91,10 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
     unawaited(_subscription?.cancel());
     unawaited(_healthSubscription?.cancel());
     unawaited(_recognizer.stop());
-    _session.dispose();
+    _feedbackTimer?.cancel();
+    _session
+      ..removeListener(_onSessionChanged)
+      ..dispose();
     super.dispose();
   }
 
@@ -109,6 +115,19 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
       case AppLifecycleState.inactive || AppLifecycleState.detached:
         break;
     }
+  }
+
+  /// Il messaggio breve di ogni nuova carta sparisce dopo
+  /// [ScannerScreen.feedbackDuration].
+  void _onSessionChanged() {
+    final feedback = _session.feedback;
+    if (feedback?.id == _timedFeedback) return;
+    _timedFeedback = feedback?.id;
+    _feedbackTimer?.cancel();
+    if (feedback == null) return;
+    _feedbackTimer = Timer(ScannerScreen.feedbackDuration, () {
+      _session.dismissFeedback(feedback);
+    });
   }
 
   void _onRecognized(RecognizedCard card) {
@@ -230,52 +249,28 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
 
   // ----------------------------------------------------------------- Azioni
 
-  Future<void> _confirmSingle() async {
-    setState(() => _busy = true);
-    try {
-      await _session.confirmPending();
-    } on Object {
-      _showError();
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+  /// Coda delle carte da confermare → Conferma carta "1 di N".
+  Future<void> _reviewQueue() => _review(_session.queueItemIds);
+
+  /// Una carta della coda → Conferma carta solo per quella.
+  Future<void> _reviewOne(int index) {
+    final queue = _session.queue;
+    if (index < 0 || index >= queue.length) return Future.value();
+    return _review([queue[index].itemId]);
   }
 
-  Future<void> _fixSingle() async {
-    setState(() => _busy = true);
-    int? id;
-    try {
-      id = await _session.fixPending();
-    } on Object {
-      _showError();
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-    if (id == null || !mounted) return;
-    await _pushPaused<Object?>(AppRoutes.confirm(itemIds: [id]));
-  }
-
-  /// Singola con più carte: tutte `pendingConfirm` → Conferma carta
-  /// "1 di N".
-  Future<void> _reviewGroup() async {
-    setState(() => _busy = true);
-    List<int> ids = const [];
-    try {
-      ids = await _session.reviewPendingGroup();
-    } on Object {
-      _showError();
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-    if (ids.isEmpty || !mounted) return;
-    await _pushPaused<Object?>(AppRoutes.confirm(itemIds: ids));
-  }
-
-  Future<void> _reviewQueue() async {
-    final ids = _session.queueItemIds;
+  Future<void> _review(List<int> ids) async {
     if (ids.isEmpty) return;
     await _pushPaused<Object?>(AppRoutes.confirm(itemIds: ids));
     await _session.refreshQueue();
+  }
+
+  Future<void> _undo(ScannedEntry entry) async {
+    try {
+      await _session.undo(entry);
+    } on Object {
+      _showError();
+    }
   }
 
   // ------------------------------------------------------------------- UI
@@ -307,8 +302,8 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
                         Expanded(child: _viewfinderArea(l10n)),
                         const SizedBox(height: AppSpacing.m),
                         _statusLabel(l10n),
-                        const SizedBox(height: AppSpacing.xl),
-                        _modeSelector(l10n),
+                        const SizedBox(height: AppSpacing.l),
+                        _quickOptions(),
                         const SizedBox(height: AppSpacing.l),
                       ],
                     ),
@@ -369,7 +364,7 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
         onRetry: () => unawaited(_startCamera()),
       );
     }
-    final shown = _session.pending?.cardPrint ?? _lastSeen;
+    final shown = _lastSeen;
     return Stack(
       alignment: Alignment.center,
       children: [
@@ -398,94 +393,70 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
 
   Widget _statusLabel(ScannerL10n l10n) {
     final s = _session;
-    final (text, highlighted) = switch (s.mode) {
-      _ when s.lastUnrecognized => (l10n.scannerNotRecognized, false),
-      ScanMode.single when s.pendingGroup.length > 1 => (
-        l10n.scannerCardsRecognized(s.pendingGroup.length),
-        true,
+    final feedback = s.feedback;
+    final Widget child;
+    if (feedback != null) {
+      final name = feedback.cardPrint.oracleName;
+      child = ScanFeedbackBar(
+        text: switch (feedback.status) {
+          ItemStatus.pendingConfirm => l10n.scannerAddedToConfirm(name),
+          ItemStatus.bulk => l10n.scannerAddedToBulk(name),
+          _ => l10n.scannerAddedToSell(name),
+        },
+        onUndo: () => unawaited(_undo(feedback)),
+      );
+    } else {
+      child = ScannerStatusLabel(
+        text: s.lastUnrecognized
+            ? l10n.scannerNotRecognized
+            : l10n.scannerAimCards,
+      );
+    }
+    return SizedBox(
+      height: 40,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screen),
+        child: Center(child: child),
       ),
-      ScanMode.single when s.pending != null => (
-        l10n.scannerCardRecognized,
-        true,
-      ),
-      ScanMode.single when s.lastAdded != null => (
-        l10n.scannerAdded(s.lastAdded!.oracleName),
-        true,
-      ),
-      ScanMode.single ||
-      ScanMode.burst ||
-      ScanMode.lot => (l10n.scannerAimCards, false),
-    };
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screen),
-      child: ScannerStatusLabel(text: text, highlighted: highlighted),
     );
   }
 
-  Widget _modeSelector(ScannerL10n l10n) => SizedBox(
-    width: 268,
-    child: AppSegmentedControl<ScanMode>(
-      key: const ValueKey('scan-mode'),
-      height: 54,
-      pill: true,
-      segments: [
-        AppSegment(value: ScanMode.single, label: l10n.scannerModeSingle),
-        AppSegment(value: ScanMode.burst, label: l10n.scannerModeBurst),
-        AppSegment(value: ScanMode.lot, label: l10n.scannerModeLot),
-      ],
-      selected: _session.mode,
-      onChanged: _session.setMode,
+  Widget _quickOptions() => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l),
+    child: ScannerQuickOptions(
+      options: _session.options,
+      onConfirmChanged: (confirm) =>
+          unawaited(_session.setConfirmCards(confirm: confirm)),
+      onDestinationChanged: (d) => unawaited(_session.setDestination(d)),
     ),
   );
 
+  /// Con carte da confermare la coda (anche se la conferma è stata appena
+  /// spenta: restano da rivedere), altrimenti le carte aggiunte.
   Widget _bottomPanel(ScannerL10n l10n) {
     final s = _session;
-    switch (s.mode) {
-      case ScanMode.single:
-        final pending = s.pending;
-        if (pending == null) {
-          return SizedBox(height: MediaQuery.paddingOf(context).bottom);
-        }
-        if (s.pendingGroup.length > 1) {
-          return ScanGroupSheet(
-            results: s.pendingGroup,
-            total: s.pendingTotal,
-            busy: _busy,
-            onDismiss: s.dismissPending,
-            onReview: () => unawaited(_reviewGroup()),
-          );
-        }
-        return ScanResultSheet(
-          result: pending,
-          busy: _busy,
-          onFix: () => unawaited(_fixSingle()),
-          onConfirm: () => unawaited(_confirmSingle()),
-        );
-      case ScanMode.burst:
-        final ids = s.queueItemIds;
-        return ScanListPanel(
-          key: const ValueKey('scan-queue'),
-          title: l10n.scannerQueue,
-          summary: l10n.scannerQueueSummary(
-            s.queue.length,
-            s.queueTotal.format(),
-          ),
-          rows: rowsOfEntries(s.queue),
-          emptyText: l10n.scannerQueueEmpty,
-          action: PrimaryButton(
-            key: const ValueKey('scan-review'),
-            label: l10n.scannerReviewCards(s.queue.length),
-            onPressed: ids.isEmpty ? null : () => unawaited(_reviewQueue()),
-          ),
-        );
-      case ScanMode.lot:
-        return ScanListPanel(
-          key: const ValueKey('scan-lot'),
-          title: l10n.scannerLotCounter(s.lot.length),
-          summary: l10n.scannerLotTotal(s.lotTotal.format()),
-          rows: rowsOfEntries(s.lot),
-          emptyText: l10n.scannerLotEmpty,
-        );
+    if (s.queue.isNotEmpty) {
+      return ScanListPanel(
+        key: const ValueKey('scan-queue'),
+        title: l10n.scannerToConfirm(s.queue.length),
+        summary: l10n.scannerTotal(s.queueTotal.format()),
+        rows: rowsOfEntries(s.queue),
+        onRowTap: (i) => unawaited(_reviewOne(i)),
+        action: PrimaryButton(
+          key: const ValueKey('scan-review'),
+          label: l10n.scannerReviewCards(s.queue.length),
+          onPressed: () => unawaited(_reviewQueue()),
+        ),
+      );
     }
+    if (s.added.isNotEmpty) {
+      return ScanListPanel(
+        key: const ValueKey('scan-added'),
+        title: l10n.scannerAddedCount(s.added.length),
+        summary: l10n.scannerTotal(s.addedTotal.format()),
+        rows: rowsOfEntries(s.added),
+      );
+    }
+    return SizedBox(height: MediaQuery.paddingOf(context).bottom);
   }
 }

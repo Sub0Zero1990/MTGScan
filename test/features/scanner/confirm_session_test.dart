@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mtg_scanner/core/contracts/contracts.dart';
 import 'package:mtg_scanner/core/domain/domain.dart';
 import 'package:mtg_scanner/features/scanner/application/confirm_session.dart';
+import 'package:mtg_scanner/features/scanner/application/scanner_options.dart';
 
 import '../../fakes/fakes.dart';
 
@@ -75,10 +76,10 @@ void main() {
     expect(s.prints.map((p) => p.setCode), ['wot', 'j22', 'pcy']);
     expect(s.price, const Money(3850));
     expect(s.conditionEstimated, isTrue);
-    expect(s.draft!.sell, isTrue);
+    expect(s.draft!.outcome, ItemStatus.toSell);
   });
 
-  test('Conferma → updateItem con le scelte e stato toSell/toKeep', () async {
+  test('Conferma → updateItem con le scelte e stato toKeep', () async {
     final s = session(ids: [2, 3]);
     await s.load();
     s
@@ -86,7 +87,7 @@ void main() {
       ..setFoil(foil: true)
       ..setCondition(Condition.excellent)
       ..setLocation(DemoData.binder1, page: 3)
-      ..setSell(sell: false);
+      ..setOutcome(ItemStatus.toKeep);
     expect(s.conditionEstimated, isFalse);
     final saved = await s.confirm();
     expect(saved!.id, 2);
@@ -99,6 +100,20 @@ void main() {
     expect(s.item!.id, 3);
     expect(s.position, 2);
     expect(s.confirmedCount, 1);
+  });
+
+  test('destinazione Lotto bulk dello scanner: scelta iniziale bulk', () async {
+    await ScannerOptionsStore(settings)
+        .save(const ScannerOptions(destination: ScanDestination.bulk));
+    final s = session(ids: [2, 4]);
+    await s.load();
+    expect(s.draft!.outcome, ItemStatus.bulk);
+    final saved = await s.confirm();
+    expect(saved!.status, ItemStatus.bulk);
+    // Una riga già confermata tiene il suo stato.
+    expect(s.draft!.outcome, ItemStatus.toSell);
+    s.setOutcome(ItemStatus.pendingConfirm); // non è una scelta
+    expect(s.draft!.outcome, ItemStatus.toSell);
   });
 
   test('Conferma fa merge con una riga identica già presente', () async {

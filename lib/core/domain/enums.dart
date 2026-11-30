@@ -81,7 +81,7 @@ enum ItemStatus {
   /// Nel mazzo, protetta dagli annunci (blu).
   inDeck,
 
-  /// Scansionata a raffica, in attesa di conferma.
+  /// Scansionata, in attesa di conferma (Conferma carta).
   pendingConfirm,
 
   /// Lotto bulk (scansione "Lotto" o carte sotto soglia).
@@ -279,7 +279,7 @@ enum PriceSource {
 
 /// Tipologia di voce "Da fare" in Home (determina l'icona).
 enum TodoKind {
-  /// Carte da confermare dalla scansione a raffica.
+  /// Carte da confermare dallo scanner.
   confirmScans,
 
   /// Vendita su un marketplace: rimuovere l'annuncio dall'altro.
@@ -290,21 +290,4 @@ enum TodoKind {
 
   /// Generica.
   info,
-}
-
-/// Modalità dello scanner.
-enum ScanMode {
-  /// Singola: risultato con Correggi / Conferma.
-  single,
-
-  /// Raffica: coda, conferma successiva.
-  burst,
-
-  /// Lotto: tutto nel lotto bulk, nessuna conferma.
-  lot;
-
-  static ScanMode fromName(String? name) => ScanMode.values.firstWhere(
-    (m) => m.name == name,
-    orElse: () => ScanMode.single,
-  );
 }

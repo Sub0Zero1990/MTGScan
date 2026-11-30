@@ -581,7 +581,7 @@ void main() {
       expect(results.map((r) => r.id).toSet(), {rows.single.id});
     });
 
-    test('addItem e addItems concorrenti (Raffica + Lotto)', () async {
+    test('addItem e addItems concorrenti (scanner + lotto bulk)', () async {
       await Future.wait([
         repo.addItem(draft(DemoData.shock, status: ItemStatus.bulk)),
         repo.addItems([

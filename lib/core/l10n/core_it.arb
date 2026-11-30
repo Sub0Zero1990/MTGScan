@@ -94,7 +94,7 @@
 
   "todoPendingConfirmTitle": "{count, plural, =1{1 carta da confermare} other{{count} carte da confermare}}",
   "@todoPendingConfirmTitle": {"placeholders": {"count": {"type": "int"}}},
-  "todoPendingConfirmSubtitle": "Dall'ultima scansione a raffica",
+  "todoPendingConfirmSubtitle": "Dall'ultima scansione",
   "todoSaleTitle": "{card} venduta su {marketplace}",
   "@todoSaleTitle": {"placeholders": {"card": {"type": "String"}, "marketplace": {"type": "String"}}},
   "todoSaleSubtitle": "Rimuovila da {marketplace}",

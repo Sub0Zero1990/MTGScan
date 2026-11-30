@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mtg_scanner/core/contracts/contracts.dart';
 import 'package:mtg_scanner/core/domain/domain.dart';
 import 'package:mtg_scanner/features/scanner/application/scan_session.dart';
+import 'package:mtg_scanner/features/scanner/application/scanner_options.dart';
 
 import '../../fakes/fakes.dart';
 
@@ -34,124 +35,13 @@ void main() {
 
   tearDown(() => session.dispose());
 
-  group('Singola', () {
-    test('mostra il risultato con prezzo; le carte riconosciute mentre è '
-        'in attesa si aggiungono al gruppo', () async {
-      await session.onRecognized(rec(DemoData.rhysticStudy));
-      final p = session.pending!;
-      expect(p.cardPrint, DemoData.rhysticStudy);
-      expect(p.price, const Money(3850));
-      expect(p.language, CardLanguage.en);
-      expect(p.foil, isFalse);
-      expect(p.condition, Condition.nearMint);
-      await session.onRecognized(rec(DemoData.solRing));
-      expect(session.pending!.cardPrint, DemoData.rhysticStudy);
-      expect(session.pendingGroup.map((r) => r.cardPrint), [
-        DemoData.rhysticStudy,
-        DemoData.solRing,
-      ]);
-      expect(inventory.items, isEmpty);
+  group('Conferma le carte (default)', () {
+    test('opzioni di default: conferma, da vendere', () async {
+      await session.ready;
+      expect(session.options, ScannerOptions.defaults);
+      expect(session.options.confirmCards, isTrue);
+      expect(session.options.destination, ScanDestination.toSell);
     });
-
-    test('più carte insieme → "Rivedi N carte": tutte pendingConfirm, in '
-        'ordine, per Conferma carta "1 di N"', () async {
-      await Future.wait([
-        session.onRecognized(rec(DemoData.rhysticStudy)),
-        session.onRecognized(rec(DemoData.smotheringTithe)),
-        session.onRecognized(rec(DemoData.beastWithin)),
-      ]);
-      expect(session.pendingGroup, hasLength(3));
-      expect(
-        session.pendingTotal,
-        Money.sum([
-          DemoData.rhysticStudy.priceEur!,
-          DemoData.smotheringTithe.priceEur!,
-          DemoData.beastWithin.priceEur!,
-        ]),
-      );
-      final ids = await session.reviewPendingGroup();
-      expect(ids, hasLength(3));
-      expect(session.pendingGroup, isEmpty);
-      final items = [for (final id in ids) (await inventory.getItem(id))!];
-      expect(items.map((i) => i.cardPrint), [
-        DemoData.rhysticStudy,
-        DemoData.smotheringTithe,
-        DemoData.beastWithin,
-      ]);
-      expect(items.every((i) => i.status == ItemStatus.pendingConfirm), isTrue);
-    });
-
-    test('due copie insieme in Singola: una riga con quantità 2', () async {
-      await session.onRecognized(rec(DemoData.solRing));
-      await session.onRecognized(rec(DemoData.solRing));
-      final ids = await session.reviewPendingGroup();
-      expect(ids, hasLength(1));
-      expect(inventory.items.single.quantity, 2);
-    });
-
-    test('dismissPending scarta tutto il gruppo', () async {
-      await session.onRecognized(rec(DemoData.solRing));
-      await session.onRecognized(rec(DemoData.shock));
-      session.dismissPending();
-      expect(session.pendingGroup, isEmpty);
-      expect(await session.reviewPendingGroup(), isEmpty);
-    });
-
-    test('Conferma → riga toSell NM nella posizione di default', () async {
-      await settings.setString(SettingsKeys.defaultLocationId, '2');
-      await session.onRecognized(rec(DemoData.rhysticStudy, foil: true));
-      expect(session.pending!.foil, isTrue);
-      expect(session.pending!.price, const Money(5200));
-      final item = await session.confirmPending();
-      expect(session.pending, isNull);
-      expect(session.lastAdded, DemoData.rhysticStudy);
-      expect(item!.status, ItemStatus.toSell);
-      expect(item.condition, Condition.defaultScanned);
-      expect(item.foil, isTrue);
-      expect(item.location, DemoData.binder2);
-      expect(inventory.items, hasLength(1));
-    });
-
-    test(
-      'Correggi → riga pendingConfirm da aprire in Conferma carta',
-      () async {
-        await session.onRecognized(rec(DemoData.lightningBoltIt));
-        final id = await session.fixPending();
-        final item = await inventory.getItem(id!);
-        expect(item!.status, ItemStatus.pendingConfirm);
-        expect(item.language, CardLanguage.it);
-        expect(session.pending, isNull);
-      },
-    );
-
-    test('il foil letto non vale per stampe senza versione foil', () async {
-      await session.onRecognized(rec(DemoData.rhysticStudyJ22, foil: true));
-      expect(session.pending!.foil, isFalse);
-    });
-
-    test('carta non risolta: messaggio, nessun risultato', () async {
-      await session.onRecognized(
-        RecognizedCard(
-          reading: const OcrReading(title: 'Boh'),
-          recognizedAt: DemoData.now,
-        ),
-      );
-      expect(session.lastUnrecognized, isTrue);
-      expect(session.pending, isNull);
-      await session.onRecognized(rec(DemoData.solRing));
-      expect(session.lastUnrecognized, isFalse);
-    });
-
-    test('cambiare modalità scarta il risultato in attesa', () async {
-      await session.onRecognized(rec(DemoData.solRing));
-      session.setMode(ScanMode.burst);
-      expect(session.pending, isNull);
-      session.dismissPending();
-    });
-  });
-
-  group('Raffica', () {
-    setUp(() => session.setMode(ScanMode.burst));
 
     test('ogni carta → pendingConfirm, coda e totale della sessione', () async {
       for (final p in [
@@ -169,6 +59,34 @@ void main() {
         isTrue,
       );
       expect(session.queueItemIds, [for (final i in inventory.items) i.id]);
+      expect(session.added, isEmpty);
+      expect(session.feedback?.cardPrint, DemoData.beastWithin);
+      expect(session.feedback?.status, ItemStatus.pendingConfirm);
+    });
+
+    test(
+      'lingua, foil e condizione stimata nella posizione di default',
+      () async {
+        await settings.setString(SettingsKeys.defaultLocationId, '2');
+        await session.onRecognized(rec(DemoData.lightningBoltIt));
+        await session.onRecognized(rec(DemoData.rhysticStudy, foil: true));
+        final bolt = inventory.items.firstWhere(
+          (i) => i.cardPrint == DemoData.lightningBoltIt,
+        );
+        expect(bolt.language, CardLanguage.it);
+        expect(bolt.condition, Condition.defaultScanned);
+        expect(bolt.location, DemoData.binder2);
+        final rhystic = inventory.items.firstWhere(
+          (i) => i.cardPrint == DemoData.rhysticStudy,
+        );
+        expect(rhystic.foil, isTrue);
+        expect(session.queue.last.price, const Money(5200));
+      },
+    );
+
+    test('il foil letto non vale per stampe senza versione foil', () async {
+      await session.onRecognized(rec(DemoData.rhysticStudyJ22, foil: true));
+      expect(inventory.items.single.foil, isFalse);
     });
 
     test('due copie identiche: una riga (merge), due voci in coda', () async {
@@ -185,7 +103,6 @@ void main() {
         inventory: inventory,
         prices: prices,
         settings: settings,
-        mode: ScanMode.burst,
       );
       addTearDown(s.dispose);
       final first = s.onRecognized(rec(DemoData.rhysticStudy));
@@ -201,22 +118,10 @@ void main() {
       prices.gate.complete();
       await Future.wait([first, second]);
       expect(s.queue.every((e) => e.price != null), isTrue);
+      expect(s.feedback?.price, isNotNull);
     });
 
-    test('più carte inquadrate insieme: tutte aggiunte', () async {
-      await Future.wait([
-        for (final p in [
-          DemoData.rhysticStudy,
-          DemoData.smotheringTithe,
-          DemoData.beastWithin,
-        ])
-          session.onRecognized(rec(p)),
-      ]);
-      expect(session.queue, hasLength(3));
-      expect(inventory.items, hasLength(3));
-    });
-
-    test('le chiamate concorrenti restano in ordine di scansione', () async {
+    test('più carte insieme restano in ordine di scansione', () async {
       await Future.wait([
         session.onRecognized(rec(DemoData.rhysticStudy)),
         session.onRecognized(rec(DemoData.solRing)),
@@ -236,40 +141,170 @@ void main() {
       final ids = session.queueItemIds;
       await inventory.setStatus(ids[0], ItemStatus.toSell);
       await inventory.deleteItem(ids[1]);
+      await inventory.setStatus(ids[2], ItemStatus.toKeep);
       await session.refreshQueue();
-      expect(session.queueItemIds, [ids[2]]);
+      expect(session.queueItemIds, isEmpty);
+      // Il messaggio breve dell'ultima carta (confermata) sparisce.
+      expect(session.feedback, isNull);
     });
   });
 
-  group('Lotto', () {
-    setUp(() => session.setMode(ScanMode.lot));
+  group('senza conferma', () {
+    setUp(() => session.setConfirmCards(confirm: false));
 
-    test('ogni carta → bulk senza conferma, contatore e totale', () async {
+    test('da vendere: aggiunte subito toSell, contatore e totale', () async {
       await session.onRecognized(rec(DemoData.shock));
       await session.onRecognized(rec(DemoData.grizzlyBears));
-      expect(session.lot, hasLength(2));
+      expect(session.added, hasLength(2));
       expect(
-        session.lotTotal,
+        session.addedTotal,
         Money.sum([DemoData.shock.priceEur!, DemoData.grizzlyBears.priceEur!]),
       );
-      expect(inventory.items.every((i) => i.status == ItemStatus.bulk), isTrue);
-      expect(session.pending, isNull);
+      expect(
+        inventory.items.every((i) => i.status == ItemStatus.toSell),
+        isTrue,
+      );
       expect(session.queue, isEmpty);
+      expect(session.feedback?.status, ItemStatus.toSell);
     });
 
-    test('più carte inquadrate insieme: tutte nel lotto', () async {
+    test('lotto bulk: aggiunte bulk, anche più carte insieme', () async {
+      await session.setDestination(ScanDestination.bulk);
       await Future.wait([
         session.onRecognized(rec(DemoData.shock)),
         session.onRecognized(rec(DemoData.grizzlyBears)),
         session.onRecognized(rec(DemoData.lavaSpike)),
       ]);
-      expect(session.lot.map((e) => e.cardPrint), [
+      expect(session.added.map((e) => e.cardPrint), [
         DemoData.shock,
         DemoData.grizzlyBears,
         DemoData.lavaSpike,
       ]);
       expect(inventory.items, hasLength(3));
+      expect(inventory.items.every((i) => i.status == ItemStatus.bulk), isTrue);
     });
+
+    test('Annulla toglie la carta aggiunta (solo quella copia)', () async {
+      await session.onRecognized(rec(DemoData.solRing));
+      await session.onRecognized(rec(DemoData.solRing));
+      expect(inventory.items.single.quantity, 2);
+      await session.undo(session.feedback!);
+      expect(inventory.items.single.quantity, 1);
+      expect(session.added, hasLength(1));
+      expect(session.feedback, isNull);
+      await session.undo(session.added.single);
+      expect(inventory.items, isEmpty);
+      expect(session.added, isEmpty);
+    });
+
+    test('Annulla non tocca una riga identica già in inventario', () async {
+      await inventory.addItem(
+        InventoryItemDraft(
+          cardPrint: DemoData.shock,
+          language: DemoData.shock.lang,
+          condition: Condition.defaultScanned,
+          status: ItemStatus.toSell,
+          quantity: 3,
+        ),
+      );
+      await session.onRecognized(rec(DemoData.shock));
+      expect(inventory.items.single.quantity, 4);
+      await session.undo(session.feedback!);
+      expect(inventory.items.single.quantity, 3);
+    });
+
+    test(
+      'dismissFeedback nasconde solo il messaggio ancora mostrato',
+      () async {
+        await session.onRecognized(rec(DemoData.shock));
+        final first = session.feedback!;
+        await session.onRecognized(rec(DemoData.solRing));
+        session.dismissFeedback(first);
+        expect(session.feedback?.cardPrint, DemoData.solRing);
+        session.dismissFeedback(session.feedback!);
+        expect(session.feedback, isNull);
+      },
+    );
+  });
+
+  group('opzioni rapide', () {
+    test('salvate nelle impostazioni e rilette dalla sessione dopo', () async {
+      await session.setConfirmCards(confirm: false);
+      await session.setDestination(ScanDestination.bulk);
+      expect(
+        await settings.getString(ScannerOptionsStore.confirmCardsKey),
+        'false',
+      );
+      expect(
+        await settings.getString(ScannerOptionsStore.destinationKey),
+        'bulk',
+      );
+      final next = ScanSession(
+        inventory: inventory,
+        prices: FakePriceService(clock: () => DemoData.now),
+        settings: settings,
+      );
+      addTearDown(next.dispose);
+      await next.ready;
+      expect(
+        next.options,
+        const ScannerOptions(
+          confirmCards: false,
+          destination: ScanDestination.bulk,
+        ),
+      );
+      await next.onRecognized(rec(DemoData.shock));
+      expect(inventory.items.single.status, ItemStatus.bulk);
+    });
+
+    test('le carte riconosciute prima della lettura delle opzioni le '
+        'aspettano', () async {
+      await settings.setString(ScannerOptionsStore.confirmCardsKey, 'false');
+      final s = ScanSession(
+        inventory: inventory,
+        prices: FakePriceService(clock: () => DemoData.now),
+        settings: settings,
+      );
+      addTearDown(s.dispose);
+      await s.onRecognized(rec(DemoData.shock));
+      expect(inventory.items.single.status, ItemStatus.toSell);
+    });
+
+    test('cambiare la conferma a metà: la coda resta da rivedere', () async {
+      await session.onRecognized(rec(DemoData.rhysticStudy));
+      await session.setConfirmCards(confirm: false);
+      await session.onRecognized(rec(DemoData.shock));
+      expect(session.queue.single.cardPrint, DemoData.rhysticStudy);
+      expect(session.added.single.cardPrint, DemoData.shock);
+    });
+
+    test('impostazioni non scrivibili: l\'opzione vale lo stesso', () async {
+      final s = ScanSession(
+        inventory: inventory,
+        prices: FakePriceService(clock: () => DemoData.now),
+        settings: _BrokenSettings(),
+      );
+      addTearDown(s.dispose);
+      await s.ready;
+      expect(s.options, ScannerOptions.defaults);
+      await s.setConfirmCards(confirm: false);
+      expect(s.options.confirmCards, isFalse);
+    });
+  });
+
+  test('carta non risolta (struttura vista ma non trovata): messaggio, '
+      'niente in inventario', () async {
+    await session.onRecognized(
+      RecognizedCard(
+        reading: const OcrReading(title: 'Boh'),
+        recognizedAt: DemoData.now,
+      ),
+    );
+    expect(session.lastUnrecognized, isTrue);
+    expect(inventory.items, isEmpty);
+    expect(session.feedback, isNull);
+    await session.onRecognized(rec(DemoData.solRing));
+    expect(session.lastUnrecognized, isFalse);
   });
 
   test('defaultLocationId: valore assente o non numerico → null', () async {
@@ -286,7 +321,6 @@ void main() {
       inventory: failing,
       prices: FakePriceService(clock: () => DemoData.now),
       settings: settings,
-      mode: ScanMode.burst,
     );
     addTearDown(s.dispose);
     await s.onRecognized(rec(DemoData.solRing));
@@ -296,51 +330,18 @@ void main() {
     expect(s.queue.single.cardPrint, DemoData.shock);
     expect(s.lastUnrecognized, isFalse);
   });
+}
 
-  test('Rivedi N carte interrotto da un errore: le carte non salvate '
-      'restano in ordine, quelle salvate entrano nella revisione '
-      'successiva', () async {
-    final failing = _FailOnceInventory(clock: () => DemoData.now, failAt: 2);
-    final s = ScanSession(
-      inventory: failing,
-      prices: FakePriceService(clock: () => DemoData.now),
-      settings: settings,
-    );
-    addTearDown(s.dispose);
-    await s.onRecognized(rec(DemoData.rhysticStudy));
-    await s.onRecognized(rec(DemoData.smotheringTithe));
-    await s.onRecognized(rec(DemoData.beastWithin));
-    await expectLater(s.reviewPendingGroup(), throwsStateError);
-    expect(s.pendingGroup.map((p) => p.cardPrint), [
-      DemoData.smotheringTithe,
-      DemoData.beastWithin,
-    ]);
-    expect(failing.items.map((i) => i.cardPrint), [DemoData.rhysticStudy]);
-    final ids = await s.reviewPendingGroup();
-    expect(ids, hasLength(3));
-    final items = [for (final id in ids) (await failing.getItem(id))!];
-    expect(items.map((i) => i.cardPrint), [
-      DemoData.rhysticStudy,
-      DemoData.smotheringTithe,
-      DemoData.beastWithin,
-    ]);
-  });
+/// Impostazioni che non si leggono né si scrivono.
+class _BrokenSettings implements SettingsStore {
+  @override
+  Future<String?> getString(String key) => throw StateError('db');
 
-  test('Conferma/Correggi falliti: il risultato resta per riprovare', () async {
-    final failing = _FailOnceInventory(clock: () => DemoData.now);
-    final s = ScanSession(
-      inventory: failing,
-      prices: FakePriceService(clock: () => DemoData.now),
-      settings: settings,
-    );
-    addTearDown(s.dispose);
-    await s.onRecognized(rec(DemoData.rhysticStudy));
-    await expectLater(s.confirmPending(), throwsStateError);
-    expect(s.pending?.cardPrint, DemoData.rhysticStudy);
-    final item = await s.confirmPending();
-    expect(item!.status, ItemStatus.toSell);
-    expect(s.pending, isNull);
-  });
+  @override
+  Future<void> setString(String key, String? value) => throw StateError('db');
+
+  @override
+  Stream<String?> watchString(String key) => const Stream.empty();
 }
 
 /// Prezzi che arrivano solo quando il test apre [gate].
@@ -360,17 +361,15 @@ class _GatedPrices extends FakePriceService {
   }
 }
 
-/// Fallisce una volta, alla [failAt]-esima `addItem` (la prima per
-/// default).
+/// La prima `addItem` fallisce.
 class _FailOnceInventory extends FakeInventoryRepository {
-  _FailOnceInventory({super.clock, this.failAt = 1}) : super(items: const []);
+  _FailOnceInventory({super.clock}) : super(items: const []);
 
-  final int failAt;
   int _calls = 0;
 
   @override
   Future<InventoryItem> addItem(InventoryItemDraft draft) {
-    if (++_calls == failAt) throw StateError('db');
+    if (++_calls == 1) throw StateError('db');
     return super.addItem(draft);
   }
 }

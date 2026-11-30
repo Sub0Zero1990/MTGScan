@@ -1,61 +1,54 @@
-import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/contracts/contracts.dart';
 import '../../../core/domain/domain.dart';
+import 'scanner_options.dart';
 
-/// Risultato della modalità Singola in attesa di Correggi / Conferma.
-@immutable
-class ScanResult {
-  const ScanResult({
-    required this.recognition,
-    required this.cardPrint,
-    required this.language,
-    required this.foil,
-    this.price,
-  });
-
-  final RecognizedCard recognition;
-  final CardPrint cardPrint;
-
-  /// Lingua fisica letta (riga collezionista) o quella della stampa.
-  final CardLanguage language;
-  final bool foil;
-
-  /// Trend (NM) per il bottom sheet.
-  final Money? price;
-
-  Condition get condition => Condition.defaultScanned;
-}
-
-/// Carta aggiunta in Raffica o Lotto in questa sessione.
+/// Carta aggiunta all'inventario in questa sessione dello scanner.
 @immutable
 class ScannedEntry {
   const ScannedEntry({
+    required this.id,
     required this.itemId,
     required this.cardPrint,
+    required this.status,
     this.price,
   });
 
+  /// Progressivo nella sessione (due copie della stessa carta finiscono
+  /// nella stessa riga [itemId] ma sono due voci).
+  final int id;
   final int itemId;
   final CardPrint cardPrint;
+
+  /// `pendingConfirm` (con la conferma) o la destinazione (`toSell`/`bulk`).
+  final ItemStatus status;
+
+  /// Trend (NM), quando arriva.
   final Money? price;
+
+  ScannedEntry withPrice(Money? price) => ScannedEntry(
+    id: id,
+    itemId: itemId,
+    cardPrint: cardPrint,
+    status: status,
+    price: price,
+  );
 }
 
 /// Stato di una sessione dello scanner (una apertura della schermata),
-/// secondo i flussi di docs/ARCHITECTURE.md §4.2:
+/// secondo i flussi di docs/ARCHITECTURE.md §4.2. Una sola modalità: le
+/// carte riconosciute (anche più insieme) vengono aggiunte una per evento,
+/// secondo le [options] rapide:
 ///
-/// - **Singola**: la carta riconosciuta resta in [pending] finché l'utente
-///   non fa Conferma (`addItem` `toSell`, condizione stimata) o Correggi
-///   (`addItem` `pendingConfirm` → Conferma carta). Le carte riconosciute
-///   mentre c'è un risultato in attesa (più carte inquadrate insieme) si
-///   aggiungono al gruppo [pendingGroup]: con 2 o più carte "Rivedi N
-///   carte" le salva tutte `pendingConfirm` e apre Conferma carta "1 di N"
-///   ([reviewPendingGroup]).
-/// - **Raffica**: ogni carta → `addItem(pendingConfirm)`; la coda e il
-///   totale sono le righe aggiunte in questa sessione.
-/// - **Lotto**: ogni carta → `addItem(bulk)` senza conferma; contatore e
-///   totale locali.
+/// - **Conferma le carte** on: `addItem(pendingConfirm)`; la [queue] (con
+///   totale) si rivede in Conferma carta ("1 di N", [queueItemIds]);
+/// - off: `addItem` con la destinazione (`toSell` o `bulk`) senza conferma;
+///   [added] fa da contatore e totale.
+///
+/// Ogni carta aggiunta diventa il [feedback] (breve, con Annulla: [undo]
+/// toglie quella copia). Le opzioni si leggono dalle impostazioni
+/// all'avvio e si salvano a ogni cambio ([ScannerOptionsStore]).
 ///
 /// Le scritture nell'inventario sono in ordine di scansione; il prezzo
 /// arriva dopo e non ritarda la carta successiva.
@@ -66,68 +59,83 @@ class ScanSession extends ChangeNotifier {
     required this._inventory,
     required this._prices,
     required this._settings,
-    this._mode = ScanMode.single,
-  });
+  }) : _store = ScannerOptionsStore(_settings) {
+    _ready = _store.load().then((loaded) {
+      // Un cambio fatto dall'utente prima della lettura vince.
+      if (!_optionsChanged) {
+        _options = loaded;
+        _notify();
+      }
+    });
+  }
 
   final InventoryRepository _inventory;
   final PriceService _prices;
   final SettingsStore _settings;
+  final ScannerOptionsStore _store;
 
-  ScanMode _mode;
-  final List<ScanResult> _pending = [];
+  late final Future<void> _ready;
+  ScannerOptions _options = ScannerOptions.defaults;
+  bool _optionsChanged = false;
 
-  /// Id già salvati da un "Rivedi N carte" interrotto da un errore.
-  List<int> _groupSaved = const [];
   final List<ScannedEntry> _queue = [];
-  final List<ScannedEntry> _lot = [];
-  CardPrint? _lastAdded;
+  final List<ScannedEntry> _added = [];
+  ScannedEntry? _feedback;
+  int _nextEntryId = 0;
   bool _lastUnrecognized = false;
   Future<void> _work = Future.value();
   bool _disposed = false;
 
-  ScanMode get mode => _mode;
+  /// Opzioni lette dalle impostazioni (le carte riconosciute prima
+  /// aspettano).
+  Future<void> get ready => _ready;
 
-  /// Singola: (prima) carta in attesa di Conferma/Correggi.
-  ScanResult? get pending => _pending.firstOrNull;
+  ScannerOptions get options => _options;
 
-  /// Singola: carte riconosciute insieme, in attesa (in ordine di
-  /// scansione).
-  List<ScanResult> get pendingGroup => List.unmodifiable(_pending);
-
-  /// Raffica: carte aggiunte come `pendingConfirm` (in ordine di scansione).
+  /// Carte da confermare (`pendingConfirm`), in ordine di scansione.
   List<ScannedEntry> get queue => List.unmodifiable(_queue);
 
-  /// Lotto: carte aggiunte come `bulk`.
-  List<ScannedEntry> get lot => List.unmodifiable(_lot);
+  /// Carte aggiunte senza conferma, in ordine di scansione.
+  List<ScannedEntry> get added => List.unmodifiable(_added);
 
   Money get queueTotal => _sum(_queue);
-  Money get lotTotal => _sum(_lot);
-
-  /// Singola: totale delle carte in attesa.
-  Money get pendingTotal =>
-      Money.sum(_pending.map((p) => p.price ?? Money.zero));
+  Money get addedTotal => _sum(_added);
 
   /// Id distinti delle righe in coda, per `AppRoutes.confirm(itemIds:)`.
   List<int> get queueItemIds => [
     for (final id in {for (final e in _queue) e.itemId}) id,
   ];
 
-  /// Ultima carta salvata (Conferma in Singola), per il messaggio di stato.
-  CardPrint? get lastAdded => _lastAdded;
+  /// Ultima carta aggiunta (messaggio breve con Annulla), `null` dopo
+  /// [dismissFeedback] o [undo].
+  ScannedEntry? get feedback => _feedback;
 
-  /// L'ultima lettura non ha trovato nessuna stampa.
+  /// L'ultima carta (con una prova forte di essere una carta) non ha
+  /// trovato nessuna stampa.
   bool get lastUnrecognized => _lastUnrecognized;
 
   static Money _sum(List<ScannedEntry> entries) =>
       Money.sum(entries.map((e) => e.price ?? Money.zero));
 
-  void setMode(ScanMode mode) {
-    if (mode == _mode) return;
-    _mode = mode;
-    _pending.clear();
-    _lastUnrecognized = false;
+  /// Cambia le opzioni rapide e le salva (un errore delle impostazioni non
+  /// blocca lo scanner: l'opzione vale comunque per questa sessione).
+  Future<void> setOptions(ScannerOptions options) async {
+    _optionsChanged = true;
+    if (options == _options) return;
+    _options = options;
     _notify();
+    try {
+      await _store.save(options);
+    } on Object catch (e) {
+      debugPrint('ScanSession: opzioni non salvate ($e)');
+    }
   }
+
+  Future<void> setConfirmCards({required bool confirm}) =>
+      setOptions(_options.copyWith(confirmCards: confirm));
+
+  Future<void> setDestination(ScanDestination destination) =>
+      setOptions(_options.copyWith(destination: destination));
 
   /// Gestisce una carta del recognizer. Le scritture sono serializzate
   /// (l'ordine della coda segue quello delle scansioni); il prezzo si
@@ -152,166 +160,92 @@ class ScanSession extends ChangeNotifier {
   /// non venga attesa dalla coda delle scritture.
   Future<(Future<void>,)> _handle(RecognizedCard card) async {
     final none = (Future<void>.value(),);
+    await _ready;
     if (_disposed) return none;
     final best = card.best;
     if (best == null) {
-      if (_mode == ScanMode.single && _pending.isNotEmpty) return none;
       _lastUnrecognized = true;
       _notify();
       return none;
     }
-    _lastUnrecognized = false;
     final language = card.reading.language ?? best.lang;
     final foil = card.reading.foilHint && best.hasFoil;
-    final Future<void> pricing;
-    switch (_mode) {
-      case ScanMode.single:
-        final result = ScanResult(
-          recognition: card,
-          cardPrint: best,
-          language: language,
-          foil: foil,
-        );
-        _pending.add(result);
-        _lastAdded = null;
-        pricing = _price(best, foil).then((price) {
-          final i = _pending.indexWhere((p) => identical(p, result));
-          if (i < 0) return;
-          _pending[i] = ScanResult(
-            recognition: card,
-            cardPrint: best,
-            language: language,
-            foil: foil,
-            price: price,
-          );
-          _notify();
-        });
-      case ScanMode.burst:
-        final item = await _add(
-          best,
-          language,
-          foil,
-          ItemStatus.pendingConfirm,
-        );
-        pricing = _addEntry(_queue, item.id, best, foil);
-      case ScanMode.lot:
-        final item = await _add(best, language, foil, ItemStatus.bulk);
-        pricing = _addEntry(_lot, item.id, best, foil);
-    }
-    _notify();
-    return (pricing,);
-  }
-
-  /// Aggiunge la riga subito (senza prezzo) e restituisce la ricerca del
-  /// prezzo, che la completa quando arriva.
-  Future<void> _addEntry(
-    List<ScannedEntry> list,
-    int itemId,
-    CardPrint print,
-    bool foil,
-  ) {
-    final entry = ScannedEntry(itemId: itemId, cardPrint: print);
+    final status = _options.confirmCards
+        ? ItemStatus.pendingConfirm
+        : _options.destination.status;
+    final item = await _inventory.addItem(
+      InventoryItemDraft(
+        cardPrint: best,
+        language: language,
+        foil: foil,
+        condition: Condition.defaultScanned,
+        locationId: await defaultLocationId(_settings),
+        status: status,
+      ),
+    );
+    _lastUnrecognized = false;
+    final list = status == ItemStatus.pendingConfirm ? _queue : _added;
+    final entry = ScannedEntry(
+      id: _nextEntryId++,
+      itemId: item.id,
+      cardPrint: best,
+      status: status,
+    );
     list.add(entry);
-    return _price(print, foil).then((price) {
-      final i = list.indexWhere((e) => identical(e, entry));
-      if (i < 0) return;
-      list[i] = ScannedEntry(itemId: itemId, cardPrint: print, price: price);
-      _notify();
-    });
-  }
-
-  /// Singola → Conferma: riga `toSell` con condizione stimata (prima carta
-  /// in attesa).
-  Future<InventoryItem?> confirmPending() async {
-    final p = pending;
-    if (p == null) return null;
-    _pending.remove(p);
-    final InventoryItem item;
-    try {
-      item = await _add(p.cardPrint, p.language, p.foil, ItemStatus.toSell);
-    } on Object {
-      _restorePending([p]);
-      rethrow;
-    }
-    _lastAdded = p.cardPrint;
+    _feedback = entry;
     _notify();
-    return item;
+    return (_price(list, entry, foil),);
   }
 
-  /// Dopo un errore dell'inventario il risultato torna nel bottom sheet
-  /// (la carta resta bloccata dallo stabilizzatore: senza questo andrebbe
-  /// tolta e rimessa per riprovare).
-  void _restorePending(List<ScanResult> results) {
-    if (_disposed || _mode != ScanMode.single) return;
-    _pending.insertAll(0, results);
-    _notify();
-  }
-
-  /// Singola → Correggi: riga `pendingConfirm` da aprire in Conferma carta.
-  Future<int?> fixPending() async {
-    final p = pending;
-    if (p == null) return null;
-    _pending.remove(p);
-    final InventoryItem item;
+  /// Completa la riga con il prezzo quando arriva.
+  Future<void> _price(
+    List<ScannedEntry> list,
+    ScannedEntry entry,
+    bool foil,
+  ) async {
+    Money? price;
     try {
-      item = await _add(
-        p.cardPrint,
-        p.language,
-        p.foil,
-        ItemStatus.pendingConfirm,
+      final s = await _prices.snapshot(
+        entry.cardPrint,
+        foil: foil,
+        condition: Condition.defaultScanned,
       );
+      price = s.trend ?? s.reference;
     } on Object {
-      _restorePending([p]);
-      rethrow;
+      price = entry.cardPrint.scryfallPrice(foil: foil);
     }
-    _notify();
-    return item.id;
+    _setPrice(list, entry, price);
   }
 
-  /// Singola, più carte riconosciute insieme → "Rivedi N carte": tutte
-  /// `pendingConfirm`, gli id (in ordine di scansione) per Conferma carta
-  /// "1 di N". Se una scrittura fallisce, le carte non ancora salvate
-  /// tornano in attesa.
-  Future<List<int>> reviewPendingGroup() async {
-    final group = [..._pending];
-    if (group.isEmpty) return const [];
-    _pending.clear();
-    _notify();
-    // Le carte già salvate da un tentativo fallito restano nel gruppo da
-    // rivedere (sono già `pendingConfirm` nell'inventario).
-    final ids = [..._groupSaved];
-    _groupSaved = const [];
-    for (var i = 0; i < group.length; i++) {
-      final p = group[i];
-      try {
-        final item = await _add(
-          p.cardPrint,
-          p.language,
-          p.foil,
-          ItemStatus.pendingConfirm,
-        );
-        ids.add(item.id);
-      } on Object {
-        _groupSaved = ids;
-        _restorePending(group.sublist(i));
-        rethrow;
-      }
-    }
-    return [
-      for (final id in {...ids}) id,
-    ];
-  }
-
-  /// Singola: scarta i risultati in attesa senza salvarli.
-  void dismissPending() {
-    _groupSaved = const [];
-    if (_pending.isEmpty) return;
-    _pending.clear();
+  void _setPrice(List<ScannedEntry> list, ScannedEntry entry, Money? price) {
+    final i = list.indexWhere((e) => e.id == entry.id);
+    if (i < 0) return;
+    final priced = entry.withPrice(price);
+    list[i] = priced;
+    if (_feedback?.id == entry.id) _feedback = priced;
     _notify();
   }
 
-  /// Dopo "Rivedi N carte": toglie dalla coda le righe già confermate
-  /// (non più `pendingConfirm`) o eliminate.
+  /// Annulla l'aggiunta di [entry]: toglie quella copia dall'inventario
+  /// (`adjustQuantity(-1)`: la riga sparisce se era l'unica, una riga
+  /// identica già presente perde solo la copia aggiunta).
+  Future<void> undo(ScannedEntry entry) async {
+    await _inventory.adjustQuantity(entry.itemId, -1);
+    _queue.removeWhere((e) => e.id == entry.id);
+    _added.removeWhere((e) => e.id == entry.id);
+    if (_feedback?.id == entry.id) _feedback = null;
+    _notify();
+  }
+
+  /// Nasconde il messaggio breve di [entry] (se è ancora quello mostrato).
+  void dismissFeedback(ScannedEntry entry) {
+    if (_feedback?.id != entry.id) return;
+    _feedback = null;
+    _notify();
+  }
+
+  /// Dopo Conferma carta: toglie dalla coda le righe già confermate (non
+  /// più `pendingConfirm`) o eliminate.
   Future<void> refreshQueue() async {
     final keep = <ScannedEntry>[];
     for (final e in _queue) {
@@ -323,36 +257,13 @@ class ScanSession extends ChangeNotifier {
     _queue
       ..clear()
       ..addAll(keep);
-    _notify();
-  }
-
-  Future<InventoryItem> _add(
-    CardPrint print,
-    CardLanguage language,
-    bool foil,
-    ItemStatus status,
-  ) async => _inventory.addItem(
-    InventoryItemDraft(
-      cardPrint: print,
-      language: language,
-      foil: foil,
-      condition: Condition.defaultScanned,
-      locationId: await defaultLocationId(_settings),
-      status: status,
-    ),
-  );
-
-  Future<Money?> _price(CardPrint print, bool foil) async {
-    try {
-      final s = await _prices.snapshot(
-        print,
-        foil: foil,
-        condition: Condition.defaultScanned,
-      );
-      return s.trend ?? s.reference;
-    } on Object {
-      return print.scryfallPrice(foil: foil);
+    final feedback = _feedback;
+    if (feedback != null &&
+        feedback.status == ItemStatus.pendingConfirm &&
+        !_queue.any((e) => e.id == feedback.id)) {
+      _feedback = null;
     }
+    _notify();
   }
 
   void _notify() {

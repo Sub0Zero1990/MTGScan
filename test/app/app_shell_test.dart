@@ -79,7 +79,7 @@ void main() {
       AppRoutes.decks,
       AppRoutes.deck(DemoData.atraxaDeckId),
       AppRoutes.deckImport('1 Sol Ring'),
-      AppRoutes.scan(ScanMode.burst),
+      AppRoutes.scan(),
       AppRoutes.confirm(itemIds: [13, 14], index: 1),
       AppRoutes.catalogSearch(query: 'Rhystic', select: true),
       AppRoutes.price(1),
@@ -105,7 +105,7 @@ void main() {
   });
 
   test('helper delle route', () {
-    expect(AppRoutes.scan(), '/scan?mode=single');
+    expect(AppRoutes.scan(), '/scan');
     expect(AppRoutes.confirm(), '/confirm');
     expect(
       AppRoutes.confirm(itemIds: [1, 2], index: 1),

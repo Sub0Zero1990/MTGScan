@@ -10,7 +10,7 @@ import 'deck_providers.dart';
 import 'inventory_providers.dart';
 import 'marketplace_providers.dart';
 
-/// Carte da confermare dalla scansione a raffica.
+/// Carte da confermare dallo scanner.
 final scanTodoSourceProvider = Provider<TodoSource>(
   (ref) => PendingConfirmTodoSource(ref.watch(inventoryRepositoryProvider)),
 );

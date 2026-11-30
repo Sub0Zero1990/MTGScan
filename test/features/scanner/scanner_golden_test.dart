@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mtg_scanner/core/di/providers.dart';
 import 'package:mtg_scanner/core/domain/domain.dart';
 import 'package:mtg_scanner/core/router/routes.dart';
@@ -22,28 +23,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('Scanner – Singola con risultato (mockup p. 2)', (tester) async {
+  testWidgets('Scanner – carte da confermare (mockup p. 3)', (tester) async {
     usePhoneSurface(tester);
     await pumpScannerApp(
       tester,
       initialLocation: AppRoutes.scan(),
-      overrides: [
-        recognizerOverride(recognizer),
-        inventoryRepositoryProvider.overrideWithValue(emptyInventory()),
-      ],
-    );
-    await emit(tester, DemoData.rhysticStudy);
-    await expectLater(
-      find.byType(ScannerScreen),
-      matchesGoldenFile('goldens/scanner_single_result.png'),
-    );
-  });
-
-  testWidgets('Scanner – Raffica con coda (mockup p. 3)', (tester) async {
-    usePhoneSurface(tester);
-    await pumpScannerApp(
-      tester,
-      initialLocation: AppRoutes.scan(ScanMode.burst),
       overrides: [
         recognizerOverride(recognizer),
         inventoryRepositoryProvider.overrideWithValue(emptyInventory()),
@@ -59,34 +43,11 @@ void main() {
     }
     await expectLater(
       find.byType(ScannerScreen),
-      matchesGoldenFile('goldens/scanner_burst_queue.png'),
+      matchesGoldenFile('goldens/scanner_confirm_queue.png'),
     );
   });
 
-  testWidgets('Scanner – Lotto', (tester) async {
-    usePhoneSurface(tester);
-    await pumpScannerApp(
-      tester,
-      initialLocation: AppRoutes.scan(ScanMode.lot),
-      overrides: [
-        recognizerOverride(recognizer),
-        inventoryRepositoryProvider.overrideWithValue(emptyInventory()),
-      ],
-    );
-    for (final p in [
-      DemoData.shock,
-      DemoData.grizzlyBears,
-      DemoData.lavaSpike,
-    ]) {
-      await emit(tester, p);
-    }
-    await expectLater(
-      find.byType(ScannerScreen),
-      matchesGoldenFile('goldens/scanner_lot.png'),
-    );
-  });
-
-  testWidgets('Scanner – Singola con più carte insieme', (tester) async {
+  testWidgets('Scanner – senza conferma, nel lotto bulk', (tester) async {
     usePhoneSurface(tester);
     await pumpScannerApp(
       tester,
@@ -96,15 +57,18 @@ void main() {
         inventoryRepositoryProvider.overrideWithValue(emptyInventory()),
       ],
     );
+    await tester.tap(find.byKey(const ValueKey('scan-option-confirm')));
+    await tester.tap(find.text('Lotto bulk'));
+    await tester.pumpAndSettle();
     recognizer.emitAll([
-      DemoData.rhysticStudy,
-      DemoData.smotheringTithe,
-      DemoData.beastWithin,
+      DemoData.shock,
+      DemoData.grizzlyBears,
+      DemoData.lavaSpike,
     ]);
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(ScannerScreen),
-      matchesGoldenFile('goldens/scanner_single_group.png'),
+      matchesGoldenFile('goldens/scanner_direct_bulk.png'),
     );
   });
 

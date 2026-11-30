@@ -13,8 +13,7 @@ abstract final class AppRoutes {
 
   // Scanner (WP-B) – a tutto schermo
   static const scanPath = '/scan';
-  static String scan([ScanMode mode = ScanMode.single]) =>
-      '$scanPath?mode=${mode.name}';
+  static String scan() => scanPath;
   static const confirmPath = '/confirm';
   static String confirm({List<int>? itemIds, int index = 0}) {
     final params = <String>[

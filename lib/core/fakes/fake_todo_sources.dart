@@ -6,7 +6,7 @@ import '../l10n/l10n.dart';
 import '../router/routes.dart';
 import '../utils/streams.dart';
 
-/// "12 carte da confermare – Dall'ultima scansione a raffica".
+/// "12 carte da confermare – Dall'ultima scansione".
 class PendingConfirmTodoSource implements TodoSource {
   PendingConfirmTodoSource(this.inventory);
 

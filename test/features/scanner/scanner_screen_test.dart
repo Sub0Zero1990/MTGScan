@@ -23,17 +23,18 @@ void main() {
   tearDown(() => recognizer.dispose());
 
   Future<GoRouter> pump(
-    WidgetTester tester,
-    ScanMode mode, {
+    WidgetTester tester, {
+    FakeSettingsStore? settings,
     List<Override> extra = const [],
   }) {
     usePhoneSurface(tester);
     return pumpScannerApp(
       tester,
-      initialLocation: AppRoutes.scan(mode),
+      initialLocation: AppRoutes.scan(),
       overrides: [
         recognizerOverride(recognizer),
         inventoryRepositoryProvider.overrideWithValue(inventory),
+        if (settings != null) settingsStoreProvider.overrideWithValue(settings),
         ...extra,
       ],
     );
@@ -44,81 +45,34 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  group('Singola', () {
-    testWidgets('anteprima finta, mirino e recognizer avviato', (tester) async {
-      await pump(tester, ScanMode.single);
+  Finder feedback(String text) => find.byWidgetPredicate(
+    (w) =>
+        w is Text && w.key == const ValueKey('scan-feedback') && w.data == text,
+  );
+
+  group('modalità unica', () {
+    testWidgets('anteprima finta, guida, opzioni rapide e recognizer avviato', (
+      tester,
+    ) async {
+      await pump(tester);
       expect(find.text('Anteprima fotocamera'), findsOneWidget);
       expect(find.text('Carta inquadrata'), findsOneWidget);
-      expect(find.text('Singola'), findsOneWidget);
-      expect(find.text('Raffica'), findsOneWidget);
-      expect(find.text('Lotto'), findsOneWidget);
+      expect(find.text('Inquadra una o più carte'), findsOneWidget);
+      expect(find.text('Conferma'), findsOneWidget);
+      expect(find.text('Da vendere'), findsOneWidget);
+      expect(find.text('Lotto bulk'), findsOneWidget);
+      for (final old in ['Singola', 'Raffica', 'Lotto']) {
+        expect(find.text(old), findsNothing);
+      }
       expect(recognizer.isRunning, isTrue);
-      expect(find.byKey(const ValueKey('scan-result-sheet')), findsNothing);
-    });
-
-    testWidgets('carta riconosciuta → bottom sheet, Conferma → toSell', (
-      tester,
-    ) async {
-      await pump(tester, ScanMode.single);
-      await emit(tester, DemoData.rhysticStudy);
-
-      expect(find.text('Carta riconosciuta'), findsOneWidget);
-      expect(find.text('Rhystic Study'), findsOneWidget);
-      expect(find.text('Enchanting Tales · n. 25'), findsOneWidget);
-      expect(find.text('Inglese · Non foil · NM'), findsOneWidget);
-      expect(find.text('38,50 €'), findsOneWidget);
-      expect(find.text('trend'), findsOneWidget);
-      expect(find.text('Correggi'), findsOneWidget);
-
-      await tester.tap(find.byKey(const ValueKey('scan-confirm')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('scan-result-sheet')), findsNothing);
-      expect(
-        find.text("Rhystic Study aggiunta all'inventario"),
-        findsOneWidget,
-      );
-      final item = inventory.items.single;
-      expect(item.cardPrint, DemoData.rhysticStudy);
-      expect(item.status, ItemStatus.toSell);
-      expect(item.condition, Condition.defaultScanned);
-
-      // Pronto per la carta successiva.
-      await emit(tester, DemoData.solRing);
-      expect(find.text('Sol Ring'), findsOneWidget);
-    });
-
-    testWidgets('Correggi → riga pendingConfirm aperta in Conferma carta', (
-      tester,
-    ) async {
-      final router = await pump(tester, ScanMode.single);
-      await emit(tester, DemoData.lightningBoltIt);
-      expect(find.text('Italiano · Non foil · NM'), findsOneWidget);
-
-      await tester.tap(find.byKey(const ValueKey('scan-fix')));
-      await tester.pumpAndSettle();
-
-      final item = inventory.items.single;
-      expect(item.status, ItemStatus.pendingConfirm);
-      expect(find.byType(ConfirmCardScreen), findsOneWidget);
-      expect(router.state.uri.queryParameters['ids'], '${item.id}');
-      expect(find.text('1 di 1'), findsOneWidget);
-      // Lo scanner sotto è in pausa.
-      expect(recognizer.isRunning, isFalse);
-
-      await tester.tap(find.byKey(const ValueKey('confirm-save')));
-      await tester.pumpAndSettle();
-      expect(inventory.items.single.status, ItemStatus.toSell);
-      await tester.tap(find.byKey(const ValueKey('confirm-close')));
-      await tester.pumpAndSettle();
-      expect(find.byType(ScannerScreen), findsOneWidget);
-      expect(recognizer.isRunning, isTrue);
+      expect(find.byKey(const ValueKey('scan-queue')), findsNothing);
+      expect(find.byKey(const ValueKey('scan-added')), findsNothing);
     });
 
     testWidgets('guida a tutto schermo e invito a inquadrare più carte', (
       tester,
     ) async {
-      await pump(tester, ScanMode.single);
-      expect(find.text('Inquadra una o più carte'), findsOneWidget);
+      await pump(tester);
       final guide = tester.getSize(
         find.byKey(const ValueKey('scan-viewfinder')),
       );
@@ -128,85 +82,41 @@ void main() {
       expect(guide.height, greaterThan(screen.height * 0.5));
     });
 
-    testWidgets('più carte insieme → "3 carte riconosciute", Rivedi → '
-        'Conferma carta "1 di 3"', (tester) async {
-      final router = await pump(tester, ScanMode.single);
-      recognizer.emitAll([
-        DemoData.rhysticStudy,
-        DemoData.smotheringTithe,
-        DemoData.beastWithin,
-      ]);
-      await tester.pumpAndSettle();
-      expect(find.text('3 carte riconosciute'), findsNWidgets(2));
-      expect(find.byKey(const ValueKey('scan-group-sheet')), findsOneWidget);
-      expect(find.text('Smothering Tithe'), findsOneWidget);
-      expect(find.text('Beast Within'), findsOneWidget);
-      expect(inventory.items, isEmpty);
-
-      await tester.tap(find.text('Rivedi 3 carte'));
-      await tester.pumpAndSettle();
-      expect(find.byType(ConfirmCardScreen), findsOneWidget);
-      expect(find.text('1 di 3'), findsOneWidget);
-      expect(
-        router.state.uri.queryParameters['ids'],
-        inventory.items.map((i) => i.id).join(','),
+    testWidgets('opzioni rapide accessibili e su schermi stretti', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(320, 640)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpScannerApp(
+        tester,
+        initialLocation: AppRoutes.scan(),
+        overrides: [
+          recognizerOverride(recognizer),
+          inventoryRepositoryProvider.overrideWithValue(inventory),
+        ],
       );
-      expect(inventory.items.map((i) => i.cardPrint), [
-        DemoData.rhysticStudy,
-        DemoData.smotheringTithe,
-        DemoData.beastWithin,
-      ]);
+      expect(tester.takeException(), isNull);
       expect(
-        inventory.items.every((i) => i.status == ItemStatus.pendingConfirm),
-        isTrue,
+        tester.getSemantics(find.byKey(const ValueKey('scan-option-confirm'))),
+        isSemantics(isToggled: true, isButton: true),
       );
-      expect(recognizer.isRunning, isFalse);
-      await tester.tap(find.byKey(const ValueKey('confirm-save')));
-      await tester.pumpAndSettle();
-      expect(find.text('2 di 3'), findsOneWidget);
-    });
-
-    testWidgets('gruppo: Annulla scarta senza salvare', (tester) async {
-      await pump(tester, ScanMode.single);
-      recognizer.emitAll([DemoData.solRing, DemoData.shock]);
-      await tester.pumpAndSettle();
-      expect(find.text('2 carte riconosciute'), findsNWidgets(2));
-      await tester.tap(find.byKey(const ValueKey('scan-group-dismiss')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('scan-group-sheet')), findsNothing);
-      expect(inventory.items, isEmpty);
-      // Una carta sola dopo: di nuovo il bottom sheet singolo.
-      await emit(tester, DemoData.rhysticStudy);
-      expect(find.byKey(const ValueKey('scan-result-sheet')), findsOneWidget);
-    });
-
-    testWidgets('carta non risolta: messaggio di aiuto', (tester) async {
-      await pump(tester, ScanMode.single);
-      recognizer.emit(
-        RecognizedCard(
-          reading: const OcrReading(title: 'Boh'),
-          recognizedAt: DemoData.now,
-        ),
-      );
-      await tester.pumpAndSettle();
       expect(
-        find.text(
-          'Carta non riconosciuta: prova a inquadrare meglio la riga in basso.',
+        find.byTooltip(
+          'Conferma le carte: attiva. Le carte riconosciute si rivedono in '
+          'Conferma carta.',
         ),
         findsOneWidget,
       );
     });
   });
 
-  group('Raffica', () {
+  group('Conferma le carte attiva (default)', () {
     testWidgets('coda con totale, "Rivedi N carte" → Conferma carta', (
       tester,
     ) async {
-      final router = await pump(tester, ScanMode.burst);
-      expect(find.text('In coda'), findsOneWidget);
-      expect(find.text('Inquadra una o più carte'), findsOneWidget);
-      expect(find.text('0 carte · 0,00 €'), findsOneWidget);
-
+      final router = await pump(tester);
       for (final p in [
         DemoData.rhysticStudy,
         DemoData.lightningBoltIt,
@@ -215,7 +125,9 @@ void main() {
       ]) {
         await emit(tester, p);
       }
-      expect(find.text('4 carte · 65,45 €'), findsOneWidget);
+      expect(find.text('4 da confermare'), findsOneWidget);
+      expect(find.text('Totale 65,45 €'), findsOneWidget);
+      expect(feedback('Beast Within da confermare'), findsOneWidget);
       // Ultime tre in ordine di scansione, come nel mockup.
       expect(find.text('Lightning Bolt'), findsOneWidget);
       expect(find.text('Smothering Tithe'), findsOneWidget);
@@ -256,75 +168,182 @@ void main() {
       await tester.pumpAndSettle();
 
       // In coda restano solo le saltate.
-      expect(find.text('2 carte · 25,75 €'), findsOneWidget);
+      expect(find.text('2 da confermare'), findsOneWidget);
+      expect(find.text('Totale 25,75 €'), findsOneWidget);
       expect(find.text('Rivedi 2 carte'), findsOneWidget);
       expect(recognizer.isRunning, isTrue);
+      expect(
+        inventory.items.map((i) => i.status),
+        containsAll([ItemStatus.toSell, ItemStatus.pendingConfirm]),
+      );
+    });
+
+    testWidgets('più carte insieme finiscono tutte in coda', (tester) async {
+      await pump(tester);
+      recognizer.emitAll([
+        DemoData.rhysticStudy,
+        DemoData.smotheringTithe,
+        DemoData.beastWithin,
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.text('Rivedi 3 carte'), findsOneWidget);
+      expect(inventory.items, hasLength(3));
+    });
+
+    testWidgets('tocco su una carta della coda → Conferma carta solo per '
+        'quella', (tester) async {
+      final router = await pump(tester);
+      await emit(tester, DemoData.rhysticStudy);
+      await emit(tester, DemoData.solRing);
+      await tester.tap(find.text('Rhystic Study'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ConfirmCardScreen), findsOneWidget);
+      expect(find.text('1 di 1'), findsOneWidget);
+      final rhystic = inventory.items.firstWhere(
+        (i) => i.cardPrint == DemoData.rhysticStudy,
+      );
+      expect(router.state.uri.queryParameters['ids'], '${rhystic.id}');
+      await tester.tap(find.byKey(const ValueKey('confirm-save')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('confirm-close')));
+      await tester.pumpAndSettle();
+      expect(find.text('1 da confermare'), findsOneWidget);
+      expect(find.text('Sol Ring'), findsOneWidget);
+      expect(find.text('Rhystic Study'), findsNothing);
+    });
+
+    testWidgets('Lotto bulk con la conferma: Conferma carta parte da '
+        '"Lotto bulk"', (tester) async {
+      await pump(tester);
+      await tester.tap(find.text('Lotto bulk'));
+      await tester.pumpAndSettle();
+      await emit(tester, DemoData.shock);
+      expect(inventory.items.single.status, ItemStatus.pendingConfirm);
+      await tester.tap(find.text('Rivedi 1 carta'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('confirm-save')));
+      await tester.pumpAndSettle();
+      expect(inventory.items.single.status, ItemStatus.bulk);
     });
   });
 
-  testWidgets('Raffica: più carte insieme finiscono tutte in coda', (
-    tester,
-  ) async {
-    await pump(tester, ScanMode.burst);
-    recognizer.emitAll([
-      DemoData.rhysticStudy,
-      DemoData.smotheringTithe,
-      DemoData.beastWithin,
-    ]);
-    await tester.pumpAndSettle();
-    expect(find.text('Rivedi 3 carte'), findsOneWidget);
-    expect(inventory.items, hasLength(3));
-  });
+  group('Conferma le carte disattivata', () {
+    testWidgets('da vendere: aggiunte subito, contatore, totale e Annulla', (
+      tester,
+    ) async {
+      final settings = FakeSettingsStore();
+      await pump(tester, settings: settings);
+      await tester.tap(find.byKey(const ValueKey('scan-option-confirm')));
+      await tester.pumpAndSettle();
+      expect(await settings.getString('scanner.confirmCards'), 'false');
+      expect(
+        tester.getSemantics(find.byKey(const ValueKey('scan-option-confirm'))),
+        isSemantics(isToggled: false, hasToggledState: true),
+      );
 
-  group('Lotto', () {
-    testWidgets('più carte insieme: tutte nel lotto', (tester) async {
-      await pump(tester, ScanMode.lot);
+      await emit(tester, DemoData.shock);
+      await emit(tester, DemoData.grizzlyBears);
+      expect(find.text('2 carte aggiunte'), findsOneWidget);
+      final total = Money.sum([
+        DemoData.shock.priceEur!,
+        DemoData.grizzlyBears.priceEur!,
+      ]);
+      expect(find.text('Totale ${total.format()}'), findsOneWidget);
+      expect(feedback('Grizzly Bears aggiunta'), findsOneWidget);
+      expect(
+        inventory.items.every((i) => i.status == ItemStatus.toSell),
+        isTrue,
+      );
+      expect(find.byKey(const ValueKey('scan-review')), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('scan-undo')));
+      await tester.pumpAndSettle();
+      expect(inventory.items.single.cardPrint, DemoData.shock);
+      expect(find.text('1 carta aggiunta'), findsOneWidget);
+      expect(find.byKey(const ValueKey('scan-feedback')), findsNothing);
+      expect(find.text('Inquadra una o più carte'), findsOneWidget);
+    });
+
+    testWidgets('lotto bulk, anche più carte insieme', (tester) async {
+      await pump(tester);
+      await tester.tap(find.byKey(const ValueKey('scan-option-confirm')));
+      await tester.tap(find.text('Lotto bulk'));
+      await tester.pumpAndSettle();
       recognizer.emitAll([
         DemoData.shock,
         DemoData.grizzlyBears,
         DemoData.lavaSpike,
       ]);
       await tester.pumpAndSettle();
-      expect(find.text('3 carte nel lotto'), findsOneWidget);
+      expect(find.text('3 carte aggiunte'), findsOneWidget);
+      expect(feedback('Lava Spike nel lotto bulk'), findsOneWidget);
       expect(inventory.items.every((i) => i.status == ItemStatus.bulk), isTrue);
     });
 
-    testWidgets('aggiunge come bulk senza conferma, contatore e totale', (
-      tester,
-    ) async {
-      await pump(tester, ScanMode.lot);
-      expect(find.text('0 carte nel lotto'), findsOneWidget);
+    testWidgets('il messaggio breve sparisce da solo', (tester) async {
+      await pump(tester);
+      await tester.tap(find.byKey(const ValueKey('scan-option-confirm')));
+      await tester.pumpAndSettle();
       await emit(tester, DemoData.shock);
-      await emit(tester, DemoData.grizzlyBears);
-      await emit(tester, DemoData.grizzlyBears);
-      expect(find.text('3 carte nel lotto'), findsOneWidget);
-      final total = Money.sum([
-        DemoData.shock.priceEur!,
-        DemoData.grizzlyBears.priceEur!,
-        DemoData.grizzlyBears.priceEur!,
-      ]);
-      expect(find.text('Totale lotto ${total.format()}'), findsOneWidget);
-      expect(inventory.items, hasLength(2));
-      expect(inventory.items.every((i) => i.status == ItemStatus.bulk), isTrue);
-      expect(find.byKey(const ValueKey('scan-result-sheet')), findsNothing);
-      expect(find.byKey(const ValueKey('scan-review')), findsNothing);
+      expect(feedback('Shock aggiunta'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      await emit(tester, DemoData.solRing);
+      expect(feedback('Sol Ring aggiunta'), findsOneWidget);
+      // Il timer riparte con la carta nuova.
+      await tester.pump(const Duration(seconds: 3));
+      expect(feedback('Sol Ring aggiunta'), findsOneWidget);
+      await tester.pump(ScannerScreen.feedbackDuration);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('scan-feedback')), findsNothing);
+      expect(find.text('2 carte aggiunte'), findsOneWidget);
     });
   });
 
-  testWidgets('il segmented control cambia modalità', (tester) async {
-    await pump(tester, ScanMode.single);
-    await tester.tap(find.text('Raffica'));
+  group('opzioni ricordate', () {
+    testWidgets('dalle impostazioni salvate', (tester) async {
+      await pump(
+        tester,
+        settings: FakeSettingsStore({
+          'scanner.confirmCards': 'false',
+          'scanner.destination': 'bulk',
+        }),
+      );
+      await emit(tester, DemoData.shock);
+      expect(inventory.items.single.status, ItemStatus.bulk);
+      expect(find.text('1 carta aggiunta'), findsOneWidget);
+    });
+
+    testWidgets('migrazione: la vecchia modalità Lotto → bulk senza '
+        'conferma', (tester) async {
+      final settings = FakeSettingsStore({'scanner.mode': 'lot'});
+      await pump(tester, settings: settings);
+      await emit(tester, DemoData.shock);
+      expect(inventory.items.single.status, ItemStatus.bulk);
+      expect(await settings.getString('scanner.mode'), isNull);
+      expect(await settings.getString('scanner.destination'), 'bulk');
+    });
+  });
+
+  testWidgets('carta non risolta: messaggio di aiuto', (tester) async {
+    await pump(tester);
+    recognizer.emit(
+      RecognizedCard(
+        reading: const OcrReading(title: 'Boh'),
+        recognizedAt: DemoData.now,
+      ),
+    );
     await tester.pumpAndSettle();
-    expect(find.text('In coda'), findsOneWidget);
-    await tester.tap(find.text('Lotto'));
-    await tester.pumpAndSettle();
-    expect(find.text('0 carte nel lotto'), findsOneWidget);
-    await emit(tester, DemoData.shock);
-    expect(inventory.items.single.status, ItemStatus.bulk);
+    expect(
+      find.text(
+        'Carta non riconosciuta: prova a inquadrare meglio la riga in basso.',
+      ),
+      findsOneWidget,
+    );
+    expect(inventory.items, isEmpty);
   });
 
   testWidgets('flash e chiusura', (tester) async {
-    final router = await pump(tester, ScanMode.single);
+    final router = await pump(tester);
     await tester.tap(find.byKey(const ValueKey('scan-torch')));
     await tester.pumpAndSettle();
     expect(recognizer.torchEnabled, isTrue);
@@ -343,7 +362,7 @@ void main() {
     testWidgets('appare per un problema persistente e sparisce da solo', (
       tester,
     ) async {
-      await pump(tester, ScanMode.single);
+      await pump(tester);
       expect(
         find.text('Riconoscimento del testo non disponibile'),
         findsNothing,
@@ -371,7 +390,7 @@ void main() {
     });
 
     testWidgets('motivi diversi: formato e nessun frame', (tester) async {
-      await pump(tester, ScanMode.burst);
+      await pump(tester);
       recognizer.setHealth(RecognizerHealth.unsupportedFrames);
       await tester.pumpAndSettle();
       expect(

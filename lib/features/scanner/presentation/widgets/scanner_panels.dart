@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/domain/domain.dart';
-import '../../../../core/l10n/l10n.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../application/scan_session.dart';
+import '../../application/scanner_options.dart';
 import '../../l10n/generated/scanner_l10n.dart';
 
 /// Pannello inferiore con gli angoli superiori arrotondati (bottom sheet
@@ -34,181 +34,26 @@ class ScannerBottomPanel extends StatelessWidget {
   }
 }
 
-/// Singola: carta riconosciuta con Correggi / Conferma (mockup p. 2).
-class ScanResultSheet extends StatelessWidget {
-  const ScanResultSheet({
-    super.key,
-    required this.result,
-    required this.onFix,
-    required this.onConfirm,
-    this.busy = false,
-  });
-
-  final ScanResult result;
-  final VoidCallback onFix;
-  final VoidCallback onConfirm;
-  final bool busy;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = ScannerL10n.of(context);
-    final core = context.l10n;
-    final card = result.cardPrint;
-    final price = result.price;
-    return ScannerBottomPanel(
-      child: Column(
-        key: const ValueKey('scan-result-sheet'),
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              CardThumbnail(cardPrint: card, width: 46),
-              const SizedBox(width: AppSpacing.l),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      card.oracleName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.titleLarge,
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      l10n.scannerSetAndNumber(
-                        card.setName,
-                        card.collectorNumber,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.rowSubtitle.copyWith(fontSize: 14),
-                    ),
-                    const SizedBox(height: AppSpacing.xxs),
-                    Text(
-                      l10n.scannerCardDetails(
-                        core.language(result.language),
-                        result.foil ? core.foil : core.nonFoil,
-                        result.condition.code,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.rowSubtitle.copyWith(fontSize: 14),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: AppSpacing.s),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  const SizedBox(height: AppSpacing.s),
-                  Text(price?.format() ?? '—', style: AppTextStyles.amount),
-                  Text(core.trend, style: AppTextStyles.caption),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.l),
-          Row(
-            children: [
-              SizedBox(
-                width: 120,
-                child: SecondaryButton(
-                  key: const ValueKey('scan-fix'),
-                  label: l10n.scannerFix,
-                  onPressed: busy ? null : onFix,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.s),
-              Expanded(
-                child: PrimaryButton(
-                  key: const ValueKey('scan-confirm'),
-                  label: l10n.scannerConfirm,
-                  icon: Icons.check,
-                  loading: busy,
-                  onPressed: onConfirm,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// Una riga dei pannelli a lista: carta e prezzo (se già noto).
 typedef ScanPanelRow = ({CardPrint cardPrint, Money? price});
 
-/// Righe da carte aggiunte in Raffica/Lotto.
+/// Righe dalle carte aggiunte in questa sessione.
 List<ScanPanelRow> rowsOfEntries(List<ScannedEntry> entries) => [
   for (final e in entries) (cardPrint: e.cardPrint, price: e.price),
 ];
 
-/// Singola con più carte riconosciute insieme: elenco, totale e "Rivedi N
-/// carte" (Conferma carta "1 di N") o Annulla.
-class ScanGroupSheet extends StatelessWidget {
-  const ScanGroupSheet({
-    super.key,
-    required this.results,
-    required this.total,
-    required this.onDismiss,
-    required this.onReview,
-    this.busy = false,
-  });
-
-  final List<ScanResult> results;
-  final Money total;
-  final VoidCallback onDismiss;
-  final VoidCallback onReview;
-  final bool busy;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = ScannerL10n.of(context);
-    return ScanListPanel(
-      key: const ValueKey('scan-group-sheet'),
-      title: l10n.scannerCardsRecognized(results.length),
-      summary: total.format(),
-      rows: [for (final r in results) (cardPrint: r.cardPrint, price: r.price)],
-      emptyText: '',
-      action: Row(
-        children: [
-          SizedBox(
-            width: 120,
-            child: SecondaryButton(
-              key: const ValueKey('scan-group-dismiss'),
-              label: l10n.scannerGroupDismiss,
-              onPressed: busy ? null : onDismiss,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.s),
-          Expanded(
-            child: PrimaryButton(
-              key: const ValueKey('scan-group-review'),
-              label: l10n.scannerReviewCards(results.length),
-              loading: busy,
-              onPressed: onReview,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Raffica ("In coda") e Lotto: intestazione con conteggio e totale, ultime
-/// carte aggiunte e azione opzionale (mockup p. 3).
+/// Carte della sessione (da confermare o aggiunte): intestazione con
+/// conteggio e totale, ultime carte e azione opzionale (mockup p. 3).
+/// Con [onRowTap] le righe si toccano (indice in [rows]).
 class ScanListPanel extends StatelessWidget {
   const ScanListPanel({
     super.key,
     required this.title,
     required this.summary,
     required this.rows,
-    required this.emptyText,
+    this.emptyText = '',
     this.action,
+    this.onRowTap,
     this.visibleRows = 3,
   });
 
@@ -217,13 +62,13 @@ class ScanListPanel extends StatelessWidget {
   final List<ScanPanelRow> rows;
   final String emptyText;
   final Widget? action;
+  final ValueChanged<int>? onRowTap;
   final int visibleRows;
 
   @override
   Widget build(BuildContext context) {
-    final shown = rows.length <= visibleRows
-        ? rows
-        : rows.sublist(rows.length - visibleRows);
+    final first = rows.length <= visibleRows ? 0 : rows.length - visibleRows;
+    final shown = rows.sublist(first);
     return ScannerBottomPanel(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -252,7 +97,12 @@ class ScanListPanel extends StatelessWidget {
             )
           else
             for (var i = 0; i < shown.length; i++)
-              _EntryRow(entry: shown[i], divider: i < shown.length - 1),
+              _EntryRow(
+                key: ValueKey('scan-row-${first + i}'),
+                entry: shown[i],
+                divider: i < shown.length - 1,
+                onTap: onRowTap == null ? null : () => onRowTap!(first + i),
+              ),
           if (action != null) ...[
             const SizedBox(height: AppSpacing.l),
             action!,
@@ -264,10 +114,16 @@ class ScanListPanel extends StatelessWidget {
 }
 
 class _EntryRow extends StatelessWidget {
-  const _EntryRow({required this.entry, required this.divider});
+  const _EntryRow({
+    super.key,
+    required this.entry,
+    required this.divider,
+    this.onTap,
+  });
 
   final ScanPanelRow entry;
   final bool divider;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -275,6 +131,7 @@ class _EntryRow extends StatelessWidget {
     return AppListRow(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.m),
       divider: divider,
+      onTap: onTap,
       leading: CardThumbnail(cardPrint: card, width: 22),
       title: card.oracleName,
       trailing: Row(
@@ -363,6 +220,166 @@ class ScannerStatusLabel extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Opzioni rapide dello scanner, sotto l'inquadratura (a portata di
+/// pollice): "Conferma" on/off e la destinazione "Da vendere" / "Lotto
+/// bulk". Un tocco cambia l'opzione; si rimpicciolisce sugli schermi
+/// stretti invece di andare a capo.
+class ScannerQuickOptions extends StatelessWidget {
+  const ScannerQuickOptions({
+    super.key,
+    required this.options,
+    required this.onConfirmChanged,
+    required this.onDestinationChanged,
+  });
+
+  final ScannerOptions options;
+  final ValueChanged<bool> onConfirmChanged;
+  final ValueChanged<ScanDestination> onDestinationChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = ScannerL10n.of(context);
+    return Semantics(
+      container: true,
+      label: l10n.scannerQuickOptions,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _ConfirmToggle(
+              on: options.confirmCards,
+              onChanged: onConfirmChanged,
+            ),
+            const SizedBox(width: AppSpacing.s),
+            AppSegmentedControl<ScanDestination>(
+              key: const ValueKey('scan-destination'),
+              height: 46,
+              pill: true,
+              expanded: false,
+              segments: [
+                AppSegment(
+                  value: ScanDestination.toSell,
+                  label: l10n.scannerDestinationToSell,
+                ),
+                AppSegment(
+                  value: ScanDestination.bulk,
+                  label: l10n.scannerDestinationBulk,
+                ),
+              ],
+              selected: options.destination,
+              onChanged: onDestinationChanged,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Interruttore "Conferma" a pillola: giallo con la spunta quando è
+/// attivo.
+class _ConfirmToggle extends StatelessWidget {
+  const _ConfirmToggle({required this.on, required this.onChanged});
+
+  final bool on;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = ScannerL10n.of(context);
+    final color = on ? AppColors.textOnAccent : AppColors.textPrimary;
+    return Tooltip(
+      message: on ? l10n.scannerConfirmCardsOn : l10n.scannerConfirmCardsOff,
+      child: Semantics(
+        button: true,
+        toggled: on,
+        child: Material(
+          key: const ValueKey('scan-option-confirm'),
+          color: on ? AppColors.accent : AppColors.surface,
+          shape: const StadiumBorder(),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: () => onChanged(!on),
+            child: Container(
+              height: 46,
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    on ? Icons.check_circle : Icons.radio_button_unchecked,
+                    size: 20,
+                    color: color,
+                  ),
+                  const SizedBox(width: AppSpacing.s),
+                  Text(
+                    l10n.scannerConfirmCards,
+                    style: AppTextStyles.label.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: color,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Messaggio breve dopo un'aggiunta ("Lightning Bolt aggiunta") con
+/// Annulla, al posto dell'etichetta di stato: non copre l'inquadratura né
+/// i pannelli e sparisce da solo.
+class ScanFeedbackBar extends StatelessWidget {
+  const ScanFeedbackBar({super.key, required this.text, required this.onUndo});
+
+  final String text;
+  final VoidCallback? onUndo;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = ScannerL10n.of(context);
+    return Container(
+      height: 40,
+      padding: const EdgeInsets.only(left: AppSpacing.l, right: AppSpacing.xs),
+      decoration: const BoxDecoration(
+        color: AppColors.surfaceRaised,
+        borderRadius: AppRadius.pillAll,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.check, size: 18, color: AppColors.accent),
+          const SizedBox(width: AppSpacing.s),
+          Flexible(
+            child: Text(
+              text,
+              key: const ValueKey('scan-feedback'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.label.copyWith(
+                color: AppColors.accent,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          TextButton(
+            key: const ValueKey('scan-undo'),
+            onPressed: onUndo,
+            child: Text(
+              l10n.scannerUndo,
+              style: AppTextStyles.label.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
