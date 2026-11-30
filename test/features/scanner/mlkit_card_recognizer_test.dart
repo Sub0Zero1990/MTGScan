@@ -719,8 +719,12 @@ void main() {
     late List<RecognizedCard> got;
 
     /// [n] frame (uno ogni 400 ms) con [frame] letto in ogni rotazione.
-    Future<void> run(OcrFrame frame, {int n = 8}) async {
-      catalog = _LookupCountingCatalog();
+    Future<void> run(
+      OcrFrame frame, {
+      int n = 8,
+      _LookupCountingCatalog? using,
+    }) async {
+      catalog = using ?? _LookupCountingCatalog();
       reader.frames = (_) => frame;
       r = MlKitCardRecognizer(
         catalog: catalog,
@@ -790,6 +794,18 @@ void main() {
       expect(got.single.best, DemoData.rhysticStudy);
       expect(catalog.queries, isEmpty);
       expect(catalog.localChecks.toSet(), {'Rhystic Study'});
+      expect(catalog.remote, everyElement(startsWith('prints(Rhystic Study')));
+    });
+
+    test('titolo verificato in locale ma nessuna stampa (catalogo '
+        'offline): nessun evento, nessuna ricerca fuzzy', () async {
+      await run(
+        grid1(m15Card(title: 'Rhystic Study')),
+        using: _NoPrintsCatalog(),
+      );
+      expect(catalog.localChecks, contains('Rhystic Study'));
+      expect(got, isEmpty);
+      expect(catalog.queries, isEmpty);
       expect(catalog.remote, everyElement(startsWith('prints(Rhystic Study')));
     });
 
@@ -1009,4 +1025,17 @@ void main() {
       },
     );
   });
+}
+
+/// Nessuna stampa per nome (catalogo offline): l'indice locale dei nomi
+/// risponde lo stesso.
+class _NoPrintsCatalog extends _LookupCountingCatalog {
+  @override
+  Future<List<CardPrint>> printsOfName(
+    String name, {
+    CardLanguage? language,
+  }) async {
+    remote.add('prints($name)');
+    return const [];
+  }
 }
