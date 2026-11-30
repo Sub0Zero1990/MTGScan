@@ -23,14 +23,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('Scanner – carte da confermare (mockup p. 3)', (tester) async {
+  Future<FakeInventoryRepository> scanFour(WidgetTester tester) async {
+    final inventory = emptyInventory();
     usePhoneSurface(tester);
     await pumpScannerApp(
       tester,
       initialLocation: AppRoutes.scan(),
       overrides: [
         recognizerOverride(recognizer),
-        inventoryRepositoryProvider.overrideWithValue(emptyInventory()),
+        inventoryRepositoryProvider.overrideWithValue(inventory),
       ],
     );
     for (final p in [
@@ -41,34 +42,29 @@ void main() {
     ]) {
       await emit(tester, p);
     }
+    return inventory;
+  }
+
+  testWidgets('Scanner – carte scansionate (pulsante)', (tester) async {
+    await scanFour(tester);
     await expectLater(
       find.byType(ScannerScreen),
-      matchesGoldenFile('goldens/scanner_confirm_queue.png'),
+      matchesGoldenFile('goldens/scanner_scanned.png'),
     );
   });
 
-  testWidgets('Scanner – senza conferma, nel lotto bulk', (tester) async {
-    usePhoneSurface(tester);
-    await pumpScannerApp(
-      tester,
-      initialLocation: AppRoutes.scan(),
-      overrides: [
-        recognizerOverride(recognizer),
-        inventoryRepositoryProvider.overrideWithValue(emptyInventory()),
-      ],
-    );
-    await tester.tap(find.byKey(const ValueKey('scan-option-confirm')));
-    await tester.tap(find.text('Lotto bulk'));
+  testWidgets('Scanner – lista delle carte scansionate', (tester) async {
+    final inventory = await scanFour(tester);
+    await tester.pump(ScannerScreen.feedbackDuration);
     await tester.pumpAndSettle();
-    recognizer.emitAll([
-      DemoData.shock,
-      DemoData.grizzlyBears,
-      DemoData.lavaSpike,
-    ]);
+    await tester.tap(find.byKey(const ValueKey('scan-list-button')));
+    await tester.pumpAndSettle();
+    // Una carta già confermata (es. con lo swipe a destra).
+    await inventory.setStatus(1, ItemStatus.toSell);
     await tester.pumpAndSettle();
     await expectLater(
-      find.byType(ScannerScreen),
-      matchesGoldenFile('goldens/scanner_direct_bulk.png'),
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/scanner_list_sheet.png'),
     );
   });
 
