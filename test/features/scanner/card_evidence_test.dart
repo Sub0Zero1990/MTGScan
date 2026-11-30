@@ -189,6 +189,100 @@ void main() {
       });
     });
 
+    group('cornici e carte particolari', () {
+      OcrFrame one(List<PrintedLine> lines, {double angle = 0}) => scene([
+        PlacedCard(lines, origin: const OcrPoint(300, 300), angle: angle),
+      ]);
+
+      test('cornice antica (Alpha–Quarta): niente riga collezionista, '
+          '"Summon Elves" → solo titolo', () {
+        final frame = one([
+          const PrintedLine('Llanowar Elves', 6, 5, 3),
+          const PrintedLine('G', 54, 5, 3, width: 3),
+          const PrintedLine('Summon Elves', 6, 52.5, 2.6),
+          const PrintedLine('Tap to add G to your mana pool.', 7, 58, 2.3),
+          const PrintedLine('This tap may be played as an', 7, 61, 2.3),
+          const PrintedLine('interrupt.', 7, 64, 2.3),
+          const PrintedLine('1/1', 54, 80, 2.4, width: 4.5),
+          const PrintedLine('Illus. Anson Maddocks', 6, 83.5, 1.6),
+        ]);
+        expect(_byTitle(frame), {'Llanowar Elves': CardEvidence.title});
+      });
+
+      test('cornice 8th–M14: solo la frazione accanto al copyright → '
+          'struttura', () {
+        final frame = one([
+          const PrintedLine('Sol Ring', 5.5, 4.7, 3),
+          const PrintedLine('1', 54, 4.6, 3, width: 3),
+          const PrintedLine('Artifact', 5.5, 49.6, 2.6),
+          const PrintedLine('{T}: Add {C}{C}.', 6, 55, 2.3),
+          const PrintedLine('Illus. Mike Bierek', 3.8, 82.4, 1.6),
+          const PrintedLine('™ & © 2010 Wizards 274/280', 3.8, 84.3, 1.6),
+        ]);
+        expect(_byTitle(frame), {'Sol Ring': CardEvidence.structure});
+      });
+
+      test('terra base full-art: riga del tipo in basso, set + numero', () {
+        final lines = [
+          const PrintedLine('Forest', 5.5, 4.7, 3),
+          const PrintedLine('Basic Land — Forest', 5.5, 76, 2.6),
+          const PrintedLine('276/271 L', 3.8, 82.4, 1.6),
+          const PrintedLine('WOT • EN Alayna Danner', 3.8, 84.3, 1.6),
+        ];
+        expect(_byTitle(one(lines)), {'Forest': CardEvidence.collector});
+        expect(_byTitle(one(lines), isKnownSet: _noSets), {
+          'Forest': CardEvidence.structure,
+        });
+      });
+
+      test('avventura, retro di una bifronte, stella dei foil', () {
+        final adventure = one(
+          m15Card(
+            title: 'Bonecrusher Giant',
+            mana: '2R',
+            type: 'Creature — Giant',
+            rules: const [
+              'Stomp 1R',
+              'Instant — Adventure',
+              'Damage can\'t be prevented this turn.',
+            ],
+            numberLine: '115/269 R',
+            setLine: 'WOT • EN',
+          ),
+        );
+        expect(_byTitle(adventure, isKnownSet: _noSets), {
+          'Bonecrusher Giant': CardEvidence.structure,
+        });
+        final back = one(
+          m15Card(
+            title: 'Insectile Aberration',
+            mana: '',
+            type: 'Creature — Human Insect',
+            rules: const ['Flying'],
+            pt: '3/2',
+            numberLine: '051/271 C',
+            setLine: 'RNA ★ EN',
+          ),
+          angle: 180,
+        );
+        final (r, e) = _assess(back).single;
+        expect(e, CardEvidence.collector);
+        expect(r.foilHint, isTrue);
+      });
+
+      test('carta italiana con il solo titolo leggibile (bustina lucida '
+          'sulla riga collezionista)', () {
+        final frame = one([
+          const PrintedLine('Fulmine', 5.5, 4.7, 3),
+          const PrintedLine('R', 54, 4.6, 3, width: 3),
+          const PrintedLine('Istantaneo', 5.5, 49.6, 2.6),
+          const PrintedLine('Fulmine infligge 3 danni a un', 5.5, 54.6, 2.3),
+          const PrintedLine('qualsiasi bersaglio.', 5.5, 57.7, 2.3),
+        ]);
+        expect(_byTitle(frame), {'Fulmine': CardEvidence.title});
+      });
+    });
+
     test('carta giapponese: lingua e set+numero letti, titolo ignorato', () {
       final readings = _assess(japaneseCard());
       final (r, e) = readings.single;
