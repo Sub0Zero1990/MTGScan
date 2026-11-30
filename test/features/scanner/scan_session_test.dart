@@ -149,6 +149,90 @@ void main() {
     });
   });
 
+  group('Annulla e coda: casi limite', () {
+    test('Annulla toccato due volte: toglie una copia sola', () async {
+      await inventory.addItem(
+        InventoryItemDraft(
+          cardPrint: DemoData.shock,
+          language: DemoData.shock.lang,
+          condition: Condition.defaultScanned,
+          status: ItemStatus.pendingConfirm,
+          quantity: 2,
+        ),
+      );
+      await session.onRecognized(rec(DemoData.shock));
+      expect(inventory.items.single.quantity, 3);
+      final entry = session.feedback!;
+      await Future.wait([session.undo(entry), session.undo(entry)]);
+      expect(inventory.items.single.quantity, 2);
+      expect(session.queue, isEmpty);
+      // E dopo: la voce non c'è più, un altro Annulla non fa niente.
+      await session.undo(entry);
+      expect(inventory.items.single.quantity, 2);
+    });
+
+    test(
+      'Annulla di una carta già confermata (uscita dalla coda): niente',
+      () async {
+        await session.onRecognized(rec(DemoData.shock));
+        final entry = session.feedback!;
+        await inventory.setStatus(entry.itemId, ItemStatus.toSell);
+        await session.refreshQueue();
+        await session.undo(entry);
+        expect(inventory.items.single.quantity, 1);
+        expect(inventory.items.single.status, ItemStatus.toSell);
+      },
+    );
+
+    test('Annulla con la conferma: toglie la riga da confermare e la voce '
+        'della coda (la riga sparisce a 0 copie)', () async {
+      await session.onRecognized(rec(DemoData.rhysticStudy));
+      await session.onRecognized(rec(DemoData.shock));
+      await session.undo(session.feedback!);
+      expect(session.queue.single.cardPrint, DemoData.rhysticStudy);
+      expect(inventory.items.single.cardPrint, DemoData.rhysticStudy);
+      expect(session.queueItemIds, [inventory.items.single.id]);
+    });
+
+    test('Annulla non riuscito: la voce resta (si può riprovare)', () async {
+      final failing = _FailAdjustInventory(clock: () => DemoData.now);
+      final s = ScanSession(
+        inventory: failing,
+        prices: FakePriceService(clock: () => DemoData.now),
+        settings: settings,
+      );
+      addTearDown(s.dispose);
+      await s.onRecognized(rec(DemoData.shock));
+      final entry = s.feedback!;
+      await expectLater(s.undo(entry), throwsStateError);
+      expect(s.queue, hasLength(1));
+      failing.fail = false;
+      await s.undo(entry);
+      expect(s.queue, isEmpty);
+      expect(failing.items, isEmpty);
+    });
+
+    test('refreshQueue non perde le carte aggiunte mentre controlla', () async {
+      final slow = _SlowGetInventory(clock: () => DemoData.now);
+      final s = ScanSession(
+        inventory: slow,
+        prices: FakePriceService(clock: () => DemoData.now),
+        settings: settings,
+      );
+      addTearDown(s.dispose);
+      await s.onRecognized(rec(DemoData.rhysticStudy));
+      slow.gate = Completer<void>();
+      final refresh = s.refreshQueue();
+      await s.onRecognized(rec(DemoData.shock));
+      slow.gate!.complete();
+      await refresh;
+      expect(s.queue.map((e) => e.cardPrint), [
+        DemoData.rhysticStudy,
+        DemoData.shock,
+      ]);
+    });
+  });
+
   group('senza conferma', () {
     setUp(() => session.setConfirmCards(confirm: false));
 
@@ -371,5 +455,31 @@ class _FailOnceInventory extends FakeInventoryRepository {
   Future<InventoryItem> addItem(InventoryItemDraft draft) {
     if (++_calls == 1) throw StateError('db');
     return super.addItem(draft);
+  }
+}
+
+/// `adjustQuantity` fallisce finché [fail] è vero.
+class _FailAdjustInventory extends FakeInventoryRepository {
+  _FailAdjustInventory({super.clock}) : super(items: const []);
+
+  bool fail = true;
+
+  @override
+  Future<void> adjustQuantity(int id, int delta) {
+    if (fail) throw StateError('db');
+    return super.adjustQuantity(id, delta);
+  }
+}
+
+/// `getItem` aspetta [gate] (se c'è).
+class _SlowGetInventory extends FakeInventoryRepository {
+  _SlowGetInventory({super.clock}) : super(items: const []);
+
+  Completer<void>? gate;
+
+  @override
+  Future<InventoryItem?> getItem(int id) async {
+    await gate?.future;
+    return super.getItem(id);
   }
 }

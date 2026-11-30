@@ -82,6 +82,9 @@ class ScanSession extends ChangeNotifier {
   final List<ScannedEntry> _added = [];
   ScannedEntry? _feedback;
   int _nextEntryId = 0;
+
+  /// Voci con un Annulla in corso.
+  final Set<int> _undoing = {};
   bool _lastUnrecognized = false;
   Future<void> _work = Future.value();
   bool _disposed = false;
@@ -229,8 +232,20 @@ class ScanSession extends ChangeNotifier {
   /// Annulla l'aggiunta di [entry]: toglie quella copia dall'inventario
   /// (`adjustQuantity(-1)`: la riga sparisce se era l'unica, una riga
   /// identica già presente perde solo la copia aggiunta).
+  ///
+  /// Una volta sola per voce (doppio tocco su Annulla) e solo per le voci
+  /// ancora della sessione: una carta già confermata (uscita dalla coda)
+  /// non si tocca. Se l'inventario dà errore la voce resta.
   Future<void> undo(ScannedEntry entry) async {
-    await _inventory.adjustQuantity(entry.itemId, -1);
+    final present =
+        _queue.any((e) => e.id == entry.id) ||
+        _added.any((e) => e.id == entry.id);
+    if (!present || !_undoing.add(entry.id)) return;
+    try {
+      await _inventory.adjustQuantity(entry.itemId, -1);
+    } finally {
+      _undoing.remove(entry.id);
+    }
     _queue.removeWhere((e) => e.id == entry.id);
     _added.removeWhere((e) => e.id == entry.id);
     if (_feedback?.id == entry.id) _feedback = null;
@@ -246,17 +261,18 @@ class ScanSession extends ChangeNotifier {
 
   /// Dopo Conferma carta: toglie dalla coda le righe già confermate (non
   /// più `pendingConfirm`) o eliminate.
+  ///
+  /// Le carte aggiunte alla coda mentre controlla (la fotocamera è già
+  /// ripartita) restano.
   Future<void> refreshQueue() async {
-    final keep = <ScannedEntry>[];
-    for (final e in _queue) {
+    final gone = <int>{};
+    for (final e in [..._queue]) {
       final item = await _inventory.getItem(e.itemId);
-      if (item != null && item.status == ItemStatus.pendingConfirm) {
-        keep.add(e);
+      if (item == null || item.status != ItemStatus.pendingConfirm) {
+        gone.add(e.id);
       }
     }
-    _queue
-      ..clear()
-      ..addAll(keep);
+    _queue.removeWhere((e) => gone.contains(e.id));
     final feedback = _feedback;
     if (feedback != null &&
         feedback.status == ItemStatus.pendingConfirm &&
