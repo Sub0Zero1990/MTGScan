@@ -1,10 +1,15 @@
 import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mtg_scanner/app.dart';
 import 'package:mtg_scanner/core/contracts/contracts.dart';
 import 'package:mtg_scanner/core/di/providers.dart';
+import 'package:mtg_scanner/core/domain/domain.dart';
+import 'package:mtg_scanner/core/router/app_router.dart';
 import 'package:mtg_scanner/core/router/routes.dart';
 import 'package:mtg_scanner/core/widgets/widgets.dart';
+import 'package:mtg_scanner/features/inventory/application/quick_confirm_settings.dart';
 import 'package:mtg_scanner/features/pricing/data/cardmarket_price_guide_client.dart';
 import 'package:mtg_scanner/features/pricing/data/pricing_settings.dart';
 
@@ -48,6 +53,8 @@ void main() {
       const ValueKey('settings-mobile-data-switch'),
     );
     expect(tester.widget<Switch>(switchFinder).value, isFalse);
+    await tester.ensureVisible(switchFinder);
+    await tester.pumpAndSettle();
     await tester.tap(switchFinder);
     await tester.pumpAndSettle();
     expect(
@@ -55,6 +62,84 @@ void main() {
       'true',
     );
     expect(tester.widget<Switch>(switchFinder).value, isTrue);
+  });
+
+  testWidgets('conferma rapida: Da vendere di default, scelta salvata e '
+      'usata dallo swipe dell\'Inventario', (tester) async {
+    usePhoneSurface(tester);
+    final settings = FakeSettingsStore();
+    final inventory = FakeInventoryRepository(
+      items: [
+        InventoryItem(
+          id: 1,
+          cardPrint: DemoData.rhysticStudy,
+          language: CardLanguage.en,
+          status: ItemStatus.pendingConfirm,
+          addedAt: DemoData.now,
+        ),
+      ],
+      clock: () => DemoData.now,
+    );
+    await pumpTestApp(
+      tester,
+      initialLocation: AppRoutes.settings,
+      overrides: [
+        settingsStoreProvider.overrideWithValue(settings),
+        inventoryRepositoryProvider.overrideWithValue(inventory),
+      ],
+    );
+    expect(find.text('Swipe a destra / conferma rapida'), findsOneWidget);
+    final choice = find.byKey(const ValueKey('settings-quick-confirm-choice'));
+    AppSegmentedControl<ItemStatus> control() =>
+        tester.widget<AppSegmentedControl<ItemStatus>>(choice);
+    expect(control().selected, ItemStatus.toSell);
+    expect(control().segments.map((s) => s.label), ['Da vendere', 'Da tenere']);
+
+    await tester.tap(
+      find.descendant(of: choice, matching: find.text('Da tenere')),
+    );
+    await tester.pumpAndSettle();
+    expect(control().selected, ItemStatus.toKeep);
+    expect(
+      await settings.getString(QuickConfirmSettings.key),
+      ItemStatus.toKeep.name,
+    );
+
+    // Lo swipe a destra dell'Inventario usa la scelta.
+    final router = ProviderScope.containerOf(
+      tester.element(find.byType(MtgScannerApp)),
+    ).read(appRouterProvider);
+    router.go(AppRoutes.inventory);
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byKey(const ValueKey('swipe-1')),
+      const Offset(300, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(inventory.items.single.status, ItemStatus.toKeep);
+  });
+
+  testWidgets('conferma rapida: la scelta salvata si rilegge all\'apertura', (
+    tester,
+  ) async {
+    usePhoneSurface(tester);
+    await pumpTestApp(
+      tester,
+      initialLocation: AppRoutes.settings,
+      overrides: [
+        settingsStoreProvider.overrideWithValue(
+          FakeSettingsStore({QuickConfirmSettings.key: 'toKeep'}),
+        ),
+      ],
+    );
+    expect(
+      tester
+          .widget<AppSegmentedControl<ItemStatus>>(
+            find.byKey(const ValueKey('settings-quick-confirm-choice')),
+          )
+          .selected,
+      ItemStatus.toKeep,
+    );
   });
 
   testWidgets('data dell\'ultimo aggiornamento del listino', (tester) async {
@@ -139,6 +224,10 @@ void main() {
       find.byKey(const ValueKey('settings-mobile-data')),
       200,
     );
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('settings-price-guide-refresh')),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(
       find.byKey(const ValueKey('settings-price-guide-refresh')),
     );

@@ -267,6 +267,18 @@ abstract class SettingsL10n {
   /// In it, this message translates to:
   /// **'Il listino (circa 27 MB) si aggiorna da solo una volta al giorno, di norma solo con il Wi-Fi.'**
   String get settingsMobileDataHint;
+
+  /// No description provided for @settingsQuickConfirm.
+  ///
+  /// In it, this message translates to:
+  /// **'Swipe a destra / conferma rapida'**
+  String get settingsQuickConfirm;
+
+  /// No description provided for @settingsQuickConfirmHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Dove vanno le carte da confermare con lo swipe a destra e con «Conferma tutte» dello scanner.'**
+  String get settingsQuickConfirmHint;
 }
 
 class _SettingsL10nDelegate extends LocalizationsDelegate<SettingsL10n> {
