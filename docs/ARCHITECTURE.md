@@ -295,7 +295,8 @@ descrive i comportamenti che il reale deve replicare.
     ricollegati alla nuova riga. Le vendite (`sale_events`, `SET NULL`)
     restano senza riga.
   - Ogni Annulla vale una volta sola e non dipende dalla schermata (il
-    messaggio segue la schermata visibile).
+    messaggio segue la schermata visibile e sparisce dopo 6 secondi; con
+    TalkBack resta finché non viene chiuso).
 - **Conferma carta (B).** Conferma → `updateItem(item.copyWith(...,
   status: toSell|toKeep|bulk))` (fa merge e restituisce la riga); per le
   `pendingConfirm` la scelta iniziale di "Cosa ne fai" è lo stato della

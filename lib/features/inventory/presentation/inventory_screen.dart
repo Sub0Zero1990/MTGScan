@@ -281,7 +281,9 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
       InventoryTab.toSell => l10n.inventoryFilterToSell,
       InventoryTab.toKeep => l10n.inventoryFilterToKeep,
       InventoryTab.inDeck => l10n.inventoryFilterInDeck,
-      InventoryTab.pending => l10n.inventoryFilterAll,
+      InventoryTab.pending => context.l10n.itemStatus(
+        ItemStatus.pendingConfirm,
+      ),
     };
     final pendingCount = stats?.count(ItemStatus.pendingConfirm) ?? 0;
     final pendingFilter = filter.tab == InventoryTab.pending;
