@@ -78,7 +78,8 @@ conversione v1→v2 andrà scritta insieme alla v2.
 2. `AppChip` compatto — **fatto**: `dense`, `padding`, `height`;
    rimosso `CompactChip`.
 3. `AppSegmentedControl` a pillola — **fatto**: `pill: true`, usato dal
-   selettore Singola/Raffica/Lotto.
+   selettore della destinazione nelle opzioni rapide dello scanner (le tre
+   modalità sono state sostituite da una sola con #15).
 4. Recognizer nei test — **fatto**: `baseTestOverrides()` usa
    `FakeCardRecognizer`; `cameraPermissionProvider` non è tra i fake.
 

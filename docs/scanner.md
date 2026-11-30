@@ -1,7 +1,9 @@
 # Scanner (WP-B)
 
-Riconoscimento delle carte con la fotocamera, modalità Singola / Raffica /
-Lotto e schermata Conferma carta. Flussi: `docs/ARCHITECTURE.md` §4.2.
+Riconoscimento delle carte con la fotocamera (una sola modalità, con le
+opzioni rapide "Conferma le carte" e "Da vendere / Lotto bulk"), solo per
+le carte vere, e schermata Conferma carta. Flussi: `docs/ARCHITECTURE.md`
+§4.2.
 
 ## Struttura
 
@@ -11,13 +13,16 @@ lib/features/scanner/
     ocr_frame.dart             righe OCR in puro Dart (testo, rettangolo, angoli, angolo)
     card_clusterer.dart        CardClusterer: righe del frame → una lista di righe per carta
     ocr_parser.dart            OcrParser: titolo, riga collezionista, lingua, foil (una carta)
+    card_evidence.dart         CardEvidenceGate: è una carta vera? (prima di ogni ricerca)
+    title_verifier.dart        LocalTitleVerifier: titoli senza struttura → indice locale dei nomi
     scan_stabilizer.dart       ScanStabilizer: più carte insieme, frame concordi, blocco, copie
     orientation_scheduler.dart rotazione di prova dei frame (carte di traverso/capovolte)
     recognizer_health.dart     RecognizerHealthMonitor: avviso per OCR/fotocamera guasti
     card_resolver.dart         CardResolver: CatalogRepository → stampe candidate (cache, prefetch)
     camera_card_recognizer.dart  CardRecognizer con anteprima vera (interfaccia)
     camera_permission.dart     CameraPermissionService (interfaccia)
-    scan_session.dart          stato di una sessione scanner (Singola/Raffica/Lotto)
+    scanner_options.dart       ScannerOptions (Conferma, destinazione) + ScannerOptionsStore
+    scan_session.dart          stato di una sessione scanner (coda, aggiunte, Annulla)
     confirm_session.dart       logica di Conferma carta ("x di N")
   data/
     mlkit_card_recognizer.dart MlKitCardRecognizer (pipeline, throttling, log dei tempi)
@@ -37,13 +42,15 @@ fotocamera 1080p NV21 ──(wantsFrame: un frame alla volta)──▶ InputImag
   ──▶ rotazione di prova (+0/+90/+270/+180, OrientationScheduler)
   ──▶ ML Kit Text Recognition (latino, frame intero) ──▶ OcrFrame (righe con angoli)
   ──▶ CardClusterer ──▶ una OcrFrame per carta, in coordinate della carta
-  ──▶ OcrParser (per carta) ──▶ OcrReading[]  ──▶ CardResolver.prefetch (subito*)
-  ──▶ ScanStabilizer.addFrame ──▶ letture accettate
+  ──▶ OcrParser (per carta) ──▶ OcrReading[]
+  ──▶ CardEvidenceGate (+ indice locale per i soli titoli) ──▶ solo carte vere
+  ──▶ CardResolver.prefetch (subito*) ──▶ ScanStabilizer.addFrame ──▶ letture accettate
   ──▶ CardResolver.resolve (in parallelo, già in cache) ──▶ RecognizedCard, una per evento
 ```
 
-\* con set + numero subito; con il solo titolo dal secondo frame che legge
-lo stesso titolo (vedi Velocità).
+\* con set + numero subito; con il titolo verificato sull'indice locale
+subito (solo le stampe di quel nome); con la struttura della carta ma il
+solo titolo dal secondo frame che legge lo stesso titolo (vedi Velocità).
 
 Lo scanner decide l'anteprima dal tipo del recognizer: con un
 `CameraCardRecognizer` (ML Kit) mostra la fotocamera e chiede il permesso;
@@ -101,14 +108,71 @@ testo estraneo più grande vicino e nessuna carta misurata nel frame (il
 testo estraneo può essere preso per titolo); righe che ML Kit fonde tra due
 carte affiancate (succede solo con spazi tra le carte di pochi mm).
 
+### Solo carte vere (`CardEvidenceGate`)
+
+Prima di qualunque ricerca nel catalogo e prima dello stabilizzatore ogni
+carta trovata dal clusterer passa da `CardEvidenceGate`, che decide quanto
+è sicuro che sia una carta Magic (`CardEvidence`). Coordinate: quelle della
+carta (mm dall'inizio del titolo) e `h` = altezza della riga del titolo.
+
+| Prova | Regola | Cosa succede |
+|---|---|---|
+| — (pedina/emblema) | una riga del tipo che inizia con `Token`/`Emblem` (`Pedina`, `Emblema`, `Spielstein`, `Jeton`, `Emblème`, `Ficha`) seguita da un tipo o da `—` | nessuna ricerca, nessun evento: non sono carte da collezione e la loro riga collezionista porterebbe a un'altra carta del set |
+| `collector` | set **esistente** nell'elenco dei set (anche con le confusioni OCR `0`/`O`, `1`/`I`, `5`/`S`…) + numero `1`–`9999` (+ lettera) + lingua (`SET • LINGUA`) | ricerca per set+numero (e per nome se il titolo non torna); se non si trova → "non riconosciuta" |
+| `structure` | titolo + gruppo collezionista abbinati dal clusterer (~78 mm, allineati, stessa direzione e scala) + **riga del tipo** 9–28 `h` sotto il titolo, alta 0,45–1,25 `h`, allineata a sinistra (una parola di tipo in EN/IT/DE/FR/ES/PT, o `Tipo — Sottotipo`; mai cifre né punto finale, al più 7 parole); titolo alto 1,5–6 mm; al più una riga nella zona dell'illustrazione | come sopra (anche la ricerca fuzzy di Scryfall se il nome non è nell'indice locale) |
+| `title` | solo un titolo con la forma del titolo di una carta: riga ≤ 40 caratteri, la più alta della carta (nessuna riga > 1,2 `h`), **nessuna riga** nella zona dell'illustrazione (da sotto il titolo a 9 `h`) e testo più piccolo (≤ 0,95 `h`) tra 9 e 30 `h` sotto | solo se l'indice **locale** dei nomi ha un match sicuro (`CatalogRepository.localCardName`, mai rete); poi solo le stampe di quel nome; se non si trova nessuna stampa non viene emessa |
+| `none` | tutto il resto | niente: nessuna ricerca, nessun evento, nessun "non riconosciuta" |
+
+- Il titolo da verificare passa da `LocalTitleVerifier`: sincrono per la
+  pipeline (il primo frame avvia il controllo, il frame successivo lo trova
+  pronto), al più 4 controlli insieme, i titoli sconosciuti si ricontrollano
+  dopo 2 s (l'indice locale potrebbe non essere ancora in memoria: in quel
+  caso `localCardName` restituisce `null` e lo carica in background, senza
+  mai chiedere il titolo a Scryfall).
+- L'elenco dei set lo carica `warmUp` all'avvio; finché non c'è
+  `collector` non vale (le carte con titolo, tipo e riga collezionista
+  passano con `structure`); se il catalogo restituisce un elenco vuoto si
+  riprova dopo 30 s.
+- Le carte accettate dallo stabilizzatore si cercano come carte vere se la
+  lettura fusa ha set esistente + numero o un titolo visto con la
+  struttura; altrimenti solo con il nome verificato.
+- Testo senza posizioni (solo test e demo): titolo, poi la riga del tipo
+  entro tre righe (+ un numero per `structure`).
+- Lingue non latine (giapponese, coreano, russo, cinese): il riconoscitore
+  latino legge solo la riga collezionista (`WOT • JP`): la carta si
+  riconosce con set + numero e la lingua letta; il titolo (illeggibile) non
+  fa nessuna ricerca. Senza riga collezionista leggibile non succede
+  niente.
+- Costo: ~0,1 ms per frame con 12 carte e ~100 righe (JIT, PC di
+  sviluppo; test `card_evidence_test.dart`), più i controlli dell'indice
+  locale (in memoria, solo per i titoli con la forma giusta).
+
+Fixture di scritte non-carta (`test/features/scanner/fixtures/
+non_card_scenes.dart`): pagina di un libro su Magic (intestazione con il
+nome di una carta, "creature" e un trattino nel testo, numero di pagina
+`12/345` dove sarebbe la riga collezionista), scatola di cereali, schermo
+del telefono, cartellino del prezzo (`Lightning Bolt` + `CLB 187` +
+prezzo), scatola di bustine e deck box, il riquadro delle regole da solo,
+pedina, emblema, carta giapponese senza riga collezionista: nessuna
+ricerca remota e nessun evento (`mlkit_card_recognizer_test.dart`, con un
+catalogo che conta le richieste); solo il marchio della scatola di cereali
+ha la forma di un titolo e viene scartato dall'indice locale.
+
+Limiti noti: un'intestazione grande con il nome esatto di una carta,
+spazio vuoto sotto e testo piccolo più in basso (es. un poster) passa la
+verifica locale e viene aggiunta; una carta con testo dentro
+l'illustrazione e la sola riga del titolo leggibile aspetta un frame in
+cui quel testo non viene letto; le Saghe e le carte con il testo a
+sinistra dell'illustrazione si riconoscono solo con set + numero.
+
 ### Orientamento (`OrientationScheduler`)
 
 ML Kit legge bene il testo dritto o poco inclinato, male quello di
 traverso o capovolto. Un frame senza carte viene riprovato **nei frame
 successivi** con la rotazione dei metadati aumentata (`0, 90, 0, 270, 0,
 180`: la rotazione dritta un frame sì e uno no, così una carta dritta che
-entra viene letta al più un frame dopo). Una rotazione che trova carte resta
-in uso; con tutte le carte già accettate un frame ogni 4 prova le altre
+entra viene letta al più un frame dopo). Una rotazione che trova carte (con una prova di essere carte: il testo
+attorno non conta) resta in uso; con tutte le carte già accettate un frame ogni 4 prova le altre
 (carte orientate diversamente sul tavolo). Mentre una carta sta per essere
 accettata non si prova niente, ma se qualcosa resta in attesa per più di 12
 frame (testo attorno letto a tratti, carta illeggibile) si riprende a
@@ -153,18 +217,46 @@ titolo simile), non dalla posizione:
 Il recognizer emette **una `RecognizedCard` per carta**, nell'ordine in cui
 le carte sono state viste.
 
-### Modalità
+### Modalità unica e opzioni rapide
 
-- **Raffica** e **Lotto**: ogni carta emessa viene aggiunta
-  (`pendingConfirm` / `bulk`), anche più carte inquadrate insieme.
-- **Singola**: la prima carta apre il bottom sheet (Correggi / Conferma);
-  le carte riconosciute mentre il risultato è in attesa formano un gruppo:
-  con 2 o più carte il pannello mostra "N carte riconosciute", l'elenco, il
-  totale e **Rivedi N carte**, che le salva tutte `pendingConfirm` (in
-  ordine di scansione) e apre Conferma carta "1 di N"; **Annulla** le
-  scarta.
-- Il prezzo arriva dopo la scrittura nell'inventario e non ritarda la carta
-  successiva.
+Una sola modalità: ogni carta emessa (anche più carte inquadrate insieme)
+viene aggiunta subito, una per evento, secondo le **opzioni rapide**
+sotto l'inquadratura (a portata di pollice, un tocco per cambiarle; su
+schermi stretti si rimpiccioliscono invece di andare a capo):
+
+- **Conferma** (pillola gialla con la spunta quando è attiva; tooltip e
+  semantica "Conferma le carte"):
+  - **on** (default): `addItem(pendingConfirm)`; il pannello in basso
+    mostra la coda "N da confermare · Totale", le ultime tre carte e
+    **Rivedi N carte** → Conferma carta "1 di N"; il tocco su una carta
+    della coda apre Conferma carta solo per quella. Al ritorno la coda
+    perde le carte confermate o eliminate;
+  - **off**: `addItem` con la destinazione, senza conferma; il pannello
+    mostra "N carte aggiunte · Totale" e le ultime tre.
+- **Destinazione**: "Da vendere" (`toSell`) o "Lotto bulk" (`bulk`). Con
+  la conferma attiva è la scelta iniziale di "Cosa ne fai" in Conferma
+  carta (Vendi / Tieni / Lotto bulk).
+
+Dopo ogni carta, al posto di "Inquadra una o più carte", un messaggio breve
+("Lightning Bolt aggiunta", "… nel lotto bulk", "… da confermare") con
+**Annulla** (`adjustQuantity(-1)`: toglie solo quella copia, anche se la
+riga era già in inventario); sparisce dopo 4 s o alla carta successiva.
+Non copre l'inquadratura né i pannelli. "Carta non riconosciuta" compare
+solo per una carta con una prova forte (vedi sopra) che il catalogo non
+trova.
+
+Le opzioni sono ricordate nelle impostazioni (`ScannerOptionsStore`:
+`scanner.confirmCards` = `true`/`false`, `scanner.destination` =
+`toSell`/`bulk`). **Migrazione**: se mancano e c'è la vecchia modalità
+`scanner.mode` (`ScanMode.name`), `single`/`burst` → conferma, da vendere;
+`lot` → bulk senza conferma; la vecchia chiave viene cancellata. Nessuna
+versione rilasciata salvava la modalità (era solo il parametro `?mode=`
+della route, ora ignorato): la conversione copre comunque un valore
+salvato. Le carte riconosciute prima della lettura delle opzioni la
+aspettano.
+
+Il prezzo arriva dopo la scrittura nell'inventario e non ritarda la carta
+successiva.
 
 ### Avviso "Riconoscimento del testo non disponibile"
 
@@ -201,7 +293,8 @@ nell'inquadratura e la sua aggiunta, senza perdere precisione.
 | OCR | ML Kit sul frame intero, una rotazione per frame | 100–300 ms per frame (telefono) |
 | Clustering + parser | puro Dart | ~1–5 ms |
 | Stabilizzazione | 2 frame (lettura forte) / 3 frame | 2–3 OCR |
-| Risoluzione | `prefetch` dalla prima lettura con set + numero (solo titolo: dal secondo frame che lo legge, così il testo attorno, letto ogni volta diverso, non fa una ricerca per nome, cioè una fuzzy su Scryfall a 2/s, a ogni frame), cache LRU (set+numero+lingua, titolo, nome), `warmUp` di set e indice dei nomi all'avvio; carte dello stesso frame in parallelo | ~0 ms all'accettazione se il prefetch è finito |
+| Solo carte vere | `CardEvidenceGate` in puro Dart; i soli titoli si verificano sull'indice locale in memoria | ~0,1 ms per frame (12 carte) |
+| Risoluzione | `prefetch` dalla prima lettura con set + numero o con il titolo verificato in locale (con la struttura ma il solo titolo: dal secondo frame che lo legge, così un titolo letto ogni volta diverso non fa una ricerca fuzzy su Scryfall, a 2/s, a ogni frame), cache LRU (set+numero+lingua, titolo, nome), `warmUp` di set e indice dei nomi all'avvio; carte dello stesso frame in parallelo | ~0 ms all'accettazione se il prefetch è finito |
 | Sessione | scrittura in ordine, prezzo dopo | non blocca |
 
 Stima: carta dritta, lettura forte → ~2–3 OCR ≈ 0,3–0,9 s dal primo frame
@@ -266,7 +359,7 @@ fotocamera si apre la chiude appena aperta. Una carta risolta dopo `stop`
 non viene emessa (e lo stabilizzatore la sblocca, così al riavvio si
 riconosce di nuovo). Al riavvio lo stabilizzatore mantiene le carte
 bloccate: le carte rimaste inquadrate (ritorno da Conferma carta o dal
-background) non vengono aggiunte due volte in Raffica/Lotto.
+background) non vengono aggiunte due volte.
 
 ## Fatti verificati / da verificare
 
@@ -312,8 +405,17 @@ Fotocamera e ML Kit non girano nel container di sviluppo: la logica è
 testata con sorgenti finte e fixture sintetiche (posizioni e angoli
 calcolati da un modello della carta), ma servono prove su telefono per:
 - **più carte**: 2, 3 e 4 carte in griglia (anche a contatto), con testo
-  attorno; ognuna aggiunta una volta in Raffica/Lotto; in Singola
-  "N carte riconosciute" → Rivedi → Conferma carta "1 di N";
+  attorno; ognuna aggiunta una volta; con la conferma "N da confermare" →
+  Rivedi → Conferma carta "1 di N", senza la conferma "N carte aggiunte"
+  con Annulla;
+- **solo carte vere**: inquadrare un libro, una scatola, lo schermo di un
+  altro telefono, un cartellino del negozio, una deck box: nessun evento e
+  nessuna richiesta (`adb logcat -s flutter`: nessuna riga `MTGScan[card]`;
+  con un proxy, nessuna `cards/named?fuzzy`); una carta con la riga
+  collezionista coperta (dito, sleeve opaca) riconosciuta dal titolo;
+  una pedina non viene aggiunta;
+- **opzioni rapide**: uso con una mano (pollice), lettura delle etichette
+  sotto la luce del negozio, opzioni ricordate dopo la chiusura dell'app;
 - **orientamento**: carta ruotata di 90°, 180°, 270° e inclinata di 10–20°;
   tempo per trovarla (log `rot +90°` ecc.); carte con orientamenti diversi
   insieme;

@@ -14,10 +14,14 @@ dell'integrazione e richieste dei package:
 
 ## Funzioni
 
-- **Scanner** (ML Kit on-device): legge titolo e riga del collezionista
-  (set, numero, lingua) e cerca la stampa su Scryfall. Tre modalità:
-  *Singola* (conferma carta per carta), *Raffica* (le carte finiscono "da
-  confermare" e si rivedono dopo), *Lotto* (bulk veloce senza conferma).
+- **Scanner** (ML Kit on-device): riconosce in continuo una o più carte
+  ovunque nell'inquadratura e in qualsiasi orientamento, legge titolo e
+  riga del collezionista (set, numero, lingua) e cerca la stampa su
+  Scryfall; le scritte che non sono carte (scatole, libri, cartellini) non
+  fanno partire nessuna ricerca. Opzioni rapide sulla schermata:
+  *Conferma le carte* (le carte finiscono "da confermare" e si rivedono in
+  Conferma carta, oppure vanno subito nell'inventario con Annulla) e la
+  destinazione *Da vendere* o *Lotto bulk*.
 - **Inventario**: stato di ogni copia (da vendere, da tenere, in mazzo,
   lotto bulk, venduta), condizione MT…PO, lingua, foil, posizione (binder e
   pagina, scatole), ricerca e filtri. Backup e ripristino in un file JSON.
