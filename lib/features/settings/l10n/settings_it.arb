@@ -30,5 +30,7 @@
   "settingsPriceGuideNotModified": "Il listino prezzi è già aggiornato",
   "settingsPriceGuideRefreshFailed": "Aggiornamento non riuscito. Controlla la connessione.",
   "settingsMobileData": "Consenti download su rete mobile",
-  "settingsMobileDataHint": "Il listino (circa 27 MB) si aggiorna da solo una volta al giorno, di norma solo con il Wi-Fi."
+  "settingsMobileDataHint": "Il listino (circa 27 MB) si aggiorna da solo una volta al giorno, di norma solo con il Wi-Fi.",
+  "settingsQuickConfirm": "Swipe a destra / conferma rapida",
+  "settingsQuickConfirmHint": "Dove vanno le carte da confermare con lo swipe a destra e con «Conferma tutte» dello scanner."
 }

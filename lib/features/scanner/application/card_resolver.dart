@@ -29,6 +29,12 @@ import 'scan_stabilizer.dart';
 /// buona di un frame, così quando lo stabilizzatore accetta la carta la
 /// stampa è di solito già pronta. Gli errori non vengono memorizzati.
 /// [warmUp] carica subito l'elenco dei set e l'indice dei nomi.
+///
+/// **Titoli verificati in locale**: una lettura senza prova forte (solo un
+/// titolo, vedi `CardEvidenceGate`) si risolve con `verifiedName`, il nome
+/// già riconosciuto dall'indice locale (`CatalogRepository.localCardName`):
+/// solo le stampe di quel nome, mai `suggestNames` (che senza risultati
+/// locali chiederebbe a Scryfall) né set+numero.
 class CardResolver {
   CardResolver(
     this._catalog, {
@@ -56,11 +62,50 @@ class CardResolver {
 
   /// Risolve in anticipo (senza attendere né segnalare errori): la
   /// [resolve] successiva della stessa lettura trova tutto in cache.
-  void prefetch(OcrReading reading) {
-    unawaited(resolve(reading).then((_) {}, onError: (Object _) {}));
+  void prefetch(OcrReading reading, {String? verifiedName}) {
+    unawaited(
+      resolve(
+        reading,
+        verifiedName: verifiedName,
+      ).then((_) {}, onError: (Object _) {}),
+    );
   }
 
-  Future<RecognizedCard> resolve(OcrReading reading) async {
+  /// Codici set noti (minuscoli), `null` finché l'elenco non è caricato.
+  Set<String>? _known;
+  DateTime? _setsLoadedAt;
+
+  /// Con l'elenco dei set vuoto (catalogo offline al primo avvio) si
+  /// riprova a caricarlo dopo questo intervallo.
+  static const Duration setsRetryInterval = Duration(seconds: 30);
+
+  /// Il codice letto (o una sua variante con le confusioni OCR) è un set
+  /// esistente. Sincrono: `false` finché l'elenco dei set non è caricato
+  /// (lo carica [warmUp]).
+  bool isKnownSet(String setCode) {
+    final known = _known;
+    if (known == null) {
+      _setCodes ??= _loadSetCodes();
+      return false;
+    }
+    if (known.isEmpty) {
+      final at = _setsLoadedAt;
+      if (at == null || _clock().difference(at) >= setsRetryInterval) {
+        _setsLoadedAt = _clock();
+        _setCodes = _loadSetCodes();
+      }
+      return false;
+    }
+    final read = setCode.toLowerCase();
+    if (known.contains(read)) return true;
+    return _variants(read).any(known.contains);
+  }
+
+  Future<RecognizedCard> resolve(
+    OcrReading reading, {
+    String? verifiedName,
+  }) async {
+    if (verifiedName != null) return _resolveVerified(reading, verifiedName);
     final bySet = await _bySetAndNumber(reading);
     final title = reading.title;
     final titleMatches =
@@ -176,7 +221,10 @@ class CardResolver {
 
   Future<Set<String>> _loadSetCodes() async {
     final sets = await _safe(_catalog.sets, const <MtgSet>[]);
-    return {for (final s in sets) s.code.toLowerCase()};
+    final codes = {for (final s in sets) s.code.toLowerCase()};
+    _known = codes;
+    _setsLoadedAt = _clock();
+    return codes;
   }
 
   static const Map<String, List<String>> _confusions = {
@@ -218,15 +266,35 @@ class CardResolver {
 
   // ------------------------------------------------------------------ nome
 
-  Future<List<CardPrint>> _byName(OcrReading r) async {
-    final names = await _suggest(r.title!);
-    if (names.isEmpty) return const [];
-    final name = names.first;
+  /// Titolo già riconosciuto dall'indice locale: solo le stampe di quel
+  /// nome (nella lingua letta, se ci sono).
+  Future<RecognizedCard> _resolveVerified(OcrReading r, String name) async {
+    final prints = await _printsOfName(name, r);
+    if (prints.isEmpty) {
+      return RecognizedCard(reading: r, recognizedAt: _clock());
+    }
+    final ranked = _ranked(r, prints);
+    return _result(
+      r,
+      ranked,
+      confidence: _narrowedBy(r, ranked.first) ? 0.8 : 0.7,
+    );
+  }
+
+  Future<List<CardPrint>> _printsOfName(String name, OcrReading r) async {
     var prints = const <CardPrint>[];
     if (r.language != null) {
       prints = await _printsOf(name, language: r.language);
     }
     if (prints.isEmpty) prints = await _printsOf(name);
+    return prints;
+  }
+
+  Future<List<CardPrint>> _byName(OcrReading r) async {
+    final names = await _suggest(r.title!);
+    if (names.isEmpty) return const [];
+    final name = names.first;
+    var prints = await _printsOfName(name, r);
     if (prints.isEmpty) {
       final best = await _safe(
         () => _catalog.bestPrintForName(name, language: r.language),
@@ -234,6 +302,11 @@ class CardResolver {
       );
       prints = [?best];
     }
+    return _ranked(r, prints);
+  }
+
+  /// Prima le stampe compatibili con set/numero letti (ordinamento stabile).
+  static List<CardPrint> _ranked(OcrReading r, List<CardPrint> prints) {
     final ranked = [...prints];
     // Ordinamento stabile: prima le stampe compatibili con set/numero.
     int score(CardPrint p) =>

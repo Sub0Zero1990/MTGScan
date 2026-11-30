@@ -261,7 +261,7 @@ class CoreL10nIt extends CoreL10n {
   }
 
   @override
-  String get todoPendingConfirmSubtitle => 'Dall\'ultima scansione a raffica';
+  String get todoPendingConfirmSubtitle => 'Dall\'ultima scansione';
 
   @override
   String todoSaleTitle(String card, String marketplace) {

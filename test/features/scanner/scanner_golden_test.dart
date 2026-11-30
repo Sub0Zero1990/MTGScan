@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mtg_scanner/core/di/providers.dart';
 import 'package:mtg_scanner/core/domain/domain.dart';
 import 'package:mtg_scanner/core/router/routes.dart';
@@ -22,31 +23,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('Scanner – Singola con risultato (mockup p. 2)', (tester) async {
+  Future<FakeInventoryRepository> scanFour(WidgetTester tester) async {
+    final inventory = emptyInventory();
     usePhoneSurface(tester);
     await pumpScannerApp(
       tester,
       initialLocation: AppRoutes.scan(),
       overrides: [
         recognizerOverride(recognizer),
-        inventoryRepositoryProvider.overrideWithValue(emptyInventory()),
-      ],
-    );
-    await emit(tester, DemoData.rhysticStudy);
-    await expectLater(
-      find.byType(ScannerScreen),
-      matchesGoldenFile('goldens/scanner_single_result.png'),
-    );
-  });
-
-  testWidgets('Scanner – Raffica con coda (mockup p. 3)', (tester) async {
-    usePhoneSurface(tester);
-    await pumpScannerApp(
-      tester,
-      initialLocation: AppRoutes.scan(ScanMode.burst),
-      overrides: [
-        recognizerOverride(recognizer),
-        inventoryRepositoryProvider.overrideWithValue(emptyInventory()),
+        inventoryRepositoryProvider.overrideWithValue(inventory),
       ],
     );
     for (final p in [
@@ -57,54 +42,29 @@ void main() {
     ]) {
       await emit(tester, p);
     }
+    return inventory;
+  }
+
+  testWidgets('Scanner – carte scansionate (pulsante)', (tester) async {
+    await scanFour(tester);
     await expectLater(
       find.byType(ScannerScreen),
-      matchesGoldenFile('goldens/scanner_burst_queue.png'),
+      matchesGoldenFile('goldens/scanner_scanned.png'),
     );
   });
 
-  testWidgets('Scanner – Lotto', (tester) async {
-    usePhoneSurface(tester);
-    await pumpScannerApp(
-      tester,
-      initialLocation: AppRoutes.scan(ScanMode.lot),
-      overrides: [
-        recognizerOverride(recognizer),
-        inventoryRepositoryProvider.overrideWithValue(emptyInventory()),
-      ],
-    );
-    for (final p in [
-      DemoData.shock,
-      DemoData.grizzlyBears,
-      DemoData.lavaSpike,
-    ]) {
-      await emit(tester, p);
-    }
-    await expectLater(
-      find.byType(ScannerScreen),
-      matchesGoldenFile('goldens/scanner_lot.png'),
-    );
-  });
-
-  testWidgets('Scanner – Singola con più carte insieme', (tester) async {
-    usePhoneSurface(tester);
-    await pumpScannerApp(
-      tester,
-      initialLocation: AppRoutes.scan(),
-      overrides: [
-        recognizerOverride(recognizer),
-        inventoryRepositoryProvider.overrideWithValue(emptyInventory()),
-      ],
-    );
-    recognizer.emitAll([
-      DemoData.rhysticStudy,
-      DemoData.smotheringTithe,
-      DemoData.beastWithin,
-    ]);
+  testWidgets('Scanner – lista delle carte scansionate', (tester) async {
+    final inventory = await scanFour(tester);
+    await tester.pump(ScannerScreen.feedbackDuration);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('scan-list-button')));
+    await tester.pumpAndSettle();
+    // Una carta già confermata (es. con lo swipe a destra).
+    await inventory.setStatus(1, ItemStatus.toSell);
     await tester.pumpAndSettle();
     await expectLater(
-      find.byType(ScannerScreen),
-      matchesGoldenFile('goldens/scanner_single_group.png'),
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/scanner_list_sheet.png'),
     );
   });
 

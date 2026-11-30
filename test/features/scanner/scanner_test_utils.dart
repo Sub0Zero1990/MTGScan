@@ -92,9 +92,7 @@ Future<GoRouter> pumpScannerApp(
       GoRoute(path: '/', builder: (_, _) => const Scaffold()),
       GoRoute(
         path: AppRoutes.scanPath,
-        builder: (_, s) => ScannerScreen(
-          initialMode: ScanMode.fromName(s.uri.queryParameters['mode']),
-        ),
+        builder: (_, _) => const ScannerScreen(),
       ),
       GoRoute(
         path: AppRoutes.confirmPath,

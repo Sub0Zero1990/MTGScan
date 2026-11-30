@@ -102,4 +102,11 @@ class SettingsL10nIt extends SettingsL10n {
   @override
   String get settingsMobileDataHint =>
       'Il listino (circa 27 MB) si aggiorna da solo una volta al giorno, di norma solo con il Wi-Fi.';
+
+  @override
+  String get settingsQuickConfirm => 'Swipe a destra / conferma rapida';
+
+  @override
+  String get settingsQuickConfirmHint =>
+      'Dove vanno le carte da confermare con lo swipe a destra e con «Conferma tutte» dello scanner.';
 }

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mtg_scanner/core/domain/domain.dart';
 import 'package:mtg_scanner/features/scanner/application/card_resolver.dart';
 import 'package:mtg_scanner/features/scanner/application/ocr_parser.dart';
+import 'package:mtg_scanner/features/scanner/application/title_verifier.dart';
 
 import '../../fakes/fakes.dart';
 
@@ -369,4 +370,143 @@ void main() {
       await CardResolver(_BrokenCatalog()).warmUp();
     });
   });
+
+  group('prova delle carte vere', () {
+    test('isKnownSet: falso finché l\'elenco dei set non è caricato, poi '
+        'anche con le confusioni OCR', () async {
+      expect(resolver.isKnownSet('wot'), isFalse);
+      await resolver.warmUp();
+      expect(resolver.isKnownSet('WOT'), isTrue);
+      expect(resolver.isKnownSet('W0T'), isTrue);
+      expect(resolver.isKnownSet('xyz'), isFalse);
+    });
+
+    test(
+      'isKnownSet senza elenco dei set: falso, e lo ricarica dopo 30 s',
+      () async {
+        var now = DemoData.now;
+        final catalog = _NoSetsCatalog();
+        final r = CardResolver(catalog, clock: () => now);
+        await r.warmUp();
+        expect(r.isKnownSet('wot'), isFalse);
+        now = now.add(const Duration(seconds: 31));
+        expect(r.isKnownSet('wot'), isFalse);
+        await pumpEventQueue();
+        expect(r.isKnownSet('wot'), isFalse);
+      },
+    );
+
+    test('titolo verificato: solo le stampe di quel nome, nessuna ricerca '
+        'per nome né set+numero', () async {
+      final catalog = _CountingCatalog();
+      final r = CardResolver(catalog, clock: () => clock);
+      final card = await r.resolve(
+        const OcrReading(
+          title: 'Rhystic Studv',
+          setCode: 'xyz',
+          collectorNumber: '9',
+        ),
+        verifiedName: 'Rhystic Study',
+      );
+      expect(card.best?.oracleName, 'Rhystic Study');
+      expect(catalog.suggest, 0);
+      expect(catalog.bySet, 0);
+      expect(catalog.prints, greaterThan(0));
+    });
+  });
+
+  group('LocalTitleVerifier', () {
+    test('primo frame: verifica avviata; poi il nome; i titoli sconosciuti '
+        'si ricontrollano dopo 2 s', () async {
+      var now = DemoData.now;
+      final verifier = LocalTitleVerifier(
+        FakeCatalogRepository(),
+        clock: () => now,
+      );
+      expect(verifier.verified('Rhystic Study'), isNull);
+      await pumpEventQueue();
+      expect(verifier.verified('Rhystic Study'), 'Rhystic Study');
+      expect(verifier.verified('Crunchy Oats'), isNull);
+      await pumpEventQueue();
+      expect(verifier.verified('Crunchy Oats'), isNull);
+      expect(verifier.checks, 2);
+      now = now.add(const Duration(seconds: 3));
+      expect(verifier.verified('Crunchy Oats'), isNull);
+      await pumpEventQueue();
+      expect(verifier.checks, 3);
+      expect(await verifier.check('Rhystic Study'), 'Rhystic Study');
+      expect(verifier.checks, 3);
+    });
+
+    test('indice locale non ancora pronto: il titolo si riconosce al '
+        'controllo dopo 2 s; un errore vale "nessun match"', () async {
+      var now = DemoData.now;
+      final catalog = _LateIndexCatalog();
+      final verifier = LocalTitleVerifier(catalog, clock: () => now);
+      expect(verifier.verified('Rhystic Study'), isNull);
+      await pumpEventQueue();
+      catalog.ready = true;
+      expect(verifier.verified('Rhystic Study'), isNull);
+      now = now.add(const Duration(seconds: 2));
+      expect(verifier.verified('Rhystic Study'), isNull);
+      await pumpEventQueue();
+      expect(verifier.verified('Rhystic Study'), 'Rhystic Study');
+      catalog.fail = true;
+      expect(await verifier.check('Sol Ring'), isNull);
+    });
+
+    test('check di un titolo non in cache (anche con la verifica già in '
+        'corso) finisce: prima restava in attesa per sempre', () async {
+      final verifier = LocalTitleVerifier(FakeCatalogRepository());
+      expect(verifier.verified('Sol Ring'), isNull);
+      await expectLater(
+        verifier.check('Sol Ring').timeout(const Duration(seconds: 1)),
+        completion('Sol Ring'),
+      );
+      await expectLater(
+        verifier.check('Shock').timeout(const Duration(seconds: 1)),
+        completion('Shock'),
+      );
+    });
+
+    test('la cache dei titoli ha un limite', () async {
+      final verifier = LocalTitleVerifier(
+        FakeCatalogRepository(),
+        cacheSize: 3,
+      );
+      for (final t in ['Rhystic Study', 'Sol Ring', 'Shock', 'Lava Spike']) {
+        await verifier.check(t);
+      }
+      expect(verifier.checks, 4);
+      await verifier.check('Lava Spike');
+      expect(verifier.checks, 4);
+      // La più vecchia è uscita dalla cache: si ricontrolla.
+      await verifier.check('Rhystic Study');
+      expect(verifier.checks, 5);
+    });
+
+    test('al più maxInFlight verifiche insieme', () async {
+      final verifier = LocalTitleVerifier(
+        FakeCatalogRepository(),
+        maxInFlight: 2,
+      );
+      for (final t in ['Aaa Bbb', 'Ccc Ddd', 'Eee Fff', 'Ggg Hhh']) {
+        verifier.verified(t);
+      }
+      expect(verifier.checks, 2);
+      await pumpEventQueue();
+    });
+  });
+}
+
+/// Indice locale dei nomi che diventa pronto (o dà errore) a comando.
+class _LateIndexCatalog extends FakeCatalogRepository {
+  bool ready = false;
+  bool fail = false;
+
+  @override
+  Future<String?> localCardName(String title) async {
+    if (fail) throw StateError('db');
+    return ready ? super.localCardName(title) : null;
+  }
 }

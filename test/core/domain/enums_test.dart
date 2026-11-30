@@ -90,12 +90,6 @@ void main() {
       expect(ItemStatus.owned, hasLength(ItemStatus.values.length - 1));
     });
 
-    test('ScanMode.fromName', () {
-      expect(ScanMode.fromName('burst'), ScanMode.burst);
-      expect(ScanMode.fromName(null), ScanMode.single);
-      expect(ScanMode.fromName('boh'), ScanMode.single);
-    });
-
     test('Rarity.fromScryfall', () {
       expect(Rarity.fromScryfall('mythic'), Rarity.mythic);
       expect(Rarity.fromScryfall('special'), Rarity.special);

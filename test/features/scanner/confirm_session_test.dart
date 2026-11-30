@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mtg_scanner/core/contracts/contracts.dart';
 import 'package:mtg_scanner/core/domain/domain.dart';
+import 'package:mtg_scanner/features/inventory/application/quick_confirm_settings.dart';
 import 'package:mtg_scanner/features/scanner/application/confirm_session.dart';
 
 import '../../fakes/fakes.dart';
@@ -75,10 +76,10 @@ void main() {
     expect(s.prints.map((p) => p.setCode), ['wot', 'j22', 'pcy']);
     expect(s.price, const Money(3850));
     expect(s.conditionEstimated, isTrue);
-    expect(s.draft!.sell, isTrue);
+    expect(s.draft!.outcome, ItemStatus.toSell);
   });
 
-  test('Conferma → updateItem con le scelte e stato toSell/toKeep', () async {
+  test('Conferma → updateItem con le scelte e stato toKeep', () async {
     final s = session(ids: [2, 3]);
     await s.load();
     s
@@ -86,7 +87,7 @@ void main() {
       ..setFoil(foil: true)
       ..setCondition(Condition.excellent)
       ..setLocation(DemoData.binder1, page: 3)
-      ..setSell(sell: false);
+      ..setOutcome(ItemStatus.toKeep);
     expect(s.conditionEstimated, isFalse);
     final saved = await s.confirm();
     expect(saved!.id, 2);
@@ -100,6 +101,33 @@ void main() {
     expect(s.position, 2);
     expect(s.confirmedCount, 1);
   });
+
+  test('conferma rapida Da tenere nelle Impostazioni: scelta iniziale Da '
+      'tenere; Lotto bulk resta una scelta della schermata', () async {
+    await QuickConfirmSettings(settings).save(ItemStatus.toKeep);
+    final s = session(ids: [2, 3, 4]);
+    await s.load();
+    expect(s.draft!.outcome, ItemStatus.toKeep);
+    final saved = await s.confirm();
+    expect(saved!.status, ItemStatus.toKeep);
+    expect(s.draft!.outcome, ItemStatus.toKeep);
+    s.setOutcome(ItemStatus.bulk);
+    expect((await s.confirm())!.status, ItemStatus.bulk);
+    // Una riga già confermata tiene il suo stato.
+    expect(s.draft!.outcome, ItemStatus.toSell);
+    s.setOutcome(ItemStatus.pendingConfirm); // non è una scelta
+    expect(s.draft!.outcome, ItemStatus.toSell);
+  });
+
+  test(
+    'vecchia destinazione dello scanner ignorata: default Da vendere',
+    () async {
+      await settings.setString('scanner.destination', 'bulk');
+      final s = session(ids: [2]);
+      await s.load();
+      expect(s.draft!.outcome, ItemStatus.toSell);
+    },
+  );
 
   test('Conferma fa merge con una riga identica già presente', () async {
     final s = session(ids: [1]);

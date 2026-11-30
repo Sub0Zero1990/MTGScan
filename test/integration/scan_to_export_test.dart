@@ -11,7 +11,7 @@ import 'package:mtg_scanner/features/scanner/presentation/confirm_card_screen.da
 
 import '../helpers/integration.dart';
 
-/// Flusso 1 (WP-H): scansione a raffica (recognizer finto) → "Da fare" in
+/// Flusso 1 (WP-H): scansione (recognizer finto) → "Da fare" in
 /// Home → Conferma carta → inventario → piano annunci → export CSV per
 /// Cardmarket, tutto sul grafo reale (Drift in memoria, nessuna rete).
 void main() {
@@ -36,16 +36,15 @@ void main() {
     expect(find.text('Tutto in ordine: niente da fare.'), findsOneWidget);
     expect(await inventory.getItems(), isEmpty);
 
-    // Scan → Raffica: due carte riconosciute finiscono "da confermare".
+    // Scan: due carte riconosciute finiscono "da confermare".
     await tester.tap(find.byKey(const ValueKey('nav-scan')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Raffica'));
     await tester.pumpAndSettle();
     for (final card in [DemoData.rhysticStudy, DemoData.smotheringTithe]) {
       recognizer.emit(FakeCardRecognizer.recognitionFor(card));
       await tester.pumpAndSettle();
     }
-    expect(find.text('Rivedi 2 carte'), findsOneWidget);
+    expect(find.text('Carte scansionate (2)'), findsOneWidget);
+    expect(find.text('2 da confermare'), findsOneWidget);
     final pending = await inventory.getItems(
       const InventoryFilter(statuses: {ItemStatus.pendingConfirm}),
     );
@@ -58,7 +57,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('scan-close')));
     await tester.pumpAndSettle();
     expect(find.text('2 carte da confermare'), findsOneWidget);
-    expect(find.text("Dall'ultima scansione a raffica"), findsOneWidget);
+    expect(find.text("Dall'ultima scansione"), findsOneWidget);
 
     // Il to-do apre Conferma carta con tutte le pendingConfirm.
     await tester.tap(find.text('2 carte da confermare'));

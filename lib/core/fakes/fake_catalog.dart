@@ -78,6 +78,32 @@ class FakeCatalogRepository implements CatalogRepository {
     return scored.map((e) => e.$1).toSet().take(limit).toList();
   }
 
+  /// Match "sicuro" semplificato: un solo nome (oracle o stampato) a
+  /// distanza di edit ≤ 1 ogni 6 caratteri (almeno 1), più vicino di tutti
+  /// gli altri. Nessuna rete, come quello vero.
+  @override
+  Future<String?> localCardName(String title) async {
+    final q = normalizeCardName(title);
+    if (q.length < 3) return null;
+    final tolerance = q.length < 6 ? 1 : q.length ~/ 6;
+    final best = <String, int>{};
+    for (final p in _prints) {
+      for (final candidate in {p.oracleName, ?p.printedName}) {
+        final d = _distance(normalizeCardName(candidate), q);
+        if (d > tolerance) continue;
+        final current = best[p.oracleName];
+        if (current == null || d < current) best[p.oracleName] = d;
+      }
+    }
+    if (best.isEmpty) return null;
+    final ranked = best.entries.toList()
+      ..sort((a, b) => a.value.compareTo(b.value));
+    if (ranked.length > 1 && ranked[1].value == ranked.first.value) {
+      return null; // ambiguo
+    }
+    return ranked.first.key;
+  }
+
   @override
   Future<CardPrint?> bestPrintForName(
     String name, {

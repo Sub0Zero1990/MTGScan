@@ -14,13 +14,22 @@ dell'integrazione e richieste dei package:
 
 ## Funzioni
 
-- **Scanner** (ML Kit on-device): legge titolo e riga del collezionista
-  (set, numero, lingua) e cerca la stampa su Scryfall. Tre modalità:
-  *Singola* (conferma carta per carta), *Raffica* (le carte finiscono "da
-  confermare" e si rivedono dopo), *Lotto* (bulk veloce senza conferma).
+- **Scanner** (ML Kit on-device): riconosce in continuo una o più carte
+  ovunque nell'inquadratura e in qualsiasi orientamento, legge titolo e
+  riga del collezionista (set, numero, lingua) e cerca la stampa su
+  Scryfall; le scritte che non sono carte (scatole, libri, cartellini) non
+  fanno partire nessuna ricerca. Ogni carta riconosciuta entra
+  nell'inventario *Da confermare* (con Annulla); il pulsante *Carte
+  scansionate (N)* apre la lista della sessione: rivedi in Conferma carta,
+  *Conferma tutte* o swipe sulle singole carte.
 - **Inventario**: stato di ogni copia (da vendere, da tenere, in mazzo,
   lotto bulk, venduta), condizione MT…PO, lingua, foil, posizione (binder e
-  pagina, scatole), ricerca e filtri. Backup e ripristino in un file JSON.
+  pagina, scatole), ricerca e filtri; la barra *N carte da confermare*
+  mostra solo quelle (e *Rivedi* apre Conferma carta). Conferma rapida:
+  swipe a destra su una carta da confermare (Da vendere o Da tenere,
+  scelto nelle Impostazioni), swipe a sinistra per rimuoverla, selezione
+  multipla per cambiare stato o rimuovere più carte insieme, sempre con
+  Annulla. Backup e ripristino in un file JSON.
 - **Prezzi**: trend Scryfall, listino prezzi Cardmarket (low/trend/medie,
   scaricato una volta al giorno) e prezzi del marketplace CardTrader;
   moltiplicatori per condizione e commissioni configurabili. Importi

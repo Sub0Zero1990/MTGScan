@@ -60,10 +60,9 @@ void main() {
       _top<DeckImportScreen>(t).initialText,
       '1 Sol Ring\n4 Fire // Ice & co',
     ),
-    AppRoutes.scan(ScanMode.lot): (t) =>
-        expect(_top<ScannerScreen>(t).initialMode, ScanMode.lot),
-    AppRoutes.scanPath: (t) =>
-        expect(_top<ScannerScreen>(t).initialMode, ScanMode.single),
+    AppRoutes.scan(): (t) => _top<ScannerScreen>(t),
+    // Vecchi link con la modalità (rimossa): aprono lo scanner.
+    '${AppRoutes.scanPath}?mode=lot': (t) => _top<ScannerScreen>(t),
     AppRoutes.confirm(): (t) {
       final s = _top<ConfirmCardScreen>(t);
       expect(s.itemIds, isNull);

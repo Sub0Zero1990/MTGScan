@@ -439,6 +439,29 @@ void main() {
       expect(await repo.isKnownCardName('Token Card 5999'), isTrue);
     });
 
+    test('localCardName: solo l\'indice locale, mai Scryfall', () async {
+      // Indice non ancora in memoria: nessuna verifica, nessuna ricerca.
+      expect(await repo.localCardName('Rhystic Study'), isNull);
+      await repo.isKnownCardName('Rhystic Study'); // indice caricato
+      await CatalogDao(db).upsertPrintedNames([
+        const CardNameRow(
+          name: 'Studio Ristico',
+          normalized: 'studio ristico',
+          lang: CardLanguage.it,
+          oracleName: 'Rhystic Study',
+        ),
+      ]);
+      await repo.refreshNameIndex(force: true);
+
+      expect(await repo.localCardName('Rhystic Studv'), 'Rhystic Study');
+      expect(await repo.localCardName('Studio Rist1co'), 'Rhystic Study');
+      expect(await repo.localCardName('Booster Night Alpha'), isNull);
+      expect(await repo.localCardName('Crunchy Oats'), isNull);
+      expect(await repo.localCardName('So'), isNull);
+      expect(server.to('/cards/named'), isEmpty);
+      expect(server.to('/cards/search'), isEmpty);
+    });
+
     test('isKnownCardName: solo nomi oracle esatti', () async {
       expect(await repo.isKnownCardName('Rhystic Study'), isTrue);
       expect(await repo.isKnownCardName('rhystic study'), isTrue);

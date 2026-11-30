@@ -151,12 +151,7 @@ GoRouter _buildRouter(
         ),
       ],
     ),
-    fullScreen(
-      AppRoutes.scanPath,
-      (_, s) => ScannerScreen(
-        initialMode: ScanMode.fromName(s.uri.queryParameters['mode']),
-      ),
-    ),
+    fullScreen(AppRoutes.scanPath, (_, _) => const ScannerScreen()),
     fullScreen(AppRoutes.confirmPath, (_, s) {
       final ids = s.uri.queryParameters['ids']
           ?.split(',')

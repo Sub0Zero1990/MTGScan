@@ -15,6 +15,7 @@ class AppListRow extends StatelessWidget {
     this.trailing,
     this.showChevron = false,
     this.onTap,
+    this.onLongPress,
     this.divider = true,
     this.dimmed = false,
     this.padding = const EdgeInsets.symmetric(vertical: AppSpacing.m),
@@ -30,6 +31,9 @@ class AppListRow extends StatelessWidget {
   final Widget? trailing;
   final bool showChevron;
   final VoidCallback? onTap;
+
+  /// Pressione lunga (es. selezione multipla dell'Inventario).
+  final VoidCallback? onLongPress;
   final bool divider;
 
   /// Titolo attenuato (carte escluse).
@@ -43,6 +47,7 @@ class AppListRow extends StatelessWidget {
     );
     return InkWell(
       onTap: onTap,
+      onLongPress: onLongPress,
       child: Container(
         padding: padding,
         decoration: divider

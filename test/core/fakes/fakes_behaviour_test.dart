@@ -427,6 +427,15 @@ void main() {
     });
   });
 
+  test('CatalogRepository.localCardName: solo match sicuri, anche nomi '
+      'stampati', () async {
+    final catalog = FakeCatalogRepository();
+    expect(await catalog.localCardName('Rhystic Studv'), 'Rhystic Study');
+    expect(await catalog.localCardName('Fulmine'), 'Lightning Bolt');
+    expect(await catalog.localCardName('Booster Night Alpha'), isNull);
+    expect(await catalog.localCardName('Rh'), isNull);
+  });
+
   test('FakeCardRecognizer: nessun evento dopo dispose', () async {
     final r = FakeCardRecognizer();
     final got = <RecognizedCard>[];

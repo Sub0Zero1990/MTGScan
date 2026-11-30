@@ -453,6 +453,150 @@ abstract class InventoryL10n {
   /// In it, this message translates to:
   /// **'Backup MTG Scanner'**
   String get backupShareSubject;
+
+  /// No description provided for @inventorySelect.
+  ///
+  /// In it, this message translates to:
+  /// **'Seleziona più carte'**
+  String get inventorySelect;
+
+  /// No description provided for @inventorySelectionCount.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =0{Nessuna selezionata} =1{1 selezionata} other{{count} selezionate}}'**
+  String inventorySelectionCount(int count);
+
+  /// No description provided for @inventorySelectAll.
+  ///
+  /// In it, this message translates to:
+  /// **'Seleziona tutte'**
+  String get inventorySelectAll;
+
+  /// No description provided for @inventoryDeselectAll.
+  ///
+  /// In it, this message translates to:
+  /// **'Deseleziona'**
+  String get inventoryDeselectAll;
+
+  /// No description provided for @inventoryExitSelection.
+  ///
+  /// In it, this message translates to:
+  /// **'Esci dalla selezione'**
+  String get inventoryExitSelection;
+
+  /// No description provided for @inventoryActionRemove.
+  ///
+  /// In it, this message translates to:
+  /// **'Rimuovi'**
+  String get inventoryActionRemove;
+
+  /// No description provided for @inventoryRemoveConfirm.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{Rimuovere 1 carta dall\'inventario?} other{Rimuovere {count} carte dall\'inventario?}}'**
+  String inventoryRemoveConfirm(int count);
+
+  /// No description provided for @inventoryRemoveConfirmBody.
+  ///
+  /// In it, this message translates to:
+  /// **'Potrai annullare subito dopo.'**
+  String get inventoryRemoveConfirmBody;
+
+  /// No description provided for @inventoryRemovedCount.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 carta rimossa} other{{count} carte rimosse}}'**
+  String inventoryRemovedCount(int count);
+
+  /// No description provided for @inventoryRemovedCard.
+  ///
+  /// In it, this message translates to:
+  /// **'{name} rimossa'**
+  String inventoryRemovedCard(String name);
+
+  /// No description provided for @inventoryRemovedCards.
+  ///
+  /// In it, this message translates to:
+  /// **'{name} ×{count} rimosse'**
+  String inventoryRemovedCards(String name, int count);
+
+  /// No description provided for @inventoryStatusChanged.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 carta: {status}} other{{count} carte: {status}}}'**
+  String inventoryStatusChanged(int count, String status);
+
+  /// No description provided for @inventoryCardStatusChanged.
+  ///
+  /// In it, this message translates to:
+  /// **'{name}: {status}'**
+  String inventoryCardStatusChanged(String name, String status);
+
+  /// No description provided for @inventorySkippedInDeck.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 carta in mazzo non modificata (si gestisce dal mazzo)} other{{count} carte in mazzo non modificate (si gestiscono dal mazzo)}}'**
+  String inventorySkippedInDeck(int count);
+
+  /// No description provided for @inventoryNothingChanged.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessuna carta modificata'**
+  String get inventoryNothingChanged;
+
+  /// No description provided for @inventoryUndo.
+  ///
+  /// In it, this message translates to:
+  /// **'Annulla'**
+  String get inventoryUndo;
+
+  /// No description provided for @inventorySwipeRemove.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{Rimuovi} other{Rimuovi tutte ({count})}}'**
+  String inventorySwipeRemove(int count);
+
+  /// No description provided for @inventorySwipeRemoveCopies.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{Rimuovi 1 copia} other{Rimuovi {count} copie}}'**
+  String inventorySwipeRemoveCopies(int count);
+
+  /// No description provided for @inventoryPendingBanner.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 carta da confermare} other{{count} carte da confermare}}'**
+  String inventoryPendingBanner(int count);
+
+  /// No description provided for @inventoryPendingShow.
+  ///
+  /// In it, this message translates to:
+  /// **'Mostra'**
+  String get inventoryPendingShow;
+
+  /// No description provided for @inventoryPendingActive.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =0{Nessuna carta da confermare} other{Da confermare: {count}}}'**
+  String inventoryPendingActive(int count);
+
+  /// No description provided for @inventoryPendingReview.
+  ///
+  /// In it, this message translates to:
+  /// **'Rivedi'**
+  String get inventoryPendingReview;
+
+  /// No description provided for @inventoryPendingShowAll.
+  ///
+  /// In it, this message translates to:
+  /// **'Mostra tutte le carte'**
+  String get inventoryPendingShowAll;
+
+  /// No description provided for @inventoryA11yConfirm.
+  ///
+  /// In it, this message translates to:
+  /// **'Conferma come {status}'**
+  String inventoryA11yConfirm(String status);
 }
 
 class _InventoryL10nDelegate extends LocalizationsDelegate<InventoryL10n> {

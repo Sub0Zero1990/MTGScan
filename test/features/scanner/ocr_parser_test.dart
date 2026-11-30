@@ -88,6 +88,29 @@ void main() {
       expect(r.title, 'Jace, the Mind Sculptor');
     });
 
+    test('punto o trattino al posto del pallino: solo in maiuscolo, come '
+        'sulle carte (niente indirizzi web e frasi senza spazio)', () {
+      const parser = OcrParser();
+      for (final (text, set, lang) in [
+        ('023/271 R\nCMM.EN Svetlin Velinov', 'cmm', CardLanguage.en),
+        ('023/271 R\nWOT - EN', 'wot', CardLanguage.en),
+        ('023/271 R\nCLB.lT', 'clb', CardLanguage.it),
+        ('023/271 R\ndmr • en', 'dmr', CardLanguage.en),
+      ]) {
+        final r = parser.parseText(text);
+        expect((r.setCode, r.language), (set, lang), reason: text);
+      }
+      for (final text in [
+        'Iscrizioni: 187 posti su clb.it',
+        'In 1914 they went to war.It ended',
+        '12 euro sul sito wot.de',
+        'Numero 25\nwot - en',
+      ]) {
+        final r = parser.parseText(text);
+        expect(r.setCode, isNull, reason: text);
+      }
+    });
+
     test('languageFromToken', () {
       expect(OcrParser.languageFromToken('EN'), CardLanguage.en);
       expect(OcrParser.languageFromToken('1T'), CardLanguage.it);

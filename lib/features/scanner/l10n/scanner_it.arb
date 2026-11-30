@@ -2,49 +2,6 @@
   "@@locale": "it",
   "scannerCameraPreview": "Anteprima fotocamera",
   "scannerCardFramed": "Carta inquadrata",
-  "scannerCardRecognized": "Carta riconosciuta",
-  "scannerModeSingle": "Singola",
-  "scannerModeBurst": "Raffica",
-  "scannerModeLot": "Lotto",
-  "scannerFix": "Correggi",
-  "scannerConfirm": "Conferma",
-  "scannerQueue": "In coda",
-  "scannerQueueSummary": "{count, plural, =1{1 carta} other{{count} carte}} · {total}",
-  "@scannerQueueSummary": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "total": {
-        "type": "String"
-      }
-    }
-  },
-  "scannerReviewCards": "{count, plural, =1{Rivedi 1 carta} other{Rivedi {count} carte}}",
-  "@scannerReviewCards": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "scannerLotCounter": "{count, plural, =1{1 carta nel lotto} other{{count} carte nel lotto}}",
-  "@scannerLotCounter": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "scannerLotTotal": "Totale lotto {total}",
-  "@scannerLotTotal": {
-    "placeholders": {
-      "total": {
-        "type": "String"
-      }
-    }
-  },
-  "scannerTorch": "Flash",
   "scannerClose": "Chiudi scanner",
   "scannerCameraPermissionTitle": "Serve la fotocamera",
   "scannerCameraPermissionBody": "Per riconoscere le carte MTG Scanner deve usare la fotocamera. Le immagini restano sul telefono.",
@@ -82,54 +39,10 @@
   "confirmSave": "Conferma",
   "confirmDone": "Tutte le carte sono state confermate",
   "scannerAimCards": "Inquadra una o più carte",
-  "scannerCardsRecognized": "{count, plural, =1{Carta riconosciuta} other{{count} carte riconosciute}}",
-  "@scannerCardsRecognized": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "scannerGroupDismiss": "Annulla",
   "scannerOcrUnavailable": "Riconoscimento del testo non disponibile",
   "scannerOcrFailing": "Il riconoscimento del testo non riesce a leggere le immagini della fotocamera.",
   "scannerOcrUnsupportedFrames": "La fotocamera invia immagini in un formato che il riconoscimento non sa leggere.",
   "scannerOcrNoFrames": "La fotocamera non sta inviando immagini.",
-  "scannerAdded": "{name} aggiunta all'inventario",
-  "@scannerAdded": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "scannerSetAndNumber": "{set} · n. {number}",
-  "@scannerSetAndNumber": {
-    "placeholders": {
-      "set": {
-        "type": "String"
-      },
-      "number": {
-        "type": "String"
-      }
-    }
-  },
-  "scannerCardDetails": "{language} · {foil} · {condition}",
-  "@scannerCardDetails": {
-    "placeholders": {
-      "language": {
-        "type": "String"
-      },
-      "foil": {
-        "type": "String"
-      },
-      "condition": {
-        "type": "String"
-      }
-    }
-  },
-  "scannerQueueEmpty": "Le carte riconosciute finiscono qui: le rivedi alla fine.",
-  "scannerLotEmpty": "Le carte vanno dritte nel lotto bulk, senza conferma.",
   "scannerTorchOn": "Accendi il flash",
   "scannerTorchOff": "Spegni il flash",
   "scannerOpenSettings": "Apri impostazioni",
@@ -163,5 +76,73 @@
     }
   },
   "confirmClose": "Chiudi",
-  "confirmNoPrice": "Prezzo non disponibile"
+  "confirmNoPrice": "Prezzo non disponibile",
+  "scannerToConfirm": "{count, plural, =1{1 da confermare} other{{count} da confermare}}",
+  "@scannerToConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scannerAddedToConfirm": "{name} da confermare",
+  "@scannerAddedToConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scannerUndo": "Annulla",
+  "scannerTotal": "Totale {total}",
+  "@scannerTotal": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmBulk": "Lotto bulk",
+  "scannerScannedCards": "Carte scansionate ({count})",
+  "@scannerScannedCards": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scannerScannedTitle": "Carte scansionate",
+  "scannerCardsCount": "{count, plural, =1{1 carta} other{{count} carte}}",
+  "@scannerCardsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scannerAllConfirmed": "Tutte confermate",
+  "scannerOpenList": "Apri la lista delle carte scansionate",
+  "scannerSheetEmpty": "Nessuna carta scansionata in questa sessione.",
+  "scannerSwipeHint": "Tocca una carta per rivederla. Scorri a destra per confermarla, a sinistra per rimuoverla.",
+  "scannerReviewAll": "Rivedi tutte",
+  "scannerConfirmAll": "Conferma tutte: {status}",
+  "@scannerConfirmAll": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "scannerConfirmAllDone": "{count, plural, =1{1 carta: {status}} other{{count} carte: {status}}}",
+  "@scannerConfirmAllDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "scannerNoneYet": "Nessuna carta per ora"
 }

@@ -377,6 +377,21 @@ class ScryfallCatalogRepository implements CatalogRepository {
   }
 
   @override
+  Future<String?> localCardName(String title) async {
+    if (normalizeCardName(title).length < 3) return null;
+    final index = _nameIndex;
+    if (index == null) {
+      // Indice non ancora in memoria: si carica (dal DB; scaricato solo se
+      // manca del tutto) per le verifiche successive, senza aspettarlo e
+      // senza chiedere il titolo a Scryfall.
+      unawaited(_index().then<void>((_) {}, onError: (Object _) {}));
+      return null;
+    }
+    if (index.oracleCount == 0) _retryMissingIndex();
+    return index.best(title)?.oracleName;
+  }
+
+  @override
   Future<bool> isKnownCardName(String name) async {
     if (normalizeCardName(name).isEmpty) return false;
     final index = await _index();

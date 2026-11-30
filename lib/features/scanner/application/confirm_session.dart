@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/contracts/contracts.dart';
 import '../../../core/domain/domain.dart';
+import '../../inventory/application/quick_confirm_settings.dart';
 import 'scan_session.dart' show defaultLocationId;
 
 /// Scelte dell'utente per la carta corrente di Conferma carta.
@@ -13,7 +14,7 @@ class ConfirmDraft {
     required this.language,
     required this.foil,
     required this.condition,
-    required this.sell,
+    required this.outcome,
     this.location,
     this.page,
   });
@@ -25,15 +26,23 @@ class ConfirmDraft {
   final StorageLocation? location;
   final int? page;
 
-  /// Vendi (`toSell`) o Tieni (`toKeep`).
-  final bool sell;
+  /// Cosa ne fai: Vendi (`toSell`), Tieni (`toKeep`) o Lotto bulk
+  /// (`bulk`).
+  final ItemStatus outcome;
+
+  /// Le scelte possibili per [outcome].
+  static const outcomes = [
+    ItemStatus.toSell,
+    ItemStatus.toKeep,
+    ItemStatus.bulk,
+  ];
 
   ConfirmDraft copyWith({
     CardPrint? cardPrint,
     CardLanguage? language,
     bool? foil,
     Condition? condition,
-    bool? sell,
+    ItemStatus? outcome,
     StorageLocation? location,
     int? page,
     bool clearPage = false,
@@ -42,7 +51,7 @@ class ConfirmDraft {
     language: language ?? this.language,
     foil: foil ?? this.foil,
     condition: condition ?? this.condition,
-    sell: sell ?? this.sell,
+    outcome: outcome ?? this.outcome,
     location: location ?? this.location,
     page: clearPage ? null : (page ?? this.page),
   );
@@ -52,9 +61,12 @@ class ConfirmDraft {
 ///
 /// - righe = [itemIds] oppure, se `null`, tutte le `pendingConfirm` (dalla
 ///   più vecchia, cioè in ordine di scansione);
-/// - **Conferma** → `updateItem(item.copyWith(..., status: toSell|toKeep))`
-///   (il repository fa merge con un'eventuale riga identica) e passa alla
-///   successiva;
+/// - **Conferma** → `updateItem(item.copyWith(..., status:
+///   toSell|toKeep|bulk))` (il repository fa merge con un'eventuale riga
+///   identica) e passa alla successiva; per le righe `pendingConfirm` la
+///   scelta iniziale è quella della conferma rapida delle Impostazioni
+///   (Da vendere o Da tenere; Lotto bulk resta una scelta di questa
+///   schermata);
 /// - **Salta** → passa alla successiva lasciando la riga `pendingConfirm`;
 /// - righe sparite nel frattempo vengono saltate.
 class ConfirmSession extends ChangeNotifier {
@@ -88,6 +100,9 @@ class ConfirmSession extends ChangeNotifier {
   int _confirmed = 0;
   int _skipped = 0;
   int _priceRequest = 0;
+
+  /// Stato della conferma rapida (letto una volta).
+  ItemStatus? _quickStatus;
 
   bool get loading => _loading;
   bool get saving => _saving;
@@ -188,6 +203,10 @@ class ConfirmSession extends ChangeNotifier {
         location = all.firstWhereOrNull((l) => l.id == id);
       }
     }
+    final outcome = switch (item.status) {
+      ItemStatus.toKeep || ItemStatus.bulk || ItemStatus.toSell => item.status,
+      _ => _quickStatus ??= await QuickConfirmSettings(_settings).load(),
+    };
     _item = item;
     _conditionTouched = false;
     _draft = ConfirmDraft(
@@ -195,7 +214,7 @@ class ConfirmSession extends ChangeNotifier {
       language: item.language,
       foil: item.foil,
       condition: item.condition,
-      sell: item.status != ItemStatus.toKeep,
+      outcome: outcome,
       location: location,
       page: item.location == null ? null : item.page,
     );
@@ -249,7 +268,10 @@ class ConfirmSession extends ChangeNotifier {
     (d) => d.copyWith(location: location, page: page, clearPage: page == null),
   );
 
-  void setSell({required bool sell}) => _update((d) => d.copyWith(sell: sell));
+  void setOutcome(ItemStatus outcome) {
+    if (!ConfirmDraft.outcomes.contains(outcome)) return;
+    _update((d) => d.copyWith(outcome: outcome));
+  }
 
   void _update(ConfirmDraft Function(ConfirmDraft) change) {
     final d = _draft;
@@ -282,7 +304,8 @@ class ConfirmSession extends ChangeNotifier {
 
   // ------------------------------------------------------------------- Azioni
 
-  /// Salva la carta corrente (`toSell`/`toKeep`) e passa alla successiva.
+  /// Salva la carta corrente (`toSell`/`toKeep`/`bulk`) e passa alla
+  /// successiva.
   /// Restituisce la riga risultante (dopo un eventuale merge).
   Future<InventoryItem?> confirm() async {
     final item = _item;
@@ -299,7 +322,7 @@ class ConfirmSession extends ChangeNotifier {
           condition: d.condition,
           location: d.location,
           page: d.location == null ? null : d.page,
-          status: d.sell ? ItemStatus.toSell : ItemStatus.toKeep,
+          status: d.outcome,
         ),
       );
       _confirmed++;

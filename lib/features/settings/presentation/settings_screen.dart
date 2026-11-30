@@ -6,16 +6,20 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/contracts/contracts.dart';
 import '../../../core/di/providers.dart';
+import '../../../core/domain/domain.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../inventory/application/quick_confirm_settings.dart';
 import '../../pricing/data/price_guide_updater.dart';
 import '../../pricing/data/pricing_settings.dart';
 import '../l10n/generated/settings_l10n.dart';
 
 /// Hub Impostazioni (icona in alto a destra della Home). OWNER: WP-H.
 /// Le sotto-pagine appartengono ai rispettivi package; qui stanno solo le
-/// impostazioni trasversali (nome del saluto, download del price guide).
+/// impostazioni trasversali (nome del saluto, conferma rapida, download del
+/// price guide).
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -83,6 +87,7 @@ class SettingsScreen extends ConsumerWidget {
                 padding: _rowPadding,
                 onTap: () => unawaited(_editUserName(context, ref, userName)),
               ),
+              const _QuickConfirmRow(),
               row(
                 l10n.settingsLocations,
                 Icons.inventory_2_outlined,
@@ -271,6 +276,68 @@ class _PriceGuideRowState extends ConsumerState<_PriceGuideRow> {
               style: TextButton.styleFrom(foregroundColor: AppColors.accent),
               child: Text(l10n.settingsPriceGuideRefresh),
             ),
+    );
+  }
+}
+
+/// "Swipe a destra / conferma rapida": Da vendere (default) o Da tenere.
+/// Vale per lo swipe a destra dell'Inventario e della lista dello scanner
+/// e per "Conferma tutte".
+class _QuickConfirmRow extends ConsumerWidget {
+  const _QuickConfirmRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = SettingsL10n.of(context);
+    final status =
+        ref.watch(quickConfirmStatusProvider).value ??
+        QuickConfirmSettings.defaultStatus;
+    return Container(
+      key: const ValueKey('settings-quick-confirm'),
+      padding: SettingsScreen._rowPadding,
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppColors.divider)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const IconTile(icon: Icons.swipe_right_outlined, size: 36),
+              const SizedBox(width: AppSpacing.m),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.settingsQuickConfirm,
+                      style: AppTextStyles.rowTitle,
+                    ),
+                    const SizedBox(height: AppSpacing.xxs),
+                    Text(
+                      l10n.settingsQuickConfirmHint,
+                      style: AppTextStyles.rowSubtitle,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.m),
+          AppSegmentedControl<ItemStatus>(
+            key: const ValueKey('settings-quick-confirm-choice'),
+            segments: [
+              for (final s in QuickConfirmSettings.options)
+                AppSegment(value: s, label: context.l10n.itemStatus(s)),
+            ],
+            selected: status,
+            selectedColor: AppColors.accent,
+            selectedTextColor: AppColors.textOnAccent,
+            onChanged: (s) =>
+                unawaited(ref.read(quickConfirmSettingsProvider).save(s)),
+          ),
+        ],
+      ),
     );
   }
 }

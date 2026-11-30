@@ -185,7 +185,7 @@ void main() {
 
   test('DateTime salvati come testo ISO: millisecondi preservati', () async {
     // build.yaml: store_date_time_values_as_text: true. In modalità
-    // "secondi" due scansioni a raffica nello stesso secondo avrebbero lo
+    // "secondi" due scansioni rapide nello stesso secondo avrebbero lo
     // stesso addedAt e un ordinamento instabile.
     final t1 = DateTime(2026, 11, 20, 18, 0, 0, 123);
     final t2 = t1.add(const Duration(milliseconds: 1));

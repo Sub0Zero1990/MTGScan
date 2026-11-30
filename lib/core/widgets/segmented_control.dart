@@ -10,8 +10,8 @@ class AppSegment<T> {
   final String label;
 }
 
-/// Segmented control a pillola del mockup (Singola/Raffica/Lotto,
-/// Rapida/Mercato/Massimo, Vendi/Tieni, Mancanti/Protette/Upgrade).
+/// Segmented control a pillola del mockup (Rapida/Mercato/Massimo,
+/// Vendi/Tieni, Mancanti/Protette/Upgrade, Da vendere/Da tenere).
 class AppSegmentedControl<T> extends StatelessWidget {
   const AppSegmentedControl({
     super.key,
@@ -37,8 +37,8 @@ class AppSegmentedControl<T> extends StatelessWidget {
   final bool expanded;
   final double height;
 
-  /// Completamente arrotondato (selettore Singola/Raffica/Lotto dello
-  /// scanner, mockup p. 2–3); altrimenti raggio fisso.
+  /// Completamente arrotondato (pillola, come i selettori del mockup
+  /// pp. 2–3); altrimenti raggio fisso.
   final bool pill;
 
   @override

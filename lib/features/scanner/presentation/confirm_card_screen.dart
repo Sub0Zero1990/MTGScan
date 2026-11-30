@@ -358,17 +358,18 @@ class _ConfirmCardScreenState extends ConsumerState<ConfirmCardScreen> {
         ),
         const SizedBox(height: AppSpacing.xl),
         SectionHeader(title: l10n.confirmWhatToDo),
-        AppSegmentedControl<bool>(
+        AppSegmentedControl<ItemStatus>(
           key: const ValueKey('confirm-sell-keep'),
           height: 54,
           selectedColor: AppColors.accent,
           selectedTextColor: AppColors.textOnAccent,
           segments: [
-            AppSegment(value: true, label: l10n.confirmSell),
-            AppSegment(value: false, label: l10n.confirmKeep),
+            AppSegment(value: ItemStatus.toSell, label: l10n.confirmSell),
+            AppSegment(value: ItemStatus.toKeep, label: l10n.confirmKeep),
+            AppSegment(value: ItemStatus.bulk, label: l10n.confirmBulk),
           ],
-          selected: d.sell,
-          onChanged: (sell) => _session.setSell(sell: sell),
+          selected: d.outcome,
+          onChanged: _session.setOutcome,
         ),
       ],
     );

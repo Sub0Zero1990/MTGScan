@@ -1,18 +1,22 @@
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/contracts/contracts.dart';
 import '../../../core/domain/domain.dart';
+import '../../../core/utils/text.dart';
 import '../application/camera_card_recognizer.dart';
 import '../application/card_clusterer.dart';
+import '../application/card_evidence.dart';
 import '../application/card_resolver.dart';
 import '../application/ocr_frame.dart';
 import '../application/ocr_parser.dart';
 import '../application/orientation_scheduler.dart';
 import '../application/recognizer_health.dart';
 import '../application/scan_stabilizer.dart';
+import '../application/title_verifier.dart';
 import 'camera_frame_source.dart';
 import 'input_image_converter.dart';
 import 'mlkit_text_reader.dart';
@@ -28,8 +32,16 @@ const bool kScannerTimingLogs = bool.fromEnvironment(
 
 /// [CardRecognizer] reale: frame della fotocamera → OCR ML Kit (latino) →
 /// [CardClusterer] (una lista di righe per carta) → [OcrParser] →
-/// [ScanStabilizer] (più carte insieme) → [CardResolver] → [recognitions].
+/// [CardEvidenceGate] (solo carte vere) → [ScanStabilizer] (più carte
+/// insieme) → [CardResolver] → [recognitions].
 ///
+/// - **Solo carte vere**: una lettura passa allo stabilizzatore e al
+///   catalogo solo con una prova forte (set esistente + numero, o la
+///   struttura della carta) oppure, con il solo titolo dalla forma giusta,
+///   se l'indice **locale** dei nomi lo riconosce ([LocalTitleVerifier]):
+///   un testo qualunque non fa nessuna ricerca su Scryfall e non dà
+///   nessun evento. "Non riconosciuta" (evento senza stampa) solo per le
+///   carte con una prova forte che il catalogo non trova.
 /// - **Throttling**: un solo frame in elaborazione alla volta; il frame
 ///   successivo parte appena l'OCR precedente finisce (più almeno
 ///   [minFrameInterval], 0 per default). I frame scartati non vengono
@@ -61,6 +73,7 @@ class MlKitCardRecognizer implements CameraCardRecognizer {
     OcrTextReader Function()? textReaderFactory,
     this._parser = const OcrParser(),
     this._clusterer = const CardClusterer(),
+    this._gate = const CardEvidenceGate(),
     ScanStabilizer? stabilizer,
     CardResolver? resolver,
     RecognizerHealthMonitor? healthMonitor,
@@ -76,6 +89,7 @@ class MlKitCardRecognizer implements CameraCardRecognizer {
        _reader = textReader,
        _stabilizer = stabilizer ?? ScanStabilizer(),
        _resolver = resolver ?? CardResolver(catalog, clock: clock),
+       _titles = LocalTitleVerifier(catalog, clock: clock),
        _monitor = healthMonitor ?? RecognizerHealthMonitor(),
        _orientation = orientation ?? OrientationScheduler(),
        _clock = clock ?? DateTime.now;
@@ -85,6 +99,8 @@ class MlKitCardRecognizer implements CameraCardRecognizer {
   OcrTextReader? _reader;
   final OcrParser _parser;
   final CardClusterer _clusterer;
+  final CardEvidenceGate _gate;
+  final LocalTitleVerifier _titles;
   final ScanStabilizer _stabilizer;
   final CardResolver _resolver;
   final RecognizerHealthMonitor _monitor;
@@ -127,6 +143,9 @@ class MlKitCardRecognizer implements CameraCardRecognizer {
 
   /// Rotazioni in più usate per gli ultimi frame (diagnostica/test).
   final List<int> rotationsTried = [];
+
+  /// Verifiche di titoli sull'indice locale dei nomi (diagnostica/test).
+  int get localTitleChecks => _titles.checks;
 
   OcrTextReader get _textReader => _reader ??= _readerFactory!();
 
@@ -313,17 +332,33 @@ class MlKitCardRecognizer implements CameraCardRecognizer {
       if (!current()) return;
       _report(_monitor.ocrSucceeded(_clock()));
       final clusters = _clusterer.cluster(frame);
-      final readings = [
-        for (final c in clusters)
-          if (_parser.parse(c.frame) case final r
-              when !ScanStabilizer.isEmptyReading(r))
-            r,
-      ];
-      _orientation.report(offset, found: readings.isNotEmpty);
+      final readings = <OcrReading>[];
+      var cardsSeen = 0;
+      for (final c in clusters) {
+        final r = _parser.parse(c.frame);
+        if (ScanStabilizer.isEmptyReading(r)) continue;
+        final evidence = _gate.assess(c, r, isKnownSet: _resolver.isKnownSet);
+        if (evidence == CardEvidence.none) continue;
+        cardsSeen++;
+        if (evidence.isStrong) {
+          _rememberStrong(r);
+          readings.add(r);
+        } else if (_titles.verified(r.title!) != null) {
+          // Solo titolo, riconosciuto dall'indice locale dei nomi; finché
+          // la verifica non è pronta la lettura aspetta il frame dopo.
+          readings.add(r);
+        }
+      }
+      _orientation.report(offset, found: cardsSeen > 0);
       // Risoluzione speculativa: all'accettazione la stampa è già pronta.
       final previous = _previousReadings[offset] ?? const [];
       for (final r in readings) {
-        if (_worthPrefetching(r, previous)) _resolver.prefetch(r);
+        final verified = _verifiedName(r);
+        if (verified != null) {
+          _resolver.prefetch(r, verifiedName: verified);
+        } else if (_worthPrefetching(r, previous)) {
+          _resolver.prefetch(r);
+        }
       }
       _previousReadings[offset] = readings;
       accepted = _stabilizer.addFrame(readings, at, view: offset);
@@ -349,14 +384,51 @@ class MlKitCardRecognizer implements CameraCardRecognizer {
   /// Letture dell'ultimo frame di ogni rotazione (per [_worthPrefetching]).
   final Map<int, List<OcrReading>> _previousReadings = {};
 
+  /// Titoli (normalizzati) letti con una prova forte di recente: una carta
+  /// accettata con uno di questi titoli si cerca come carta vera.
+  final LinkedHashMap<String, bool> _strongTitles = LinkedHashMap();
+
+  void _rememberStrong(OcrReading r) {
+    final title = r.title;
+    if (title == null) return;
+    final key = normalizeCardName(title);
+    _strongTitles
+      ..remove(key)
+      ..[key] = true;
+    if (_strongTitles.length > 256) {
+      _strongTitles.remove(_strongTitles.keys.first);
+    }
+  }
+
+  /// Prova forte per una lettura (anche fusa dallo stabilizzatore): set
+  /// esistente + numero, o un titolo letto con la struttura della carta.
+  bool _isStrong(OcrReading r) {
+    final set = r.setCode;
+    final number = r.collectorNumber;
+    if (set != null &&
+        number != null &&
+        CardEvidenceGate.isPlausibleNumber(number) &&
+        _resolver.isKnownSet(set)) {
+      return true;
+    }
+    final title = r.title;
+    return title != null && _strongTitles.containsKey(normalizeCardName(title));
+  }
+
+  /// Nome verificato sull'indice locale per una lettura senza prova forte.
+  String? _verifiedName(OcrReading r) {
+    if (_isStrong(r)) return null;
+    final title = r.title;
+    return title == null ? null : _titles.verified(title);
+  }
+
   /// Una lettura con set + numero (riga collezionista: quasi certamente una
   /// carta) si risolve subito; una con il solo titolo solo se l'ultimo
-  /// frame con la stessa rotazione ha letto lo stesso titolo. Il testo attorno alle carte
-  /// (scatole, cartellini), letto ogni volta un po' diverso, farebbe
-  /// altrimenti una ricerca per nome a ogni frame, che nel catalogo vero
-  /// può diventare una ricerca fuzzy su Scryfall (2 al secondo, in coda
-  /// davanti a quelle delle carte vere). Le letture solo titolo servono 3
-  /// frame per l'accettazione: il prefetch dal secondo è ancora in anticipo.
+  /// frame con la stessa rotazione ha letto lo stesso titolo: un titolo
+  /// letto ogni volta un po' diverso farebbe altrimenti una ricerca per
+  /// nome (fuzzy su Scryfall, 2 al secondo) a ogni frame. Le letture solo
+  /// titolo servono 3 frame per l'accettazione: il prefetch dal secondo è
+  /// ancora in anticipo.
   static bool _worthPrefetching(OcrReading r, List<OcrReading> previous) =>
       (r.setCode != null && r.collectorNumber != null) ||
       previous.any((p) => ScanStabilizer.sameCard(p, r) == true);
@@ -371,25 +443,24 @@ class MlKitCardRecognizer implements CameraCardRecognizer {
 
   /// Risolve in parallelo le carte accettate nello stesso frame e le
   /// emette nell'ordine dello stabilizzatore, dopo quelle precedenti.
+  ///
+  /// Una carta senza prova forte (solo il titolo verificato in locale) si
+  /// cerca solo per quel nome e, se non si trova, non viene emessa (resta
+  /// bloccata finché è inquadrata: nessun "non riconosciuta" per testo che
+  /// non è una carta).
   void _emit(List<AcceptedReading> accepted, int generation) {
-    final resolving = [
-      for (final a in accepted)
-        _resolver
-            .resolve(a.reading)
-            .then<RecognizedCard?>(
-              (c) => c,
-              onError: (Object e) {
-                debugPrint('MlKitCardRecognizer: risoluzione fallita ($e)');
-                return null;
-              },
-            ),
-    ];
+    final resolving = [for (final a in accepted) _resolveAccepted(a.reading)];
     final started = _clock();
     _emissions = _emissions.then((_) async {
-      final cards = await Future.wait(resolving);
+      final results = await Future.wait(resolving);
       for (var i = 0; i < accepted.length; i++) {
-        final card = cards[i];
+        final (card, strong) = results[i];
         if (_controller.isClosed) return;
+        if (card != null && !strong && card.best == null) {
+          // Titolo verificato ma nessuna stampa: non è una carta da
+          // segnalare.
+          continue;
+        }
         if (card != null && _running && generation == _generation) {
           _controller.add(card);
           if (timingLogs) {
@@ -410,5 +481,24 @@ class MlKitCardRecognizer implements CameraCardRecognizer {
         }
       }
     });
+  }
+
+  /// Risoluzione di una carta accettata e se aveva una prova forte.
+  Future<(RecognizedCard?, bool)> _resolveAccepted(OcrReading reading) async {
+    try {
+      if (_isStrong(reading)) return (await _resolver.resolve(reading), true);
+      final title = reading.title;
+      final name = title == null ? null : await _titles.check(title);
+      if (name == null) {
+        return (
+          RecognizedCard(reading: reading, recognizedAt: _clock()),
+          false,
+        );
+      }
+      return (await _resolver.resolve(reading, verifiedName: name), false);
+    } on Object catch (e) {
+      debugPrint('MlKitCardRecognizer: risoluzione fallita ($e)');
+      return (null, false);
+    }
   }
 }
