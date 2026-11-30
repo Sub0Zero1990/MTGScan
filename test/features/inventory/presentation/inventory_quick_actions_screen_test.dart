@@ -223,6 +223,29 @@ void main() {
       expect(beasts.single.status, ItemStatus.pendingConfirm);
     });
 
+    testWidgets('il messaggio con Annulla sparisce da solo (non resta '
+        'aperto sopra le altre schermate)', (tester) async {
+      await pumpInventory(tester);
+      await swipeLeft(tester, 4);
+      expect(find.byKey(const ValueKey('quick-undo')), findsOneWidget);
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('quick-undo')), findsNothing);
+    });
+
+    testWidgets('con TalkBack il messaggio con Annulla resta', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(accessibleNavigation: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await pumpInventory(tester);
+      await swipeLeft(tester, 4);
+      await tester.pump(const Duration(seconds: 30));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('quick-undo')), findsOneWidget);
+    });
+
     testWidgets('Rimuovi non riuscita: la riga torna visibile', (tester) async {
       final broken = _FailingDeleteInventory(inventory.items);
       usePhoneSurface(tester);
