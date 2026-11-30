@@ -140,9 +140,14 @@ class InventoryQuickActions {
 
   /// Annulla [result] (una volta sola). Le righe cambiate di nuovo nel
   /// frattempo (altro stato) o eliminate restano come sono.
-  Future<void> undoStatus(QuickStatusResult result) async {
-    if (result._undone) return;
+  ///
+  /// Restituisce, per le righe che avevano assorbito altre copie (merge),
+  /// l'id della riga in cui tornano le copie cambiate: `{vecchio id: nuovo
+  /// id}` (la riga con il vecchio id tiene le copie assorbite).
+  Future<Map<int, int>> undoStatus(QuickStatusResult result) async {
+    if (result._undone) return const {};
     result._undone = true;
+    final moved = <int, int>{};
     for (final change in result.changes.reversed) {
       final current = await _inventory.getItem(change.after.id);
       if (current == null || current.status != change.after.status) continue;
@@ -152,9 +157,11 @@ class InventoryQuickActions {
       } else {
         // Merge: la riga contiene anche le copie di un'altra riga.
         await _inventory.adjustQuantity(current.id, -before.quantity);
-        await _inventory.addItem(draftOf(before));
+        final back = await _inventory.addItem(draftOf(before));
+        moved[current.id] = back.id;
       }
     }
+    return moved;
   }
 
   /// Rimuove le righe [ids] intere (le vendute restano: sono lo storico).

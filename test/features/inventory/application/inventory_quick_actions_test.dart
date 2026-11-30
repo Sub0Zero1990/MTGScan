@@ -131,9 +131,14 @@ void main() {
       final result = await actions.setStatus([pending.id], ItemStatus.toSell);
       expect(result.changes.single.after.quantity, 3);
       expect(await inventory.getItem(old.id), isNull);
-      await actions.undoStatus(result);
+      final moved = await actions.undoStatus(result);
       final byStatus = {for (final i in inventory.items) i.status: i.quantity};
       expect(byStatus, {ItemStatus.toSell: 2, ItemStatus.pendingConfirm: 1});
+      // Le copie confermate tornano in una riga nuova (segnalata).
+      final back = inventory.items.firstWhere(
+        (i) => i.status == ItemStatus.pendingConfirm,
+      );
+      expect(moved, {pending.id: back.id});
     });
 
     test(
