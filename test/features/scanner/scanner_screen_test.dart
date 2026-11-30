@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -318,6 +320,22 @@ void main() {
       );
       await closeList(tester);
       expect(buttonText(tester, 'scan-list-subtitle'), '2 da confermare');
+    });
+
+    testWidgets('Conferma tutte appena aperta la lista: usa l\'impostazione '
+        'salvata anche se lo stream non è ancora arrivato', (tester) async {
+      await pump(
+        tester,
+        settings: _SlowQuickConfirmSettings({
+          'inventory.quickConfirmStatus': 'toKeep',
+        }),
+      );
+      await emit(tester, DemoData.shock);
+      await openList(tester);
+      await tester.tap(find.byKey(const ValueKey('scan-confirm-all')));
+      await tester.pumpAndSettle();
+      expect(statusOf(DemoData.shock), ItemStatus.toKeep);
+      expect(find.text('1 carta: Da tenere'), findsOneWidget);
     });
 
     testWidgets('Conferma tutte con Da tenere dalle impostazioni', (
@@ -771,4 +789,15 @@ class _FailingCameraRecognizer extends FakeCameraRecognizer {
     if (fail) throw StateError('camera');
     await super.start();
   }
+}
+
+/// Impostazioni in cui lo stream della conferma rapida non emette (ancora).
+class _SlowQuickConfirmSettings extends FakeSettingsStore {
+  _SlowQuickConfirmSettings(super.initial);
+
+  @override
+  Stream<String?> watchString(String key) =>
+      key == 'inventory.quickConfirmStatus'
+      ? StreamController<String?>.broadcast().stream
+      : super.watchString(key);
 }

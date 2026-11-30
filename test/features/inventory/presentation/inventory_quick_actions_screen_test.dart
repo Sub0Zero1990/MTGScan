@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -136,6 +138,17 @@ void main() {
       await gesture.up();
       await tester.pumpAndSettle();
       expect(statusOf(4), ItemStatus.toKeep);
+    });
+
+    testWidgets('impostazione Da tenere non ancora arrivata dallo stream: '
+        'lo swipe usa comunque quella salvata', (tester) async {
+      settings = _SlowQuickConfirmSettings({
+        QuickConfirmSettings.key: 'toKeep',
+      });
+      await pumpInventory(tester);
+      await swipeRight(tester, 4);
+      expect(statusOf(4), ItemStatus.toKeep);
+      expect(find.text('Beast Within: Da tenere'), findsOneWidget);
     });
 
     testWidgets('non disponibile per le carte già confermate o in mazzo', (
@@ -611,4 +624,15 @@ class _FailingDeleteInventory extends FakeInventoryRepository {
 
   @override
   Future<void> deleteItem(int id) async => throw StateError('db');
+}
+
+/// Impostazioni in cui lo stream della conferma rapida non emette (ancora):
+/// conta solo il valore salvato.
+class _SlowQuickConfirmSettings extends FakeSettingsStore {
+  _SlowQuickConfirmSettings(super.initial);
+
+  @override
+  Stream<String?> watchString(String key) => key == QuickConfirmSettings.key
+      ? StreamController<String?>.broadcast().stream
+      : super.watchString(key);
 }

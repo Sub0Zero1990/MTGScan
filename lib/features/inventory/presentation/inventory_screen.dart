@@ -102,16 +102,15 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   }
 
   /// Swipe a destra: conferma rapida di una carta "Da confermare".
-  Future<void> _confirm(InventoryRow row, ItemStatus status) async {
+  Future<void> _confirm(InventoryRow row) async {
     final actions = ref.read(inventoryQuickActionsProvider);
     final messenger = ScaffoldMessenger.of(context);
     final l10n = InventoryL10n.of(context);
-    final text = l10n.inventoryCardStatusChanged(
-      row.item.cardPrint.oracleName,
-      context.l10n.itemStatus(status),
-    );
+    final core = context.l10n;
     final QuickStatusResult result;
+    final ItemStatus status;
     try {
+      status = await resolveQuickConfirmStatus(ref);
       result = await actions.setStatus(
         [row.item.id],
         status,
@@ -124,7 +123,10 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     if (result.isEmpty) return;
     showQuickUndoSnackBar(
       messenger,
-      text: text,
+      text: l10n.inventoryCardStatusChanged(
+        row.item.cardPrint.oracleName,
+        core.itemStatus(status),
+      ),
       undoLabel: l10n.inventoryUndo,
       onUndo: () => actions.undoStatus(result),
     );
@@ -414,8 +416,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                         onLongPress: (row) => _selecting
                             ? _toggle(row.item.id)
                             : _enterSelection(row.item.id),
-                        onConfirm: (row) =>
-                            unawaited(_confirm(row, quickStatus)),
+                        onConfirm: (row) => unawaited(_confirm(row)),
                         onRemove: _remove,
                       )
                     : AsyncValueView(

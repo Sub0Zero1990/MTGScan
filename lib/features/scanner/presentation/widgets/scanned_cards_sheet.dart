@@ -86,29 +86,37 @@ class _ScannedCardsSheetState extends ConsumerState<ScannedCardsSheet> {
     );
   }
 
-  Future<void> _confirm(ScannedRow row, ItemStatus status) async {
-    final text = InventoryL10n.of(context).inventoryCardStatusChanged(
-      row.item.cardPrint.oracleName,
-      context.l10n.itemStatus(status),
-    );
+  Future<void> _confirm(ScannedRow row) async {
+    final l10n = InventoryL10n.of(context);
+    final core = context.l10n;
     final QuickStatusResult result;
+    final ItemStatus status;
     try {
+      status = await resolveQuickConfirmStatus(ref);
       result = await _session.confirm([row.item.id], status);
     } on Object {
       _showError();
       return;
     }
     if (result.isEmpty) return;
-    _showResult(text, () => _session.undoConfirm(result));
+    _showResult(
+      l10n.inventoryCardStatusChanged(
+        row.item.cardPrint.oracleName,
+        core.itemStatus(status),
+      ),
+      () => _session.undoConfirm(result),
+    );
   }
 
-  Future<void> _confirmAll(ItemStatus status) async {
+  Future<void> _confirmAll() async {
     if (_busy) return;
     final l10n = ScannerL10n.of(context);
-    final statusLabel = context.l10n.itemStatus(status);
+    final core = context.l10n;
     setState(() => _busy = true);
     final QuickStatusResult result;
+    final ItemStatus status;
     try {
+      status = await resolveQuickConfirmStatus(ref);
       result = await _session.confirmAll(status);
     } on Object {
       if (mounted) setState(() => _busy = false);
@@ -119,7 +127,7 @@ class _ScannedCardsSheetState extends ConsumerState<ScannedCardsSheet> {
     setState(() => _busy = false);
     if (result.isEmpty) return;
     _showResult(
-      l10n.scannerConfirmAllDone(result.changedCopies, statusLabel),
+      l10n.scannerConfirmAllDone(result.changedCopies, core.itemStatus(status)),
       () => _session.undoConfirm(result),
     );
   }
@@ -293,7 +301,7 @@ class _ScannedCardsSheetState extends ConsumerState<ScannedCardsSheet> {
                       item: row.item,
                       confirmStatus: status,
                       onConfirm: row.pending
-                          ? () => unawaited(_confirm(row, status))
+                          ? () => unawaited(_confirm(row))
                           : null,
                       onRemove: () => _remove(row),
                       // Solo le copie scansionate: le altre della riga
@@ -338,9 +346,7 @@ class _ScannedCardsSheetState extends ConsumerState<ScannedCardsSheet> {
             label: l10n.scannerConfirmAll(context.l10n.itemStatus(status)),
             icon: Icons.done_all,
             loading: _busy,
-            onPressed: pending == 0
-                ? null
-                : () => unawaited(_confirmAll(status)),
+            onPressed: pending == 0 ? null : () => unawaited(_confirmAll()),
           ),
           const SizedBox(height: AppSpacing.s),
           SecondaryButton(

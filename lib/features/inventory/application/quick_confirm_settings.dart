@@ -65,3 +65,11 @@ final quickConfirmSettingsProvider = Provider<QuickConfirmSettings>(
 final quickConfirmStatusProvider = StreamProvider.autoDispose<ItemStatus>(
   (ref) => ref.watch(quickConfirmSettingsProvider).watch(),
 );
+
+/// Stato della conferma rapida al momento di un'azione (swipe, "Conferma
+/// tutte"): quello già arrivato da [quickConfirmStatusProvider] o, se lo
+/// stream non ha ancora emesso (lista appena aperta), quello salvato. Mai
+/// il default al posto di una scelta diversa salvata.
+Future<ItemStatus> resolveQuickConfirmStatus(WidgetRef ref) async =>
+    ref.read(quickConfirmStatusProvider).value ??
+    await ref.read(quickConfirmSettingsProvider).load();
