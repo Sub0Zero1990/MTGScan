@@ -15,6 +15,7 @@ import 'package:mtg_scanner/features/scanner/data/mlkit_text_reader.dart';
 
 import '../../fakes/fakes.dart';
 import 'fixtures/card_scenes.dart';
+import 'fixtures/non_card_scenes.dart';
 
 class _FakeFrameSource implements CameraFrameSource {
   final List<String> calls = [];
@@ -146,9 +147,12 @@ class _GatedResolver extends CardResolver {
   final Completer<void> gate = Completer<void>();
 
   @override
-  Future<RecognizedCard> resolve(OcrReading reading) async {
+  Future<RecognizedCard> resolve(
+    OcrReading reading, {
+    String? verifiedName,
+  }) async {
     await gate.future;
-    return super.resolve(reading);
+    return super.resolve(reading, verifiedName: verifiedName);
   }
 }
 
@@ -160,15 +164,55 @@ OcrFrame grid1(List<PrintedLine> card) =>
 
 int processedFramesOf(MlKitCardRecognizer r) => r.processedFrames;
 
-/// Conta le ricerche per nome (le ricerche fuzzy remote di Scryfall nel
-/// catalogo vero).
-class _SuggestCountingCatalog extends FakeCatalogRepository {
+/// Conta le richieste al catalogo: [remote] sono quelle che nel catalogo
+/// vero possono arrivare a Scryfall (per nome fuzzy, stampe, set+numero),
+/// [localChecks] le verifiche sull'indice locale dei nomi.
+class _LookupCountingCatalog extends FakeCatalogRepository {
+  /// Ricerche per nome (`suggestNames`, la fuzzy remota se non c'è niente
+  /// in locale), senza quella di `warmUp`.
   final List<String> queries = [];
+  final List<String> remote = [];
+  final List<String> localChecks = [];
 
   @override
   Future<List<String>> suggestNames(String query, {int limit = 10}) {
-    if (query != 'a') queries.add(query);
+    if (query != 'a') {
+      queries.add(query);
+      remote.add('suggestNames($query)');
+    }
     return super.suggestNames(query, limit: limit);
+  }
+
+  @override
+  Future<String?> localCardName(String title) {
+    localChecks.add(title);
+    return super.localCardName(title);
+  }
+
+  @override
+  Future<CardPrint?> printBySetAndNumber(
+    String setCode,
+    String collectorNumber, {
+    CardLanguage? language,
+  }) {
+    remote.add('set($setCode $collectorNumber ${language?.code})');
+    return super.printBySetAndNumber(
+      setCode,
+      collectorNumber,
+      language: language,
+    );
+  }
+
+  @override
+  Future<List<CardPrint>> printsOfName(String name, {CardLanguage? language}) {
+    remote.add('prints($name)');
+    return super.printsOfName(name, language: language);
+  }
+
+  @override
+  Future<CardPrint?> bestPrintForName(String name, {CardLanguage? language}) {
+    remote.add('best($name)');
+    return super.bestPrintForName(name, language: language);
   }
 }
 
@@ -600,7 +644,7 @@ void main() {
 
     test('testo attorno diverso a ogni frame: nessuna ricerca per nome '
         'anticipata', () async {
-      final catalog = _SuggestCountingCatalog();
+      final catalog = _LookupCountingCatalog();
       final noisy = _ScriptedReader([
         'Booster Night Alpha',
         'Tavolo Verde Grande',
@@ -624,9 +668,9 @@ void main() {
       expect(catalog.queries, isEmpty);
     });
 
-    test('titolo senza riga collezionista: cercato dal secondo frame '
-        'concorde', () async {
-      final catalog = _SuggestCountingCatalog();
+    test('titolo senza riga collezionista: verificato sull\'indice locale, '
+        'nessuna ricerca per nome', () async {
+      final catalog = _LookupCountingCatalog();
       final titleOnly = _ScriptedReader(['Rhystic Study\nEnchantment']);
       final r = MlKitCardRecognizer(
         catalog: catalog,
@@ -642,13 +686,14 @@ void main() {
       await r.start();
       await frames(1);
       await pumpEventQueue();
-      expect(catalog.queries, isEmpty);
-      await frames(1);
-      await pumpEventQueue();
-      expect(catalog.queries, isNotEmpty);
-      await frames(1);
+      expect(catalog.localChecks, ['Rhystic Study']);
+      expect(catalog.remote, isEmpty);
+      await frames(3);
       await pumpEventQueue();
       expect(got.single.best, DemoData.rhysticStudy);
+      expect(catalog.queries, isEmpty);
+      expect(catalog.remote, everyElement(startsWith('prints(Rhystic Study')));
+      expect(catalog.localChecks, ['Rhystic Study']);
     });
 
     test('la stampa viene cercata già dalla prima lettura', () async {
@@ -665,6 +710,136 @@ void main() {
       await frames(1);
       await pumpEventQueue();
       expect(catalog.lookups, greaterThan(0));
+    });
+  });
+
+  group('solo carte vere', () {
+    late _LookupCountingCatalog catalog;
+    late MlKitCardRecognizer r;
+    late List<RecognizedCard> got;
+
+    /// [n] frame (uno ogni 400 ms) con [frame] letto in ogni rotazione.
+    Future<void> run(OcrFrame frame, {int n = 8}) async {
+      catalog = _LookupCountingCatalog();
+      reader.frames = (_) => frame;
+      r = MlKitCardRecognizer(
+        catalog: catalog,
+        frameSource: source,
+        textReader: reader,
+        stabilizer: ScanStabilizer(cooldown: Duration.zero),
+        timingLogs: false,
+        clock: () => now,
+      );
+      got = [];
+      final s = r.recognitions.listen(got.add);
+      addTearDown(s.cancel);
+      addTearDown(r.dispose);
+      await r.start();
+      await frames(n);
+      await pumpEventQueue();
+    }
+
+    for (final MapEntry(key: name, value: frame) in nonCardScenes().entries) {
+      test('$name: nessuna ricerca nel catalogo, nessun evento', () async {
+        await run(frame);
+        expect(reader.reads, greaterThanOrEqualTo(8));
+        expect(got, isEmpty);
+        expect(catalog.remote, isEmpty);
+        expect(catalog.queries, isEmpty);
+      });
+    }
+
+    test('scatola di cereali: il marchio con la forma di un titolo si '
+        'controlla solo sull\'indice locale', () async {
+      await run(cerealBox());
+      expect(catalog.localChecks.toSet(), {'Crunchy Oats'});
+      // Un controllo ogni 2 s al massimo (8 frame = 3,2 s).
+      expect(catalog.localChecks.length, lessThanOrEqualTo(2));
+      expect(got, isEmpty);
+      expect(catalog.remote, isEmpty);
+    });
+
+    test('carta giapponese: set + numero con la lingua letta, nessuna '
+        'ricerca per nome', () async {
+      await run(japaneseCard());
+      expect(got.single.best, DemoData.rhysticStudy);
+      expect(got.single.reading.language, CardLanguage.ja);
+      expect(catalog.queries, isEmpty);
+      expect(catalog.localChecks, isEmpty);
+      expect(catalog.remote, contains('set(wot 25 ja)'));
+    });
+
+    test('carta con il solo titolo leggibile: riconosciuta con l\'indice '
+        'locale, senza ricerche fuzzy', () async {
+      await run(grid1(m15Card(title: 'Rhystic Study')));
+      expect(got.single.best, DemoData.rhysticStudy);
+      expect(catalog.queries, isEmpty);
+      expect(catalog.localChecks.toSet(), {'Rhystic Study'});
+      expect(catalog.remote, everyElement(startsWith('prints(Rhystic Study')));
+    });
+
+    test('titolo con la forma giusta ma sconosciuto all\'indice locale: '
+        'nessun "non riconosciuta"', () async {
+      await run(grid1(m15Card(title: 'Quixotic Wanderer')));
+      expect(got, isEmpty);
+      expect(catalog.remote, isEmpty);
+    });
+
+    test('struttura della carta vista ma carta non trovata: "non '
+        'riconosciuta"', () async {
+      await run(
+        grid1(
+          m15Card(
+            title: 'Quixotic Wanderer',
+            type: 'Creature — Human Scout',
+            numberLine: '025/271 R',
+            setLine: 'XYZ • EN',
+          ),
+        ),
+      );
+      expect(got, hasLength(1));
+      expect(got.single.best, isNull);
+      expect(got.single.reading.title, 'Quixotic Wanderer');
+    });
+
+    test('più carte e testo attorno: solo le carte', () async {
+      await run(
+        scene(
+          [
+            PlacedCard(
+              rhysticCard(),
+              origin: const OcrPoint(60, 200),
+              pxPerMm: 5,
+            ),
+            PlacedCard(
+              titheCard(),
+              origin: const OcrPoint(1000, 300),
+              pxPerMm: 5,
+              angle: 90,
+            ),
+            PlacedCard(
+              beastCard(),
+              origin: const OcrPoint(400, 1700),
+              pxPerMm: 5,
+              angle: 180,
+            ),
+          ],
+          noise: [
+            ...cerealBox().lines.map(
+              (l) => noiseLine(l.text, l.left! + 1300, l.top! + 900, h: 40),
+            ),
+            noiseLine('Llanowar Elves', 40, 40, h: 30),
+            noiseLine('€ 1,20', 40, 80, h: 30),
+          ],
+        ),
+      );
+      expect(got.map((c) => c.best?.oracleName).toSet(), {
+        'Rhystic Study',
+        'Smothering Tithe',
+        'Beast Within',
+      });
+      expect(got, hasLength(3));
+      expect(catalog.queries, isEmpty);
     });
   });
 
