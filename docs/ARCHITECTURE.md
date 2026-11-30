@@ -123,8 +123,9 @@ badge: `StatusBadge(status: s)`.
 - `Marketplace` (`cardtrader`, `cardmarket`), `PricingStrategy`
   (`quick`=Rapida, `market`=Mercato, `max`=Massimo), `DeckFormat`,
   `DeckSection`, `DeckSource`, `ListingStatus`, `PriceSource`, `TodoKind`.
-  Lo scanner ha una sola modalità: le sue opzioni rapide
-  (`ScannerOptions`, `ScanDestination`) stanno in `features/scanner`.
+  Lo scanner ha una sola modalità e nessuna opzione: ogni carta entra
+  "Da confermare". Lo stato della conferma rapida (`toSell`/`toKeep`) è
+  un'impostazione dell'inventario (`QuickConfirmSettings`).
 - Le etichette italiane degli enum stanno nell'ARB core, non negli enum:
   `context.l10n.itemStatus(s)`, `.language(l)`, `.pricingStrategy(s)`,
   `.deckFormat(f)`, `.locationShort(loc, page)` (`Binder 2, p. 14`).
@@ -247,31 +248,51 @@ descrive i comportamenti che il reale deve replicare.
   (`CardEvidenceGate`: set esistente + numero, struttura della carta, o un
   titolo verificato sull'indice locale con
   `CatalogRepository.localCardName`; un testo qualunque non fa ricerche
-  su Scryfall). Ogni carta riconosciuta, anche più insieme, secondo le
-  opzioni rapide (`ScannerOptionsStore`, chiavi `scanner.confirmCards` e
-  `scanner.destination` in `SettingsStore`; la vecchia `scanner.mode`
-  viene convertita: `lot` → bulk senza conferma, le altre → conferma, da
-  vendere):
-  - **Conferma le carte on** → `addItem(pendingConfirm)` (condizione
-    `Condition.defaultScanned`); coda e totale ("4 da confermare · Totale
-    65,45 €") sono le righe aggiunte in questa sessione. "Rivedi N carte" →
-    `AppRoutes.confirm(itemIds: ids)` ("1 di N"); il tocco su una carta
-    della coda → `AppRoutes.confirm(itemIds: [id])`. Le `pendingConfirm`
-    restano in inventario finché non confermate: la Home le mostra nel "Da
-    fare" (`AppRoutes.confirm()` senza id = tutte le `pendingConfirm`).
-  - **off** → `addItem` con la destinazione (`toSell` o `bulk`) senza
-    conferma; contatore e totale locali. Nel piano annunci le righe `bulk`
-    finiscono in `bulkLines` ("Lotto bulk – N carte sotto 0,10 €", soglia
-    `SellPlan.bulkThreshold`).
-  - Dopo ogni carta un messaggio breve ("Lightning Bolt aggiunta") con
-    **Annulla** → `adjustQuantity(id, -1)` (toglie solo quella copia).
+  su Scryfall). Ogni carta riconosciuta, anche più insieme, →
+  `addItem(pendingConfirm)` (condizione `Condition.defaultScanned`), senza
+  opzioni (le vecchie chiavi `scanner.mode`, `scanner.confirmCards`,
+  `scanner.destination` vengono cancellate all'apertura dello scanner).
+  - Dopo ogni carta un messaggio breve ("Lightning Bolt da confermare")
+    con **Annulla** → `adjustQuantity(id, -1)` (toglie solo quella copia,
+    mai per una carta già confermata).
+  - "Carte scansionate (N) · Totale" apre la lista della sessione: righe
+    seguite con `watchItem` (stato dal vivo, righe rimosse che spariscono,
+    merge tra righe della sessione). Tocco → `AppRoutes.confirm(itemIds:
+    [id])`; "Rivedi tutte" → `AppRoutes.confirm(itemIds: ids)` ("1 di N");
+    "Conferma tutte" e swipe → `InventoryQuickActions` (sotto).
+  - Le `pendingConfirm` restano in inventario finché non confermate: la
+    Home le mostra nel "Da fare" (`AppRoutes.confirm()` senza id = tutte
+    le `pendingConfirm`), l'Inventario con il badge "Da confermare".
   - Prezzo (`PriceService.snapshot`) dopo la scrittura, senza bloccare la
     carta successiva.
+- **Conferma rapida (C, usata anche da B).** `InventoryQuickActions`
+  (`features/inventory/application`): stato della conferma rapida da
+  `QuickConfirmSettings` (chiave `inventory.quickConfirmStatus`, `toSell`
+  di default o `toKeep`, scelta in Impostazioni).
+  - **Swipe a destra** (Inventario e lista dello scanner, solo
+    `pendingConfirm`) e **Conferma tutte** → `setStatus(id, stato)`
+    (atomico, con merge); Annulla → `setStatus(id, pendingConfirm)`, o, se
+    la riga aveva assorbito un'altra riga, `adjustQuantity(id, -n)` +
+    `addItem(bozza pendingConfirm)`.
+  - **Selezione multipla** dell'Inventario: "Da vendere" / "Da tenere"
+    con `setStatus` su righe da confermare e già confermate; le righe
+    **`inDeck` non si toccano** (le gestisce `DeckInventorySync`;
+    `setStatus` lascerebbe il `deckId`), le `sold` non sono nella lista né
+    si toccano. Le copie trattenute per i mazzi protetti non richiedono
+    nulla: il piano annunci le ricalcola dallo stato.
+  - **Swipe a sinistra** e "Rimuovi" (con conferma) → `deleteItem` della
+    riga **intera** (l'etichetta dice "Rimuovi tutte (N)"); Annulla →
+    `addItem` della stessa bozza (stessi campi e `addedAt`, nuovo id) e
+    `ListingRepository.saveListing` degli annunci cancellati dal CASCADE,
+    ricollegati alla nuova riga. Le vendite (`sale_events`, `SET NULL`)
+    restano senza riga.
+  - Ogni Annulla vale una volta sola e non dipende dalla schermata (il
+    messaggio segue la schermata visibile).
 - **Conferma carta (B).** Conferma → `updateItem(item.copyWith(...,
   status: toSell|toKeep|bulk))` (fa merge e restituisce la riga); per le
-  `pendingConfirm` la scelta iniziale di "Cosa ne fai" è la destinazione
-  delle opzioni rapide. Salta → passa alla successiva lasciando la riga
-  `pendingConfirm`. Posizione:
+  `pendingConfirm` la scelta iniziale di "Cosa ne fai" è lo stato della
+  conferma rapida (Lotto bulk resta una scelta di questa schermata). Salta
+  → passa alla successiva lasciando la riga `pendingConfirm`. Posizione:
   `await context.push<StorageLocation>(AppRoutes.settingsLocationsPicker)`
   (schermata di C in modalità selettore), pagina chiesta da B. Posizione di
   default: `SettingsKeys.defaultLocationId`.
@@ -300,8 +321,8 @@ liberamente file nuovi sotto le proprie cartelle.
 | Package | Possiede |
 |---|---|
 | **A – Catalogo** | `lib/features/catalog/**`, `lib/core/di/catalog_providers.dart`, `test/features/catalog/**` (fixture JSON in `test/features/catalog/fixtures/`). Scrive le tabelle `cached_cards`, `card_names`, `card_sets`. |
-| **B – Scanner** | `lib/features/scanner/**` (Scanner con le opzioni rapide, Conferma carta, permessi camera, `OcrParser`, `CardEvidenceGate`, `ScanStabilizer`, `MlKitCardRecognizer`), `lib/core/di/scanner_providers.dart`, `test/features/scanner/**`. Scrive nell'inventario solo tramite `InventoryRepository`. |
-| **C – Inventario e Home** | `lib/features/inventory/**` (Inventario, dettaglio riga, Posizioni anche come selettore `selectMode`, Backup), `lib/features/home/**`, `lib/core/di/inventory_providers.dart`, `test/features/inventory/**`, `test/features/home/**`. Scrive `inventory_items`, `storage_locations`; il backup legge tutte le tabelle utente. |
+| **B – Scanner** | `lib/features/scanner/**` (Scanner con la lista delle carte scansionate, Conferma carta, permessi camera, `OcrParser`, `CardEvidenceGate`, `ScanStabilizer`, `MlKitCardRecognizer`), `lib/core/di/scanner_providers.dart`, `test/features/scanner/**`. Scrive nell'inventario solo tramite `InventoryRepository`. |
+| **C – Inventario e Home** | `lib/features/inventory/**` (Inventario con swipe e selezione multipla, azioni e impostazione della conferma rapida, dettaglio riga, Posizioni anche come selettore `selectMode`, Backup), `lib/features/home/**`, `lib/core/di/inventory_providers.dart`, `test/features/inventory/**`, `test/features/home/**`. Scrive `inventory_items`, `storage_locations`; il backup legge tutte le tabelle utente. |
 | **D – Prezzi** | `lib/features/pricing/**` (Prezzo, Commissioni), `lib/core/di/pricing_providers.dart`, `test/features/pricing/**`. Scrive `price_quotes`, `cardmarket_price_guide`, `marketplace_fees`, chiavi `pricing.*` di `SettingsStore`. |
 | **E – Marketplace e Annunci** | `lib/features/marketplace/**` (Annunci, Lotto bulk, Anteprima pubblicazione, Collega CardTrader, client CardTrader, exporter CSV, planner, polling ordini), `lib/core/di/marketplace_providers.dart`, `docs/cardmarket-csv.md` (nuovo), `test/features/marketplace/**`. Scrive `listings`, `sale_events`, `card_trader_blueprints`, chiavi `listings.*`/`marketplace.*`. |
 | **F – Mazzi** | `lib/features/decks/**` (Mazzi, Dettaglio, Import, parser, completamento, bracket, wantlist), `lib/core/di/deck_providers.dart`, `test/features/decks/**`. Scrive `decks`, `deck_entries`; aggiorna lo stato `inDeck` via `InventoryRepository`. |
@@ -336,7 +357,7 @@ costruttore**):
 | `/ai/ideas` | `DeckIdeasScreen()` | `features/ai/presentation/deck_ideas_screen.dart` | G |
 | `/ai/ideas/:ideaId` | `DeckIdeaDetailScreen(ideaId:)` | `features/ai/presentation/deck_idea_detail_screen.dart` | G |
 | `/ai/connect` | `OpenRouterConnectScreen()` | `features/ai/presentation/openrouter_connect_screen.dart` | G |
-| `/settings` | `SettingsScreen()` (hub, già implementato) | `features/settings/presentation/settings_screen.dart` | H |
+| `/settings` | `SettingsScreen()` (hub, già implementato; anche la conferma rapida "Swipe a destra") | `features/settings/presentation/settings_screen.dart` | H |
 
 Selettori (schermate che restituiscono un valore con `context.pop(valore)`):
 `await context.push<CardPrint>(AppRoutes.catalogSearch(select: true))`,
@@ -352,9 +373,8 @@ nel mockup). Se una schermata ha bisogno di parametri in più: query
 parameter opzionali gestiti dentro la schermata stessa, oppure richiesta a
 WP-H.
 
-**Il pulsante "Scan"** apre `/scan` (una sola modalità; le opzioni rapide
-"Conferma le carte" e "Da vendere / Lotto bulk" sono impostazioni dello
-scanner, non parametri della route: un vecchio `?mode=` viene ignorato). La card "Rivedi e pubblica" della Home naviga a
+**Il pulsante "Scan"** apre `/scan` (una sola modalità, senza opzioni né
+parametri: un vecchio `?mode=` viene ignorato). La card "Rivedi e pubblica" della Home naviga a
 `AppRoutes.listings`; la riga "Lotto bulk" degli Annunci a
 `AppRoutes.listingsBulk`; "Idee di mazzo" a `AppRoutes.aiIdeas`.
 

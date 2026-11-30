@@ -1,9 +1,9 @@
 # Scanner (WP-B)
 
-Riconoscimento delle carte con la fotocamera (una sola modalità, con le
-opzioni rapide "Conferma le carte" e "Da vendere / Lotto bulk"), solo per
-le carte vere, e schermata Conferma carta. Flussi: `docs/ARCHITECTURE.md`
-§4.2.
+Riconoscimento delle carte con la fotocamera (una sola modalità, senza
+opzioni: ogni carta va nell'inventario "Da confermare"), solo per le carte
+vere, lista delle carte scansionate e schermata Conferma carta. Flussi:
+`docs/ARCHITECTURE.md` §4.2.
 
 ## Struttura
 
@@ -21,8 +21,7 @@ lib/features/scanner/
     card_resolver.dart         CardResolver: CatalogRepository → stampe candidate (cache, prefetch)
     camera_card_recognizer.dart  CardRecognizer con anteprima vera (interfaccia)
     camera_permission.dart     CameraPermissionService (interfaccia)
-    scanner_options.dart       ScannerOptions (Conferma, destinazione) + ScannerOptionsStore
-    scan_session.dart          stato di una sessione scanner (coda, aggiunte, Annulla)
+    scan_session.dart          sessione dello scanner: carte aggiunte (dal vivo), Annulla, conferma/rimozione
     confirm_session.dart       logica di Conferma carta ("x di N")
   data/
     mlkit_card_recognizer.dart MlKitCardRecognizer (pipeline, throttling, log dei tempi)
@@ -31,7 +30,9 @@ lib/features/scanner/
     input_image_converter.dart CameraImage → InputImage (NV21, YUV_420_888, BGRA8888), rotazione di prova
     permission_handler_camera_permission.dart
   presentation/
-    scanner_screen.dart, confirm_card_screen.dart, widgets/
+    scanner_screen.dart, confirm_card_screen.dart
+    widgets/scanned_cards_sheet.dart  lista "Carte scansionate" (modale)
+    widgets/scanner_panels.dart       pulsante "Carte scansionate (N)", messaggio con Annulla
 lib/core/di/scanner_providers.dart  cardRecognizerProvider (ML Kit), cameraPermissionProvider
 ```
 
@@ -228,45 +229,64 @@ titolo simile), non dalla posizione:
 Il recognizer emette **una `RecognizedCard` per carta**, nell'ordine in cui
 le carte sono state viste.
 
-### Modalità unica e opzioni rapide
+### Modalità unica: tutto in inventario "Da confermare"
 
-Una sola modalità: ogni carta emessa (anche più carte inquadrate insieme)
-viene aggiunta subito, una per evento, secondo le **opzioni rapide**
-sotto l'inquadratura (a portata di pollice, un tocco per cambiarle; su
-schermi stretti si rimpiccioliscono invece di andare a capo):
-
-- **Conferma** (pillola gialla con la spunta quando è attiva; tooltip e
-  semantica "Conferma le carte"):
-  - **on** (default): `addItem(pendingConfirm)`; il pannello in basso
-    mostra la coda "N da confermare · Totale", le ultime tre carte e
-    **Rivedi N carte** → Conferma carta "1 di N"; il tocco su una carta
-    della coda apre Conferma carta solo per quella. Al ritorno la coda
-    perde le carte confermate o eliminate;
-  - **off**: `addItem` con la destinazione, senza conferma; il pannello
-    mostra "N carte aggiunte · Totale" e le ultime tre.
-- **Destinazione**: "Da vendere" (`toSell`) o "Lotto bulk" (`bulk`). Con
-  la conferma attiva è la scelta iniziale di "Cosa ne fai" in Conferma
-  carta (Vendi / Tieni / Lotto bulk).
+Una sola modalità e nessuna opzione (le opzioni rapide "Conferma" e
+"Da vendere / Lotto bulk" di #15 sono state tolte con #17): ogni carta
+emessa (anche più carte inquadrate insieme) entra subito nell'inventario,
+una per evento, con `addItem(pendingConfirm)` (condizione
+`Condition.defaultScanned`, posizione `SettingsKeys.defaultLocationId`).
+La conferma si fa dopo: dalla lista qui sotto, dall'Inventario (swipe e
+selezione multipla) o da Conferma carta (to-do della Home).
 
 Dopo ogni carta, al posto di "Inquadra una o più carte", un messaggio breve
-("Lightning Bolt aggiunta", "… nel lotto bulk", "… da confermare") con
-**Annulla** (`adjustQuantity(-1)`: toglie solo quella copia, anche se la
-riga era già in inventario; una volta sola anche con un doppio tocco, e
-mai per una carta già confermata); sparisce dopo 4 s o alla carta
-successiva.
-Non copre l'inquadratura né i pannelli. "Carta non riconosciuta" compare
-solo per una carta con una prova forte (vedi sopra) che il catalogo non
-trova.
+("Lightning Bolt da confermare") con **Annulla** (`adjustQuantity(-1)`:
+toglie solo quella copia, anche se la riga era già in inventario; una
+volta sola anche con un doppio tocco, e mai per una carta già confermata);
+sparisce dopo 4 s o alla carta successiva. Non copre l'inquadratura né il
+pannello. "Carta non riconosciuta" compare solo per una carta con una prova
+forte (vedi sopra) che il catalogo non trova.
 
-Le opzioni sono ricordate nelle impostazioni (`ScannerOptionsStore`:
-`scanner.confirmCards` = `true`/`false`, `scanner.destination` =
-`toSell`/`bulk`). **Migrazione**: se mancano e c'è la vecchia modalità
-`scanner.mode` (`ScanMode.name`), `single`/`burst` → conferma, da vendere;
-`lot` → bulk senza conferma; la vecchia chiave viene cancellata. Nessuna
-versione rilasciata salvava la modalità (era solo il parametro `?mode=`
-della route, ora ignorato): la conversione copre comunque un valore
-salvato. Le carte riconosciute prima della lettura delle opzioni la
-aspettano.
+In basso, sempre visibile, il pulsante **Carte scansionate (N)** con "M da
+confermare · Totale" (a zero carte è disattivato: "Nessuna carta per ora").
+N conta le copie scansionate **in questa sessione** ancora in inventario;
+il totale è il trend (NM) di quelle copie. Apre la **lista** (modale dal
+basso, trascinabile, con la fotocamera ferma finché è aperta):
+
+- una riga per riga d'inventario della sessione (nome ×quantità, set ·
+  lingua · condizione, prezzo, stato), aggiornata dal vivo
+  (`InventoryRepository.watchItem`): una riga confermata cambia badge, una
+  rimossa sparisce, una assorbita da un'altra riga della sessione (merge)
+  passa le sue copie a quella. Una riga può contenere anche copie già
+  presenti prima della sessione (stessa chiave di merge): la quantità
+  mostrata è quella della riga, il conteggio solo le copie scansionate;
+- **tocco** su una carta → Conferma carta solo per quella
+  (`AppRoutes.confirm(itemIds: [id])`); **Rivedi tutte** → Conferma carta
+  "1 di N" su tutte le righe della sessione. Conferma carta si apre sopra
+  la lista, che al ritorno è aggiornata;
+- **Conferma tutte: Da vendere/Da tenere** → `setStatus` atomico sulle
+  sole righe ancora da confermare, con lo stato della **conferma rapida**
+  delle Impostazioni; messaggio "N carte: Da vendere" con Annulla;
+- **swipe** come nell'Inventario: a destra conferma una carta da
+  confermare (stato della conferma rapida), a sinistra rimuove la riga
+  intera; Annulla nel messaggio breve (dentro la lista, sopra i pulsanti).
+
+Le azioni sono quelle dell'Inventario (`InventoryQuickActions`, vedi
+`docs/ARCHITECTURE.md` §4.2): stessa semantica di merge, righe in mazzo e
+vendute non toccate, Annulla una volta sola.
+
+**Migrazione delle impostazioni**: le chiavi delle vecchie opzioni
+(`scanner.mode`, `scanner.confirmCards`, `scanner.destination`) non si
+leggono più; all'apertura dello scanner vengono cancellate se presenti
+(`ScanSession.removeLegacySettings`, errori ignorati). Nessuna migrazione
+del database.
+
+**Conferma carta** resta la revisione completa (stampa, lingua, foil,
+posizione, condizione e "Cosa ne fai": Vendi / Tieni / Lotto bulk). Per le
+righe da confermare la scelta iniziale è lo stato della conferma rapida
+delle Impostazioni (Vendi o Tieni); **Lotto bulk** resta disponibile qui
+perché è una scelta esplicita della revisione, non una scelta rapida (non
+c'è nello swipe, in "Conferma tutte" né nella selezione multipla).
 
 Il prezzo arriva dopo la scrittura nell'inventario e non ritarda la carta
 successiva.
@@ -418,17 +438,18 @@ Fotocamera e ML Kit non girano nel container di sviluppo: la logica è
 testata con sorgenti finte e fixture sintetiche (posizioni e angoli
 calcolati da un modello della carta), ma servono prove su telefono per:
 - **più carte**: 2, 3 e 4 carte in griglia (anche a contatto), con testo
-  attorno; ognuna aggiunta una volta; con la conferma "N da confermare" →
-  Rivedi → Conferma carta "1 di N", senza la conferma "N carte aggiunte"
-  con Annulla;
+  attorno; ognuna aggiunta una volta "da confermare"; "Carte scansionate
+  (N)" → lista → Rivedi tutte → Conferma carta "1 di N", Conferma tutte,
+  swipe a destra e a sinistra con Annulla;
 - **solo carte vere**: inquadrare un libro, una scatola, lo schermo di un
   altro telefono, un cartellino del negozio, una deck box: nessun evento e
   nessuna richiesta (`adb logcat -s flutter`: nessuna riga `MTGScan[card]`;
   con un proxy, nessuna `cards/named?fuzzy`); una carta con la riga
   collezionista coperta (dito, sleeve opaca) riconosciuta dal titolo;
   una pedina non viene aggiunta;
-- **opzioni rapide**: uso con una mano (pollice), lettura delle etichette
-  sotto la luce del negozio, opzioni ricordate dopo la chiusura dell'app;
+- **lista delle carte scansionate**: pulsante raggiungibile con il
+  pollice, lista trascinabile, swipe senza conflitti con lo scorrimento,
+  fotocamera ferma con la lista aperta e ripresa alla chiusura;
 - **orientamento**: carta ruotata di 90°, 180°, 270° e inclinata di 10–20°;
   tempo per trovarla (log `rot +90°` ecc.); carte con orientamenti diversi
   insieme;
@@ -450,8 +471,8 @@ calcolati da un modello della carta), ma servono prove su telefono per:
   `BoxFit.cover`), torcia, fuoco continuo su carte vicine;
 - stream NV21 su Android e BGRA su iOS, rotazione in verticale;
 - permesso negato / negato per sempre / ritorno dalle impostazioni;
-- rilascio della fotocamera in background e sopra lo scanner (Conferma
-  carta, ricerca carte, posizioni).
+- rilascio della fotocamera in background e sopra lo scanner (lista delle
+  carte scansionate, Conferma carta, ricerca carte, posizioni).
 
 ## Dipendenze da altri package
 
@@ -460,4 +481,8 @@ calcolati da un modello della carta), ma servono prove su telefono per:
 - WP-C: `LocationsScreen(selectMode: true)` fa `context.pop(location)`
   (Posizione); la pagina del binder la chiede lo scanner.
 - WP-D: `PriceService.snapshot` per trend e totali.
+- WP-C: `InventoryQuickActions` (conferma rapida, rimozione, Annulla),
+  `QuickConfirmSettings` (stato della conferma rapida, chiave
+  `inventory.quickConfirmStatus`), `QuickSwipeRow` e `InventoryRowTile`
+  per le righe della lista.
 - Impostazione `SettingsKeys.defaultLocationId`: posizione delle nuove carte.

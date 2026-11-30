@@ -77,9 +77,9 @@ conversione v1→v2 andrà scritta insieme alla v2.
    presente). Da verificare con la prima build su Mac.
 2. `AppChip` compatto — **fatto**: `dense`, `padding`, `height`;
    rimosso `CompactChip`.
-3. `AppSegmentedControl` a pillola — **fatto**: `pill: true`, usato dal
-   selettore della destinazione nelle opzioni rapide dello scanner (le tre
-   modalità sono state sostituite da una sola con #15).
+3. `AppSegmentedControl` a pillola — **fatto**: `pill: true` (era usato
+   dalle opzioni rapide dello scanner, tolte con #17: le carte vanno
+   sempre in inventario "Da confermare").
 4. Recognizer nei test — **fatto**: `baseTestOverrides()` usa
    `FakeCardRecognizer`; `cameraPermissionProvider` non è tra i fake.
 
