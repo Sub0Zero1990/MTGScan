@@ -209,4 +209,115 @@ class InventoryL10nIt extends InventoryL10n {
 
   @override
   String get backupShareSubject => 'Backup MTG Scanner';
+
+  @override
+  String get inventorySelect => 'Seleziona più carte';
+
+  @override
+  String inventorySelectionCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count selezionate',
+      one: '1 selezionata',
+      zero: 'Nessuna selezionata',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get inventorySelectAll => 'Seleziona tutte';
+
+  @override
+  String get inventoryDeselectAll => 'Deseleziona';
+
+  @override
+  String get inventoryExitSelection => 'Esci dalla selezione';
+
+  @override
+  String get inventoryActionRemove => 'Rimuovi';
+
+  @override
+  String inventoryRemoveConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Rimuovere $count carte dall\'inventario?',
+      one: 'Rimuovere 1 carta dall\'inventario?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get inventoryRemoveConfirmBody => 'Potrai annullare subito dopo.';
+
+  @override
+  String inventoryRemovedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count carte rimosse',
+      one: '1 carta rimossa',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String inventoryRemovedCard(String name) {
+    return '$name rimossa';
+  }
+
+  @override
+  String inventoryRemovedCards(String name, int count) {
+    return '$name ×$count rimosse';
+  }
+
+  @override
+  String inventoryStatusChanged(int count, String status) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count carte: $status',
+      one: '1 carta: $status',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String inventoryCardStatusChanged(String name, String status) {
+    return '$name: $status';
+  }
+
+  @override
+  String inventorySkippedInDeck(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count carte in mazzo non modificate (si gestiscono dal mazzo)',
+      one: '1 carta in mazzo non modificata (si gestisce dal mazzo)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get inventoryNothingChanged => 'Nessuna carta modificata';
+
+  @override
+  String get inventoryUndo => 'Annulla';
+
+  @override
+  String inventorySwipeRemove(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Rimuovi tutte ($count)',
+      one: 'Rimuovi',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String inventoryA11yConfirm(String status) {
+    return 'Conferma come $status';
+  }
 }
