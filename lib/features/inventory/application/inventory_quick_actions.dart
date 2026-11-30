@@ -10,10 +10,23 @@ import '../../../core/domain/domain.dart';
 /// stesso id).
 @immutable
 class StatusChange {
-  const StatusChange({required this.before, required this.after});
+  const StatusChange({
+    required this.before,
+    required this.after,
+    this.absorbed,
+    this.listingIds = const [],
+  });
 
   final InventoryItem before;
   final InventoryItem after;
+
+  /// La riga identica nel nuovo stato che il merge ha assorbito, com'era
+  /// prima (`null` senza merge).
+  final InventoryItem? absorbed;
+
+  /// Annunci della riga prima del merge: con l'Annulla tornano con le sue
+  /// copie.
+  final List<int> listingIds;
 }
 
 /// Esito di [InventoryQuickActions.setStatus]. Le quantità sono **copie**
@@ -73,14 +86,19 @@ class QuickRemoval {
 ///
 /// - [setStatus]: "Da vendere" / "Da tenere" su più righe (o la conferma
 ///   rapida delle sole "Da confermare" con `onlyPending`). Usa
-///   `InventoryRepository.setStatus`, atomico e con merge. Le righe **In
+///   `InventoryRepository.setStatus`, atomico e con merge; dopo un merge
+///   la riga risultante tiene prezzo, marketplace, note e data di aggiunta
+///   della riga che c'era già (il merge del repository terrebbe quelli
+///   della riga cambiata, di solito una carta appena scansionata). Le righe **In
 ///   mazzo** non si toccano (le gestiscono i mazzi, `DeckInventorySync`:
 ///   `setStatus` lascerebbe il `deckId`), le **vendute** nemmeno. Le copie
 ///   "Da vendere" trattenute per un mazzo protetto non hanno bisogno di
 ///   nulla: la protezione è calcolata dal piano annunci sullo stato attuale.
 /// - [undoStatus]: rimette lo stato precedente. Se la riga ha assorbito
 ///   un'altra riga identica (merge), le copie assorbite restano nel nuovo
-///   stato e quelle cambiate tornano com'erano in una riga a parte.
+///   stato con i loro campi e quelle cambiate tornano com'erano in una riga
+///   a parte, con i loro annunci. Una riga modificata altrove nel frattempo
+///   non si tocca.
 /// - [remove] / [restore]: rimuove righe **intere** (tutte le copie) e le
 ///   rimette uguali (stessi campi, stessa data di aggiunta, gli annunci
 ///   ricollegati); l'id della riga cambia.
@@ -111,6 +129,14 @@ class InventoryQuickActions {
     var inDeck = 0;
     var sold = 0;
     var unchanged = 0;
+    // Righe già nel nuovo stato, per chiave di merge: quelle che un cambio
+    // può assorbire (lette una volta sola).
+    final targets = <String, int>{
+      for (final i in await _inventory.getItems(
+        InventoryFilter(statuses: {status}),
+      ))
+        i.mergeKey: i.id,
+    };
     for (final id in {...ids}) {
       final before = await _inventory.getItem(id);
       if (before == null) continue;
@@ -123,10 +149,31 @@ class InventoryQuickActions {
             when s == status || (onlyPending && s != ItemStatus.pendingConfirm):
           unchanged += before.quantity;
         default:
-          final after = await _inventory.setStatus(id, status);
-          if (after != null) {
-            changes.add(StatusChange(before: before, after: after));
+          final key = before.copyWith(status: status).mergeKey;
+          final partnerId = targets[key];
+          var partner = partnerId == null
+              ? null
+              : await _inventory.getItem(partnerId);
+          if (partner != null && partner.mergeKey != key) partner = null;
+          final listingIds = partner == null
+              ? const <int>[]
+              : [for (final l in await _listingsOf(id)) l.id];
+          var after = await _inventory.setStatus(id, status);
+          if (after == null) continue;
+          final merged = partner != null && after.quantity > before.quantity;
+          if (merged) {
+            final kept = _keepFields(after, partner, before);
+            if (kept != after) after = await _inventory.updateItem(kept);
           }
+          targets[key] = after.id;
+          changes.add(
+            StatusChange(
+              before: before,
+              after: after,
+              absorbed: merged ? partner : null,
+              listingIds: listingIds,
+            ),
+          );
       }
     }
     return QuickStatusResult(
@@ -139,29 +186,102 @@ class InventoryQuickActions {
   }
 
   /// Annulla [result] (una volta sola). Le righe cambiate di nuovo nel
-  /// frattempo (altro stato) o eliminate restano come sono.
+  /// frattempo (altro stato, prezzo, note...) o eliminate restano come sono.
   ///
   /// Restituisce, per le righe che avevano assorbito altre copie (merge),
   /// l'id della riga in cui tornano le copie cambiate: `{vecchio id: nuovo
-  /// id}` (la riga con il vecchio id tiene le copie assorbite).
+  /// id}` (la riga con il vecchio id tiene le copie assorbite, con i loro
+  /// campi).
   Future<Map<int, int>> undoStatus(QuickStatusResult result) async {
     if (result._undone) return const {};
     result._undone = true;
     final moved = <int, int>{};
+    // Righe assorbite da un cambio successivo dello stesso gruppo: dopo il
+    // suo Annulla le loro copie stanno nella riga che le aveva assorbite.
+    final now = <int, int>{};
     for (final change in result.changes.reversed) {
-      final current = await _inventory.getItem(change.after.id);
-      if (current == null || current.status != change.after.status) continue;
+      final id = now[change.after.id] ?? change.after.id;
+      final current = await _inventory.getItem(id);
+      if (current == null || !_sameState(current, change.after)) continue;
       final before = change.before;
-      if (current.quantity <= before.quantity) {
-        await _inventory.setStatus(current.id, before.status);
-      } else {
-        // Merge: la riga contiene anche le copie di un'altra riga.
-        await _inventory.adjustQuantity(current.id, -before.quantity);
+      final absorbed = change.absorbed;
+      if (absorbed != null) {
+        // Merge: la riga tiene le copie assorbite (con i loro campi), le
+        // copie cambiate tornano com'erano in una riga a parte. Se nel
+        // frattempo la riga ha perso copie (vendute) non si sa più quali:
+        // resta com'è.
+        final rest = current.quantity - before.quantity;
+        if (rest < 1) continue;
+        await _inventory.updateItem(
+          current.copyWith(
+            quantity: rest,
+            askingPrice: absorbed.askingPrice,
+            sellOn: absorbed.sellOn,
+            notes: absorbed.notes,
+            addedAt: absorbed.addedAt,
+          ),
+        );
         final back = await _inventory.addItem(draftOf(before));
-        moved[current.id] = back.id;
+        await _moveListings(change.listingIds, from: id, to: back.id);
+        now[absorbed.id] = id;
+        moved[id] = back.id;
+      } else if (current.quantity <= before.quantity) {
+        await _inventory.setStatus(id, before.status);
+      } else {
+        // La riga ha ricevuto altre copie dopo il cambio: tornano indietro
+        // solo quelle cambiate.
+        await _inventory.adjustQuantity(id, -before.quantity);
+        final back = await _inventory.addItem(draftOf(before));
+        moved[id] = back.id;
       }
     }
     return moved;
+  }
+
+  /// Campi della riga [partner] (che c'era già) nella riga [after] che l'ha
+  /// assorbita; quelli che [partner] non ha vengono da [before].
+  static InventoryItem _keepFields(
+    InventoryItem after,
+    InventoryItem partner,
+    InventoryItem before,
+  ) {
+    final notes = {
+      for (final n in [partner.notes, before.notes])
+        if (n != null && n.trim().isNotEmpty) n,
+    };
+    return after.copyWith(
+      askingPrice: partner.askingPrice ?? before.askingPrice,
+      sellOn: partner.sellOn,
+      notes: notes.isEmpty ? null : notes.join('\n'),
+      addedAt: partner.addedAt.isBefore(before.addedAt)
+          ? partner.addedAt
+          : before.addedAt,
+    );
+  }
+
+  /// La riga è ancora come l'ha lasciata il cambio (a parte la quantità).
+  static bool _sameState(InventoryItem current, InventoryItem after) =>
+      current.status == after.status &&
+      current.mergeKey == after.mergeKey &&
+      current.askingPrice == after.askingPrice &&
+      setEquals(current.sellOn, after.sellOn) &&
+      current.notes == after.notes;
+
+  /// Riporta sulla riga [to] gli annunci [ids] ancora sulla riga [from].
+  Future<void> _moveListings(
+    List<int> ids, {
+    required int from,
+    required int to,
+  }) async {
+    if (ids.isEmpty) return;
+    for (final l in await _listingsOf(from)) {
+      if (!ids.contains(l.id)) continue;
+      try {
+        await _listings?.saveListing(l.copyWith(inventoryItemId: to));
+      } on Object catch (e) {
+        debugPrint('InventoryQuickActions: annuncio non spostato ($e)');
+      }
+    }
   }
 
   /// Rimuove le righe [ids] intere (le vendute restano: sono lo storico).

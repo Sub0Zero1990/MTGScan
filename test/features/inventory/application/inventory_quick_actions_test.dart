@@ -272,5 +272,146 @@ void main() {
         {ItemStatus.toKeep: 4, ItemStatus.pendingConfirm: 2},
       );
     });
+
+    Listing listing(int itemId, String externalId) => Listing(
+      id: 0,
+      inventoryItemId: itemId,
+      marketplace: Marketplace.cardtrader,
+      price: const Money(500),
+      quantity: 2,
+      status: ListingStatus.published,
+      externalId: externalId,
+      createdAt: DemoData.now,
+      updatedAt: DemoData.now,
+    );
+
+    test('merge con una riga già in vendita: prezzo, marketplace, note e '
+        'data della riga esistente restano; Annulla rimette le due righe '
+        'com\'erano, annunci compresi', () async {
+      final old = DemoData.now.subtract(const Duration(days: 30));
+      final selling = await inventory.addItem(
+        draft(
+          DemoData.solRing,
+          status: ItemStatus.toSell,
+          quantity: 2,
+          askingPrice: const Money(500),
+          notes: 'binder rosso',
+          addedAt: old,
+        ).copyWith(sellOn: const {Marketplace.cardtrader}),
+      );
+      await listings.saveListing(listing(selling.id, 'ct-9'));
+      final pending = await inventory.addItem(draft(DemoData.solRing));
+
+      final result = await actions.setStatus(
+        [pending.id],
+        ItemStatus.toSell,
+        onlyPending: true,
+      );
+      final merged = (await inventory.getItems()).single;
+      expect(merged.quantity, 3);
+      expect(merged.askingPrice, const Money(500));
+      expect(merged.sellOn, {Marketplace.cardtrader});
+      expect(merged.notes, 'binder rosso');
+      expect(merged.addedAt, old);
+      expect(
+        (await listings.listingsForItem(merged.id)).single.externalId,
+        'ct-9',
+      );
+      expect(result.changes.single.after, merged);
+
+      await actions.undoStatus(result);
+      final rows = await inventory.getItems();
+      expect(rows, hasLength(2));
+      final sell = rows.singleWhere((i) => i.status == ItemStatus.toSell);
+      final back = rows.singleWhere(
+        (i) => i.status == ItemStatus.pendingConfirm,
+      );
+      expect(
+        sell.copyWith(id: selling.id),
+        selling,
+        reason: 'la riga in vendita torna uguale (solo l\'id cambia)',
+      );
+      expect(back.copyWith(id: pending.id), pending);
+      expect(
+        (await listings.listingsForItem(sell.id)).single.externalId,
+        'ct-9',
+      );
+      expect(await listings.listingsForItem(back.id), isEmpty);
+    });
+
+    test(
+      'Da tenere su una riga in vendita con annunci che si unisce a una '
+      'Da tenere: Annulla riporta gli annunci con le copie in vendita',
+      () async {
+        final keep = await inventory.addItem(
+          draft(DemoData.solRing, status: ItemStatus.toKeep, quantity: 4),
+        );
+        final sell = await inventory.addItem(
+          draft(
+            DemoData.solRing,
+            status: ItemStatus.toSell,
+            quantity: 2,
+            askingPrice: const Money(500),
+          ),
+        );
+        await listings.saveListing(listing(sell.id, 'ct-1'));
+        final result = await actions.setStatus([sell.id], ItemStatus.toKeep);
+        expect((await inventory.getItems()).single.quantity, 6);
+
+        await actions.undoStatus(result);
+        final rows = await inventory.getItems();
+        final backSell = rows.singleWhere((i) => i.status == ItemStatus.toSell);
+        final backKeep = rows.singleWhere((i) => i.status == ItemStatus.toKeep);
+        expect(backSell.copyWith(id: sell.id), sell);
+        expect(backKeep.copyWith(id: keep.id), keep);
+        expect(
+          (await listings.listingsForItem(backSell.id)).single.externalId,
+          'ct-1',
+        );
+        expect(await listings.listingsForItem(backKeep.id), isEmpty);
+      },
+    );
+
+    test('selezione con due righe della stessa carta che si uniscono tra '
+        'loro: Annulla le rimette entrambe', () async {
+      final keep = await inventory.addItem(
+        draft(DemoData.solRing, status: ItemStatus.toKeep),
+      );
+      final pending = await inventory.addItem(draft(DemoData.solRing));
+      final result = await actions.setStatus([
+        keep.id,
+        pending.id,
+      ], ItemStatus.toSell);
+      final merged = await inventory.getItems();
+      expect(merged.single.status, ItemStatus.toSell);
+      expect(merged.single.quantity, 2);
+
+      await actions.undoStatus(result);
+      final rows = await inventory.getItems();
+      expect(
+        {for (final i in rows) i.status: i.quantity},
+        {ItemStatus.toKeep: 1, ItemStatus.pendingConfirm: 1},
+      );
+    });
+
+    test(
+      'Annulla non tocca una riga modificata altrove nel frattempo',
+      () async {
+        await inventory.addItem(
+          draft(DemoData.solRing, status: ItemStatus.toSell, quantity: 2),
+        );
+        final pending = await inventory.addItem(draft(DemoData.solRing));
+        final result = await actions.setStatus([pending.id], ItemStatus.toSell);
+        final merged = (await inventory.getItems()).single;
+        // Prezzo cambiato dal dettaglio.
+        await inventory.updateItem(
+          merged.copyWith(askingPrice: const Money(99)),
+        );
+        await actions.undoStatus(result);
+        final rows = await inventory.getItems();
+        expect(rows.single.quantity, 3);
+        expect(rows.single.askingPrice, const Money(99));
+      },
+    );
   });
 }
