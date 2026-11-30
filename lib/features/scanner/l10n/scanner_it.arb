@@ -2,14 +2,6 @@
   "@@locale": "it",
   "scannerCameraPreview": "Anteprima fotocamera",
   "scannerCardFramed": "Carta inquadrata",
-  "scannerReviewCards": "{count, plural, =1{Rivedi 1 carta} other{Rivedi {count} carte}}",
-  "@scannerReviewCards": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "scannerClose": "Chiudi scanner",
   "scannerCameraPermissionTitle": "Serve la fotocamera",
   "scannerCameraPermissionBody": "Per riconoscere le carte MTG Scanner deve usare la fotocamera. Le immagini restano sul telefono.",
@@ -85,41 +77,11 @@
   },
   "confirmClose": "Chiudi",
   "confirmNoPrice": "Prezzo non disponibile",
-  "scannerQuickOptions": "Opzioni rapide",
-  "scannerConfirmCards": "Conferma",
-  "scannerConfirmCardsOn": "Conferma le carte: attiva. Le carte riconosciute si rivedono in Conferma carta.",
-  "scannerConfirmCardsOff": "Conferma le carte: disattivata. Le carte vanno subito nell'inventario.",
-  "scannerDestinationToSell": "Da vendere",
-  "scannerDestinationBulk": "Lotto bulk",
   "scannerToConfirm": "{count, plural, =1{1 da confermare} other{{count} da confermare}}",
   "@scannerToConfirm": {
     "placeholders": {
       "count": {
         "type": "int"
-      }
-    }
-  },
-  "scannerAddedCount": "{count, plural, =1{1 carta aggiunta} other{{count} carte aggiunte}}",
-  "@scannerAddedCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "scannerAddedToSell": "{name} aggiunta",
-  "@scannerAddedToSell": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "scannerAddedToBulk": "{name} nel lotto bulk",
-  "@scannerAddedToBulk": {
-    "placeholders": {
-      "name": {
-        "type": "String"
       }
     }
   },
@@ -140,5 +102,47 @@
       }
     }
   },
-  "confirmBulk": "Lotto bulk"
+  "confirmBulk": "Lotto bulk",
+  "scannerScannedCards": "Carte scansionate ({count})",
+  "@scannerScannedCards": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scannerScannedTitle": "Carte scansionate",
+  "scannerCardsCount": "{count, plural, =1{1 carta} other{{count} carte}}",
+  "@scannerCardsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scannerAllConfirmed": "Tutte confermate",
+  "scannerOpenList": "Apri la lista delle carte scansionate",
+  "scannerSheetEmpty": "Nessuna carta scansionata in questa sessione.",
+  "scannerSwipeHint": "Tocca una carta per rivederla. Scorri a destra per confermarla, a sinistra per rimuoverla.",
+  "scannerReviewAll": "Rivedi tutte",
+  "scannerConfirmAll": "Conferma tutte: {status}",
+  "@scannerConfirmAll": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "scannerConfirmAllDone": "{count, plural, =1{1 carta: {status}} other{{count} carte: {status}}}",
+  "@scannerConfirmAllDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "scannerNoneYet": "Nessuna carta per ora"
 }

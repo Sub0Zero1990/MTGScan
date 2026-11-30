@@ -10,22 +10,23 @@ import '../../../core/domain/domain.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/widgets.dart';
+import '../../inventory/application/inventory_quick_actions.dart';
 import '../application/camera_card_recognizer.dart';
 import '../application/camera_permission.dart';
 import '../application/scan_session.dart';
 import '../l10n/generated/scanner_l10n.dart';
 import 'widgets/camera_permission_view.dart';
 import 'widgets/recognizer_warning.dart';
+import 'widgets/scanned_cards_sheet.dart';
 import 'widgets/scanner_panels.dart';
 import 'widgets/viewfinder.dart';
 
-/// Scanner a tutto schermo (mockup pp. 2–3), una sola modalità: anteprima
-/// con la guida ai bordi (le carte si riconoscono ovunque, anche più
-/// d'una), flash, opzioni rapide (Conferma on/off, Da vendere / Lotto
-/// bulk), messaggio breve con Annulla dopo ogni carta, pannello delle carte
-/// da confermare o aggiunte e avviso se il riconoscimento del testo non
-/// funziona.
+/// Scanner a tutto schermo (mockup pp. 2–3), una sola modalità e nessuna
+/// opzione: anteprima con la guida ai bordi (le carte si riconoscono
+/// ovunque, anche più d'una), flash, messaggio breve con Annulla dopo ogni
+/// carta (che entra nell'inventario "Da confermare"), pulsante "Carte
+/// scansionate (N)" che apre la lista della sessione (rivedi, conferma
+/// tutte, swipe) e avviso se il riconoscimento del testo non funziona.
 ///
 /// La fotocamera vera (e il permesso) entrano in gioco solo se il
 /// recognizer è un [CameraCardRecognizer]; con il recognizer finto (test,
@@ -61,6 +62,7 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
   /// Fotocamera fermata perché l'app è in background.
   bool _backgrounded = false;
   bool _requestingPermission = false;
+  bool _listOpen = false;
   CardPrint? _lastSeen;
   Timer? _feedbackTimer;
   int? _timedFeedback;
@@ -75,6 +77,7 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
       inventory: ref.read(inventoryRepositoryProvider),
       prices: ref.read(priceServiceProvider),
       settings: ref.read(settingsStoreProvider),
+      actions: ref.read(inventoryQuickActionsProvider),
     )..addListener(_onSessionChanged);
     _subscription = _recognizer.recognitions.listen(_onRecognized);
     _health = _recognizer.health;
@@ -221,18 +224,6 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
     await _recognizer.setTorch(enabled: enabled);
   }
 
-  /// Apre una schermata sopra lo scanner con la fotocamera ferma (niente
-  /// scansioni "alla cieca" mentre l'utente è altrove).
-  Future<T?> _pushPaused<T>(String location) async {
-    _navigating = true;
-    await _recognizer.stop();
-    if (!mounted) return null;
-    final result = await context.push<T>(location);
-    _navigating = false;
-    if (mounted && !_backgrounded) await _startCamera();
-    return result;
-  }
-
   void _showError() {
     if (!mounted) return;
     ScaffoldMessenger.maybeOf(context)
@@ -249,20 +240,33 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
 
   // ----------------------------------------------------------------- Azioni
 
-  /// Coda delle carte da confermare → Conferma carta "1 di N".
-  Future<void> _reviewQueue() => _review(_session.queueItemIds);
-
-  /// Una carta della coda → Conferma carta solo per quella.
-  Future<void> _reviewOne(int index) {
-    final queue = _session.queue;
-    if (index < 0 || index >= queue.length) return Future.value();
-    return _review([queue[index].itemId]);
+  /// "Carte scansionate (N)" → lista della sessione, con la fotocamera
+  /// ferma finché è aperta (anche durante Conferma carta aperta dalla
+  /// lista).
+  Future<void> _openList() async {
+    if (_listOpen) return;
+    _listOpen = true;
+    _navigating = true;
+    try {
+      await _recognizer.stop();
+      if (!mounted) return;
+      await showScannedCardsSheet(
+        context,
+        session: _session,
+        onReview: _review,
+      );
+    } finally {
+      _listOpen = false;
+      _navigating = false;
+    }
+    if (mounted && !_backgrounded) await _startCamera();
   }
 
+  /// Conferma carta per le righe [ids] ("1 di N"), sopra la lista.
   Future<void> _review(List<int> ids) async {
-    if (ids.isEmpty) return;
-    await _pushPaused<Object?>(AppRoutes.confirm(itemIds: ids));
-    await _session.refreshQueue();
+    if (ids.isEmpty || !mounted) return;
+    await context.push<Object?>(AppRoutes.confirm(itemIds: ids));
+    await _session.refresh();
   }
 
   Future<void> _undo(ScannedEntry entry) async {
@@ -302,8 +306,6 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
                         Expanded(child: _viewfinderArea(l10n)),
                         const SizedBox(height: AppSpacing.m),
                         _statusLabel(l10n),
-                        const SizedBox(height: AppSpacing.l),
-                        _quickOptions(),
                         const SizedBox(height: AppSpacing.l),
                       ],
                     ),
@@ -398,11 +400,7 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
     if (feedback != null) {
       final name = feedback.cardPrint.oracleName;
       child = ScanFeedbackBar(
-        text: switch (feedback.status) {
-          ItemStatus.pendingConfirm => l10n.scannerAddedToConfirm(name),
-          ItemStatus.bulk => l10n.scannerAddedToBulk(name),
-          _ => l10n.scannerAddedToSell(name),
-        },
+        text: l10n.scannerAddedToConfirm(name),
         onUndo: () => unawaited(_undo(feedback)),
       );
     } else {
@@ -421,42 +419,16 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
     );
   }
 
-  Widget _quickOptions() => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l),
-    child: ScannerQuickOptions(
-      options: _session.options,
-      onConfirmChanged: (confirm) =>
-          unawaited(_session.setConfirmCards(confirm: confirm)),
-      onDestinationChanged: (d) => unawaited(_session.setDestination(d)),
-    ),
-  );
-
-  /// Con carte da confermare la coda (anche se la conferma è stata appena
-  /// spenta: restano da rivedere), altrimenti le carte aggiunte.
+  /// Pulsante "Carte scansionate (N) · Totale" (sempre visibile).
   Widget _bottomPanel(ScannerL10n l10n) {
     final s = _session;
-    if (s.queue.isNotEmpty) {
-      return ScanListPanel(
-        key: const ValueKey('scan-queue'),
-        title: l10n.scannerToConfirm(s.queue.length),
-        summary: l10n.scannerTotal(s.queueTotal.format()),
-        rows: rowsOfEntries(s.queue),
-        onRowTap: (i) => unawaited(_reviewOne(i)),
-        action: PrimaryButton(
-          key: const ValueKey('scan-review'),
-          label: l10n.scannerReviewCards(s.queue.length),
-          onPressed: () => unawaited(_reviewQueue()),
-        ),
-      );
-    }
-    if (s.added.isNotEmpty) {
-      return ScanListPanel(
-        key: const ValueKey('scan-added'),
-        title: l10n.scannerAddedCount(s.added.length),
-        summary: l10n.scannerTotal(s.addedTotal.format()),
-        rows: rowsOfEntries(s.added),
-      );
-    }
-    return SizedBox(height: MediaQuery.paddingOf(context).bottom);
+    return ScannerBottomPanel(
+      child: ScannedCardsButton(
+        count: s.count,
+        pending: s.pendingCount,
+        total: s.total,
+        onPressed: () => unawaited(_openList()),
+      ),
+    );
   }
 }

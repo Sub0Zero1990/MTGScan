@@ -1,54 +1,80 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../../core/contracts/contracts.dart';
 import '../../../core/domain/domain.dart';
-import 'scanner_options.dart';
+import '../../inventory/application/inventory_quick_actions.dart';
 
-/// Carta aggiunta all'inventario in questa sessione dello scanner.
+/// Copia aggiunta all'inventario in questa sessione dello scanner.
 @immutable
 class ScannedEntry {
   const ScannedEntry({
     required this.id,
     required this.itemId,
     required this.cardPrint,
-    required this.status,
     this.price,
   });
 
   /// Progressivo nella sessione (due copie della stessa carta finiscono
   /// nella stessa riga [itemId] ma sono due voci).
   final int id;
+
+  /// Riga dell'inventario che contiene la copia (cambia se la riga viene
+  /// assorbita da un'altra o rimessa dopo un Annulla).
   final int itemId;
   final CardPrint cardPrint;
-
-  /// `pendingConfirm` (con la conferma) o la destinazione (`toSell`/`bulk`).
-  final ItemStatus status;
 
   /// Trend (NM), quando arriva.
   final Money? price;
 
-  ScannedEntry withPrice(Money? price) => ScannedEntry(
+  ScannedEntry copyWith({int? itemId, Money? price}) => ScannedEntry(
     id: id,
-    itemId: itemId,
+    itemId: itemId ?? this.itemId,
     cardPrint: cardPrint,
-    status: status,
-    price: price,
+    price: price ?? this.price,
   );
 }
 
+/// Una riga della lista "Carte scansionate": la riga dell'inventario,
+/// aggiornata dal vivo (stato, quantità), e le copie di questa sessione.
+@immutable
+class ScannedRow {
+  const ScannedRow({required this.item, required this.copies, this.unitPrice});
+
+  final InventoryItem item;
+
+  /// Copie scansionate in questa sessione ancora nella riga (la riga può
+  /// contenerne altre, già presenti prima).
+  final int copies;
+
+  /// Trend (NM) della carta, quando arriva.
+  final Money? unitPrice;
+
+  bool get pending => item.status == ItemStatus.pendingConfirm;
+}
+
+/// Righe tolte dalla lista con lo swipe a sinistra, per l'Annulla.
+class ScanRemoval {
+  ScanRemoval._(this.removal, this.entries);
+
+  final QuickRemoval removal;
+  final List<ScannedEntry> entries;
+}
+
 /// Stato di una sessione dello scanner (una apertura della schermata),
-/// secondo i flussi di docs/ARCHITECTURE.md §4.2. Una sola modalità: le
-/// carte riconosciute (anche più insieme) vengono aggiunte una per evento,
-/// secondo le [options] rapide:
+/// secondo i flussi di docs/ARCHITECTURE.md §4.2. Una sola modalità e
+/// nessuna opzione: ogni carta riconosciuta (anche più insieme) entra
+/// nell'inventario **"Da confermare"** (`addItem(pendingConfirm)`, una per
+/// evento) e diventa il [feedback] (breve, con Annulla: [undo] toglie
+/// quella copia).
 ///
-/// - **Conferma le carte** on: `addItem(pendingConfirm)`; la [queue] (con
-///   totale) si rivede in Conferma carta ("1 di N", [queueItemIds]);
-/// - off: `addItem` con la destinazione (`toSell` o `bulk`) senza conferma;
-///   [added] fa da contatore e totale.
-///
-/// Ogni carta aggiunta diventa il [feedback] (breve, con Annulla: [undo]
-/// toglie quella copia). Le opzioni si leggono dalle impostazioni
-/// all'avvio e si salvano a ogni cambio ([ScannerOptionsStore]).
+/// Le carte della sessione ([rows], [count], [total]) seguono l'inventario
+/// dal vivo (`watchItem` per riga): una riga confermata cambia stato, una
+/// rimossa sparisce, una assorbita da un'altra riga della sessione (merge)
+/// passa a quella. Dalla lista si conferma ([confirm], [confirmAll]: solo
+/// le righe ancora da confermare, con lo stato della conferma rapida
+/// scelto dall'interfaccia) o si rimuove ([remove]), con Annulla.
 ///
 /// Le scritture nell'inventario sono in ordine di scansione; il prezzo
 /// arriva dopo e non ritarda la carta successiva.
@@ -59,27 +85,43 @@ class ScanSession extends ChangeNotifier {
     required this._inventory,
     required this._prices,
     required this._settings,
-  }) : _store = ScannerOptionsStore(_settings) {
-    _ready = _store.load().then((loaded) {
-      // Un cambio fatto dall'utente prima della lettura vince.
-      if (!_optionsChanged) {
-        _options = loaded;
-        _notify();
-      }
-    });
+    required this._actions,
+  }) {
+    unawaited(removeLegacySettings(_settings));
   }
 
   final InventoryRepository _inventory;
   final PriceService _prices;
   final SettingsStore _settings;
-  final ScannerOptionsStore _store;
+  final InventoryQuickActions _actions;
 
-  late final Future<void> _ready;
-  ScannerOptions _options = ScannerOptions.defaults;
-  bool _optionsChanged = false;
+  /// Chiavi delle vecchie opzioni dello scanner (modalità Singola/Raffica/
+  /// Lotto, poi "Conferma le carte" e destinazione), non più usate.
+  static const legacySettingsKeys = [
+    'scanner.mode',
+    'scanner.confirmCards',
+    'scanner.destination',
+  ];
 
-  final List<ScannedEntry> _queue = [];
-  final List<ScannedEntry> _added = [];
+  /// Cancella le [legacySettingsKeys] rimaste (migrazione innocua: senza
+  /// opzioni non servono; un errore delle impostazioni viene ignorato).
+  static Future<void> removeLegacySettings(SettingsStore settings) async {
+    for (final key in legacySettingsKeys) {
+      try {
+        if (await settings.getString(key) != null) {
+          await settings.setString(key, null);
+        }
+      } on Object catch (e) {
+        debugPrint('ScanSession: impostazione $key non rimossa ($e)');
+      }
+    }
+  }
+
+  final List<ScannedEntry> _entries = [];
+
+  /// Ultimo stato noto delle righe della sessione.
+  final Map<int, InventoryItem> _live = {};
+  final Map<int, StreamSubscription<InventoryItem?>> _watching = {};
   ScannedEntry? _feedback;
   int _nextEntryId = 0;
 
@@ -89,24 +131,49 @@ class ScanSession extends ChangeNotifier {
   Future<void> _work = Future.value();
   bool _disposed = false;
 
-  /// Opzioni lette dalle impostazioni (le carte riconosciute prima
-  /// aspettano).
-  Future<void> get ready => _ready;
+  /// Copie scansionate ancora nell'inventario, in ordine di scansione.
+  List<ScannedEntry> get entries => List.unmodifiable(_entries);
 
-  ScannerOptions get options => _options;
+  /// Righe della sessione, in ordine di scansione (prima copia).
+  List<ScannedRow> get rows {
+    final copies = <int, int>{};
+    final prices = <int, Money>{};
+    for (final e in _entries) {
+      copies[e.itemId] = (copies[e.itemId] ?? 0) + 1;
+      final price = e.price;
+      if (price != null) prices.putIfAbsent(e.itemId, () => price);
+    }
+    return [
+      for (final MapEntry(key: id, value: n) in copies.entries)
+        if (_live[id] case final item?)
+          ScannedRow(
+            item: item,
+            copies: n < item.quantity ? n : item.quantity,
+            unitPrice: prices[id],
+          ),
+    ];
+  }
 
-  /// Carte da confermare (`pendingConfirm`), in ordine di scansione.
-  List<ScannedEntry> get queue => List.unmodifiable(_queue);
+  /// Copie scansionate ancora nell'inventario ("Carte scansionate (N)").
+  int get count => rows.fold(0, (s, r) => s + r.copies);
 
-  /// Carte aggiunte senza conferma, in ordine di scansione.
-  List<ScannedEntry> get added => List.unmodifiable(_added);
+  /// Copie ancora da confermare.
+  int get pendingCount =>
+      rows.where((r) => r.pending).fold(0, (s, r) => s + r.copies);
 
-  Money get queueTotal => _sum(_queue);
-  Money get addedTotal => _sum(_added);
+  /// Totale (trend) delle copie scansionate.
+  Money get total => Money.sum([
+    for (final r in rows)
+      if (r.unitPrice case final p?) p * r.copies,
+  ]);
 
-  /// Id distinti delle righe in coda, per `AppRoutes.confirm(itemIds:)`.
-  List<int> get queueItemIds => [
-    for (final id in {for (final e in _queue) e.itemId}) id,
+  /// Id delle righe, per `AppRoutes.confirm(itemIds:)` ("1 di N").
+  List<int> get itemIds => [for (final r in rows) r.item.id];
+
+  /// Id delle righe ancora da confermare.
+  List<int> get pendingItemIds => [
+    for (final r in rows)
+      if (r.pending) r.item.id,
   ];
 
   /// Ultima carta aggiunta (messaggio breve con Annulla), `null` dopo
@@ -117,35 +184,11 @@ class ScanSession extends ChangeNotifier {
   /// trovato nessuna stampa.
   bool get lastUnrecognized => _lastUnrecognized;
 
-  static Money _sum(List<ScannedEntry> entries) =>
-      Money.sum(entries.map((e) => e.price ?? Money.zero));
-
-  /// Cambia le opzioni rapide e le salva (un errore delle impostazioni non
-  /// blocca lo scanner: l'opzione vale comunque per questa sessione).
-  Future<void> setOptions(ScannerOptions options) async {
-    _optionsChanged = true;
-    if (options == _options) return;
-    _options = options;
-    _notify();
-    try {
-      await _store.save(options);
-    } on Object catch (e) {
-      debugPrint('ScanSession: opzioni non salvate ($e)');
-    }
-  }
-
-  Future<void> setConfirmCards({required bool confirm}) =>
-      setOptions(_options.copyWith(confirmCards: confirm));
-
-  Future<void> setDestination(ScanDestination destination) =>
-      setOptions(_options.copyWith(destination: destination));
-
   /// Gestisce una carta del recognizer. Le scritture sono serializzate
-  /// (l'ordine della coda segue quello delle scansioni); il prezzo si
-  /// cerca dopo, in parallelo, e il future restituito finisce quando anche
-  /// il prezzo è arrivato. Un errore dell'inventario su una carta non
-  /// blocca le successive: la carta viene persa e segnalata come non
-  /// riconosciuta.
+  /// (l'ordine segue quello delle scansioni); il prezzo si cerca dopo, in
+  /// parallelo, e il future restituito finisce quando anche il prezzo è
+  /// arrivato. Un errore dell'inventario su una carta non blocca le
+  /// successive: la carta viene persa e segnalata come non riconosciuta.
   Future<void> onRecognized(RecognizedCard card) {
     final step = _work.then((_) => _handle(card));
     _work = step.then<void>(
@@ -163,7 +206,6 @@ class ScanSession extends ChangeNotifier {
   /// non venga attesa dalla coda delle scritture.
   Future<(Future<void>,)> _handle(RecognizedCard card) async {
     final none = (Future<void>.value(),);
-    await _ready;
     if (_disposed) return none;
     final best = card.best;
     if (best == null) {
@@ -173,9 +215,6 @@ class ScanSession extends ChangeNotifier {
     }
     final language = card.reading.language ?? best.lang;
     final foil = card.reading.foilHint && best.hasFoil;
-    final status = _options.confirmCards
-        ? ItemStatus.pendingConfirm
-        : _options.destination.status;
     final item = await _inventory.addItem(
       InventoryItemDraft(
         cardPrint: best,
@@ -183,29 +222,25 @@ class ScanSession extends ChangeNotifier {
         foil: foil,
         condition: Condition.defaultScanned,
         locationId: await defaultLocationId(_settings),
-        status: status,
+        status: ItemStatus.pendingConfirm,
       ),
     );
+    if (_disposed) return none;
     _lastUnrecognized = false;
-    final list = status == ItemStatus.pendingConfirm ? _queue : _added;
     final entry = ScannedEntry(
       id: _nextEntryId++,
       itemId: item.id,
       cardPrint: best,
-      status: status,
     );
-    list.add(entry);
+    _entries.add(entry);
+    _track(item);
     _feedback = entry;
     _notify();
-    return (_price(list, entry, foil),);
+    return (_price(entry, foil),);
   }
 
-  /// Completa la riga con il prezzo quando arriva.
-  Future<void> _price(
-    List<ScannedEntry> list,
-    ScannedEntry entry,
-    bool foil,
-  ) async {
+  /// Completa la voce con il prezzo quando arriva.
+  Future<void> _price(ScannedEntry entry, bool foil) async {
     Money? price;
     try {
       final s = await _prices.snapshot(
@@ -217,37 +252,115 @@ class ScanSession extends ChangeNotifier {
     } on Object {
       price = entry.cardPrint.scryfallPrice(foil: foil);
     }
-    _setPrice(list, entry, price);
-  }
-
-  void _setPrice(List<ScannedEntry> list, ScannedEntry entry, Money? price) {
-    final i = list.indexWhere((e) => e.id == entry.id);
-    if (i < 0) return;
-    final priced = entry.withPrice(price);
-    list[i] = priced;
+    final i = _entries.indexWhere((e) => e.id == entry.id);
+    if (i < 0 || price == null) return;
+    final priced = _entries[i].copyWith(price: price);
+    _entries[i] = priced;
     if (_feedback?.id == entry.id) _feedback = priced;
     _notify();
   }
+
+  // ------------------------------------------------------------ Dal vivo
+
+  /// Segue la riga [item] nell'inventario.
+  void _track(InventoryItem item) {
+    _live[item.id] = item;
+    if (_watching.containsKey(item.id) || _disposed) return;
+    _watching[item.id] = _inventory
+        .watchItem(item.id)
+        .listen(
+          (current) => unawaited(_onItem(item.id, current)),
+          onError: (Object e) => debugPrint('ScanSession: riga $e'),
+        );
+  }
+
+  Future<void> _onItem(int id, InventoryItem? current) async {
+    if (_disposed) return;
+    if (current != null) {
+      _live[id] = current;
+      _notify();
+      return;
+    }
+    if (!_watching.containsKey(id)) return;
+    await _forget(id);
+  }
+
+  /// La riga [id] non c'è più: se un'altra riga della sessione ha la sua
+  /// stessa chiave di merge l'ha assorbita (es. "Conferma tutte" porta una
+  /// copia da confermare su una già confermata identica) e le copie passano
+  /// a quella; altrimenti escono dalla sessione.
+  Future<void> _forget(int id) async {
+    final last = _live.remove(id);
+    unawaited(_watching.remove(id)?.cancel());
+    int? survivor;
+    if (last != null && _entries.any((e) => e.itemId == id)) {
+      for (final other in [..._live.keys]) {
+        final fresh = await _inventory.getItem(other);
+        if (fresh != null && fresh.mergeKey == last.mergeKey) {
+          survivor = other;
+          _live[other] = fresh;
+          break;
+        }
+      }
+    }
+    if (_disposed) return;
+    _moveEntries(id, survivor);
+    _notify();
+  }
+
+  /// Sposta le voci della riga [from] su [to] (`null`: le toglie).
+  void _moveEntries(int from, int? to) {
+    for (var i = _entries.length - 1; i >= 0; i--) {
+      final e = _entries[i];
+      if (e.itemId != from) continue;
+      if (to == null) {
+        _entries.removeAt(i);
+        if (_feedback?.id == e.id) _feedback = null;
+      } else {
+        _entries[i] = e.copyWith(itemId: to);
+        if (_feedback?.id == e.id) _feedback = _entries[i];
+      }
+    }
+  }
+
+  /// Rilegge le righe della sessione (ritorno da Conferma carta: lo stream
+  /// basta, questo è il controllo esplicito).
+  Future<void> refresh() async {
+    for (final id in [..._live.keys]) {
+      final item = await _inventory.getItem(id);
+      if (item == null) {
+        if (_live.containsKey(id)) await _forget(id);
+      } else {
+        _live[id] = item;
+      }
+    }
+    _notify();
+  }
+
+  // --------------------------------------------------------------- Azioni
 
   /// Annulla l'aggiunta di [entry]: toglie quella copia dall'inventario
   /// (`adjustQuantity(-1)`: la riga sparisce se era l'unica, una riga
   /// identica già presente perde solo la copia aggiunta).
   ///
-  /// Una volta sola per voce (doppio tocco su Annulla) e solo per le voci
-  /// ancora della sessione: una carta già confermata (uscita dalla coda)
-  /// non si tocca. Se l'inventario dà errore la voce resta.
+  /// Una volta sola per voce (doppio tocco su Annulla) e solo finché la
+  /// riga è ancora da confermare: una carta già confermata non si tocca.
+  /// Se l'inventario dà errore la voce resta.
   Future<void> undo(ScannedEntry entry) async {
-    final present =
-        _queue.any((e) => e.id == entry.id) ||
-        _added.any((e) => e.id == entry.id);
-    if (!present || !_undoing.add(entry.id)) return;
+    final current = _entries.where((e) => e.id == entry.id).firstOrNull;
+    if (current == null) return;
+    final item = _live[current.itemId];
+    if (item == null || item.status != ItemStatus.pendingConfirm) {
+      dismissFeedback(entry);
+      return;
+    }
+    if (!_undoing.add(entry.id)) return;
     try {
-      await _inventory.adjustQuantity(entry.itemId, -1);
+      await _inventory.adjustQuantity(current.itemId, -1);
     } finally {
       _undoing.remove(entry.id);
     }
-    _queue.removeWhere((e) => e.id == entry.id);
-    _added.removeWhere((e) => e.id == entry.id);
+    _entries.removeWhere((e) => e.id == entry.id);
     if (_feedback?.id == entry.id) _feedback = null;
     _notify();
   }
@@ -259,26 +372,59 @@ class ScanSession extends ChangeNotifier {
     _notify();
   }
 
-  /// Dopo Conferma carta: toglie dalla coda le righe già confermate (non
-  /// più `pendingConfirm`) o eliminate.
-  ///
-  /// Le carte aggiunte alla coda mentre controlla (la fotocamera è già
-  /// ripartita) restano.
-  Future<void> refreshQueue() async {
-    final gone = <int>{};
-    for (final e in [..._queue]) {
-      final item = await _inventory.getItem(e.itemId);
-      if (item == null || item.status != ItemStatus.pendingConfirm) {
-        gone.add(e.id);
-      }
+  /// Conferma rapida delle righe [itemIds] ancora da confermare con
+  /// [status] (`toSell`/`toKeep`).
+  Future<QuickStatusResult> confirm(
+    Iterable<int> itemIds,
+    ItemStatus status,
+  ) async {
+    final result = await _actions.setStatus(itemIds, status, onlyPending: true);
+    await refresh();
+    return result;
+  }
+
+  /// "Conferma tutte": tutte le righe della sessione ancora da confermare.
+  Future<QuickStatusResult> confirmAll(ItemStatus status) =>
+      confirm(pendingItemIds, status);
+
+  /// Annulla una conferma rapida (le copie tornano da confermare; se una
+  /// riga aveva assorbito altre copie, quelle della sessione seguono la
+  /// riga in cui tornano).
+  Future<void> undoConfirm(QuickStatusResult result) async {
+    final moved = await _actions.undoStatus(result);
+    for (final MapEntry(key: from, value: to) in moved.entries) {
+      final item = await _inventory.getItem(to);
+      if (item != null) _track(item);
+      _moveEntries(from, to);
     }
-    _queue.removeWhere((e) => gone.contains(e.id));
-    final feedback = _feedback;
-    if (feedback != null &&
-        feedback.status == ItemStatus.pendingConfirm &&
-        !_queue.any((e) => e.id == feedback.id)) {
-      _feedback = null;
-    }
+    await refresh();
+  }
+
+  /// Swipe a sinistra: rimuove la riga [itemId] (tutte le copie) e la
+  /// toglie dalla sessione. `null` se la riga non c'era più.
+  Future<ScanRemoval?> remove(int itemId) async {
+    final removal = await _actions.remove([itemId]);
+    if (removal.isEmpty) return null;
+    final taken = [
+      for (final e in _entries)
+        if (e.itemId == itemId) e,
+    ];
+    _live.remove(itemId);
+    unawaited(_watching.remove(itemId)?.cancel());
+    _moveEntries(itemId, null);
+    _notify();
+    return ScanRemoval._(removal, taken);
+  }
+
+  /// Annulla di [remove]: la riga torna (nuovo id) con le sue copie.
+  Future<void> undoRemove(ScanRemoval removal) async {
+    final restored = await _actions.restore(removal.removal);
+    if (restored.isEmpty || _disposed) return;
+    final item = restored.single;
+    _entries
+      ..addAll([for (final e in removal.entries) e.copyWith(itemId: item.id)])
+      ..sort((a, b) => a.id.compareTo(b.id));
+    _track(item);
     _notify();
   }
 
@@ -289,6 +435,10 @@ class ScanSession extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    for (final s in _watching.values) {
+      unawaited(s.cancel());
+    }
+    _watching.clear();
     super.dispose();
   }
 }

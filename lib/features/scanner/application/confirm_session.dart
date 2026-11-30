@@ -3,8 +3,8 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/contracts/contracts.dart';
 import '../../../core/domain/domain.dart';
+import '../../inventory/application/quick_confirm_settings.dart';
 import 'scan_session.dart' show defaultLocationId;
-import 'scanner_options.dart';
 
 /// Scelte dell'utente per la carta corrente di Conferma carta.
 @immutable
@@ -64,8 +64,9 @@ class ConfirmDraft {
 /// - **Conferma** → `updateItem(item.copyWith(..., status:
 ///   toSell|toKeep|bulk))` (il repository fa merge con un'eventuale riga
 ///   identica) e passa alla successiva; per le righe `pendingConfirm` la
-///   scelta iniziale è la destinazione delle opzioni rapide dello scanner
-///   (Da vendere o Lotto bulk);
+///   scelta iniziale è quella della conferma rapida delle Impostazioni
+///   (Da vendere o Da tenere; Lotto bulk resta una scelta di questa
+///   schermata);
 /// - **Salta** → passa alla successiva lasciando la riga `pendingConfirm`;
 /// - righe sparite nel frattempo vengono saltate.
 class ConfirmSession extends ChangeNotifier {
@@ -100,8 +101,8 @@ class ConfirmSession extends ChangeNotifier {
   int _skipped = 0;
   int _priceRequest = 0;
 
-  /// Destinazione delle opzioni rapide (letta una volta).
-  ScanDestination? _destination;
+  /// Stato della conferma rapida (letto una volta).
+  ItemStatus? _quickStatus;
 
   bool get loading => _loading;
   bool get saving => _saving;
@@ -204,7 +205,7 @@ class ConfirmSession extends ChangeNotifier {
     }
     final outcome = switch (item.status) {
       ItemStatus.toKeep || ItemStatus.bulk || ItemStatus.toSell => item.status,
-      _ => (_destination ??= await _scannerDestination()).status,
+      _ => _quickStatus ??= await QuickConfirmSettings(_settings).load(),
     };
     _item = item;
     _conditionTouched = false;
@@ -271,9 +272,6 @@ class ConfirmSession extends ChangeNotifier {
     if (!ConfirmDraft.outcomes.contains(outcome)) return;
     _update((d) => d.copyWith(outcome: outcome));
   }
-
-  Future<ScanDestination> _scannerDestination() async =>
-      (await ScannerOptionsStore(_settings).load()).destination;
 
   void _update(ConfirmDraft Function(ConfirmDraft) change) {
     final d = _draft;

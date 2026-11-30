@@ -2,9 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/domain/domain.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/widgets.dart';
-import '../../application/scan_session.dart';
-import '../../application/scanner_options.dart';
 import '../../l10n/generated/scanner_l10n.dart';
 
 /// Pannello inferiore con gli angoli superiori arrotondati (bottom sheet
@@ -34,116 +31,120 @@ class ScannerBottomPanel extends StatelessWidget {
   }
 }
 
-/// Una riga dei pannelli a lista: carta e prezzo (se già noto).
-typedef ScanPanelRow = ({CardPrint cardPrint, Money? price});
-
-/// Righe dalle carte aggiunte in questa sessione.
-List<ScanPanelRow> rowsOfEntries(List<ScannedEntry> entries) => [
-  for (final e in entries) (cardPrint: e.cardPrint, price: e.price),
-];
-
-/// Carte della sessione (da confermare o aggiunte): intestazione con
-/// conteggio e totale, ultime carte e azione opzionale (mockup p. 3).
-/// Con [onRowTap] le righe si toccano (indice in [rows]).
-class ScanListPanel extends StatelessWidget {
-  const ScanListPanel({
+/// Pulsante "Carte scansionate (N)" nel pannello in basso: conteggio,
+/// totale e carte ancora da confermare; apre la lista delle carte della
+/// sessione. Sempre visibile (anche a zero carte, disattivato).
+class ScannedCardsButton extends StatelessWidget {
+  const ScannedCardsButton({
     super.key,
-    required this.title,
-    required this.summary,
-    required this.rows,
-    this.emptyText = '',
-    this.action,
-    this.onRowTap,
-    this.visibleRows = 3,
+    required this.count,
+    required this.pending,
+    required this.total,
+    required this.onPressed,
   });
 
-  final String title;
-  final String summary;
-  final List<ScanPanelRow> rows;
-  final String emptyText;
-  final Widget? action;
-  final ValueChanged<int>? onRowTap;
-  final int visibleRows;
+  final int count;
+  final int pending;
+  final Money total;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
-    final first = rows.length <= visibleRows ? 0 : rows.length - visibleRows;
-    final shown = rows.sublist(first);
-    return ScannerBottomPanel(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: AppTextStyles.sectionTitle.copyWith(fontSize: 15),
+    final l10n = ScannerL10n.of(context);
+    final enabled = onPressed != null && count > 0;
+    final subtitle = count == 0
+        ? l10n.scannerNoneYet
+        : pending == 0
+        ? l10n.scannerAllConfirmed
+        : l10n.scannerToConfirm(pending);
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      hint: l10n.scannerOpenList,
+      excludeSemantics: true,
+      label: [
+        l10n.scannerScannedCards(count),
+        subtitle,
+        if (count > 0) l10n.scannerTotal(total.format()),
+      ].join('. '),
+      child: Material(
+        key: const ValueKey('scan-list-button'),
+        color: AppColors.surfaceRaised,
+        borderRadius: AppRadius.button,
+        child: InkWell(
+          onTap: enabled ? onPressed : null,
+          borderRadius: AppRadius.button,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.l,
+              vertical: AppSpacing.m,
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.format_list_bulleted,
+                  size: 24,
+                  color: enabled ? AppColors.accent : AppColors.textTertiary,
                 ),
-              ),
-              Text(
-                summary,
-                key: const ValueKey('scan-list-summary'),
-                style: AppTextStyles.caption.copyWith(fontSize: 14),
-              ),
-            ],
+                const SizedBox(width: AppSpacing.m),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        l10n.scannerScannedCards(count),
+                        key: const ValueKey('scan-list-title'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.sectionTitle.copyWith(
+                          fontSize: 15,
+                          color: enabled
+                              ? AppColors.textPrimary
+                              : AppColors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xxs),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              subtitle,
+                              key: const ValueKey('scan-list-subtitle'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.caption.copyWith(
+                                color: pending > 0
+                                    ? AppColors.accent
+                                    : AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                          if (count > 0) ...[
+                            const Text(' · ', style: AppTextStyles.caption),
+                            Text(
+                              l10n.scannerTotal(total.format()),
+                              key: const ValueKey('scan-list-total'),
+                              maxLines: 1,
+                              style: AppTextStyles.caption,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.s),
+                Icon(
+                  Icons.keyboard_arrow_up,
+                  color: enabled
+                      ? AppColors.textPrimary
+                      : AppColors.textTertiary,
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: AppSpacing.xs),
-          if (shown.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.l),
-              child: Text(emptyText, style: AppTextStyles.caption),
-            )
-          else
-            for (var i = 0; i < shown.length; i++)
-              _EntryRow(
-                key: ValueKey('scan-row-${first + i}'),
-                entry: shown[i],
-                divider: i < shown.length - 1,
-                onTap: onRowTap == null ? null : () => onRowTap!(first + i),
-              ),
-          if (action != null) ...[
-            const SizedBox(height: AppSpacing.l),
-            action!,
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _EntryRow extends StatelessWidget {
-  const _EntryRow({
-    super.key,
-    required this.entry,
-    required this.divider,
-    this.onTap,
-  });
-
-  final ScanPanelRow entry;
-  final bool divider;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final card = entry.cardPrint;
-    return AppListRow(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.m),
-      divider: divider,
-      onTap: onTap,
-      leading: CardThumbnail(cardPrint: card, width: 22),
-      title: card.oracleName,
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            card.setLabel,
-            style: AppTextStyles.caption.copyWith(fontSize: 14),
-          ),
-          const SizedBox(width: AppSpacing.xl),
-          Text(entry.price?.format() ?? '—', style: AppTextStyles.rowTitle),
-        ],
+        ),
       ),
     );
   }
@@ -220,116 +221,6 @@ class ScannerStatusLabel extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Opzioni rapide dello scanner, sotto l'inquadratura (a portata di
-/// pollice): "Conferma" on/off e la destinazione "Da vendere" / "Lotto
-/// bulk". Un tocco cambia l'opzione; si rimpicciolisce sugli schermi
-/// stretti invece di andare a capo.
-class ScannerQuickOptions extends StatelessWidget {
-  const ScannerQuickOptions({
-    super.key,
-    required this.options,
-    required this.onConfirmChanged,
-    required this.onDestinationChanged,
-  });
-
-  final ScannerOptions options;
-  final ValueChanged<bool> onConfirmChanged;
-  final ValueChanged<ScanDestination> onDestinationChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = ScannerL10n.of(context);
-    return Semantics(
-      container: true,
-      label: l10n.scannerQuickOptions,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _ConfirmToggle(
-              on: options.confirmCards,
-              onChanged: onConfirmChanged,
-            ),
-            const SizedBox(width: AppSpacing.s),
-            AppSegmentedControl<ScanDestination>(
-              key: const ValueKey('scan-destination'),
-              height: 46,
-              pill: true,
-              expanded: false,
-              segments: [
-                AppSegment(
-                  value: ScanDestination.toSell,
-                  label: l10n.scannerDestinationToSell,
-                ),
-                AppSegment(
-                  value: ScanDestination.bulk,
-                  label: l10n.scannerDestinationBulk,
-                ),
-              ],
-              selected: options.destination,
-              onChanged: onDestinationChanged,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Interruttore "Conferma" a pillola: giallo con la spunta quando è
-/// attivo.
-class _ConfirmToggle extends StatelessWidget {
-  const _ConfirmToggle({required this.on, required this.onChanged});
-
-  final bool on;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = ScannerL10n.of(context);
-    final color = on ? AppColors.textOnAccent : AppColors.textPrimary;
-    return Tooltip(
-      message: on ? l10n.scannerConfirmCardsOn : l10n.scannerConfirmCardsOff,
-      child: Semantics(
-        button: true,
-        toggled: on,
-        child: Material(
-          key: const ValueKey('scan-option-confirm'),
-          color: on ? AppColors.accent : AppColors.surface,
-          shape: const StadiumBorder(),
-          child: InkWell(
-            customBorder: const StadiumBorder(),
-            onTap: () => onChanged(!on),
-            child: Container(
-              height: 46,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    on ? Icons.check_circle : Icons.radio_button_unchecked,
-                    size: 20,
-                    color: color,
-                  ),
-                  const SizedBox(width: AppSpacing.s),
-                  Text(
-                    l10n.scannerConfirmCards,
-                    style: AppTextStyles.label.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: color,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
